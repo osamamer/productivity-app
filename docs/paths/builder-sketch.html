@@ -1,0 +1,417 @@
+<title>Path builder sketch</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<!-- Design sketch: the path page as a builder. The road is the editor; a side panel edits what is selected. Example data only. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: page header, a rhythm band across the top, then the road (left, always dark) beside an inspector panel (right). */
+:root {
+  --bg: #F7F6FB; --surface: #FFFFFF; --ink: #1A1A2E; --muted: rgba(26,26,46,0.6); --line: rgba(26,26,46,0.12); --hover: rgba(26,26,46,0.05);
+  --accent: #946AF5; --accent-soft: rgba(148,106,245,0.14);
+  --good: #22C55E; --mid: #FAEC66; --low: #F97316;
+  --void: #050507; --void-ink: #F4F2FF; --void-muted: rgba(244,242,255,0.55); --void-line: rgba(244,242,255,0.14);
+  --ui: Raleway, "Segoe UI", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #1e2124; --surface: #26292d; --ink: #FFFFFF; --muted: rgba(255,255,255,0.6); --line: rgba(255,255,255,0.12); --hover: rgba(255,255,255,0.06);
+  --accent: #A395F2; --accent-soft: rgba(163,149,242,0.16); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #1e2124; --surface: #26292d; --ink: #FFFFFF; --muted: rgba(255,255,255,0.6); --line: rgba(255,255,255,0.12); --hover: rgba(255,255,255,0.06);
+  --accent: #A395F2; --accent-soft: rgba(163,149,242,0.16); color-scheme: dark }
+
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--ui); font-size: 14px; }
+* { box-sizing: border-box; font-feature-settings: "lnum", "tnum"; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.page { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px;
+  padding-block: 18px 28px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+.views { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.note { font-size: 0.75rem; color: var(--muted); font-style: italic; }
+.seg { display: inline-flex; padding: 2px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.seg button { all: unset; font-size: 0.75rem; font-weight: 600; padding: 4px 11px; border-radius: 7px; color: var(--muted); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+
+.back { all: unset; cursor: pointer; font-size: 0.8125rem; font-weight: 600; color: var(--accent); }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.title .dot { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: color-mix(in srgb, var(--pc) 22%, transparent); color: var(--pc); font-weight: 800; }
+.title input { all: unset; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.03em; min-width: 4ch; max-width: 100%; border-bottom: 2px dashed transparent; }
+.title input:hover, .title input:focus { border-bottom-color: var(--line); }
+.swatches { display: flex; gap: 6px; }
+.swatches button { all: unset; width: 18px; height: 18px; border-radius: 50%; background: var(--c); cursor: pointer; }
+.swatches button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--c); }
+
+/* Rhythm: one chip per stat, each with its recent weeks. */
+.rhythm { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.rhythm h2 { margin: 0; font-size: 0.8125rem; font-weight: 700; }
+.rhythm .sub { font-size: 0.75rem; color: var(--muted); }
+.lead { display: grid; gap: 2px; margin-right: 6px; min-width: 0; }
+.chip { all: unset; cursor: pointer; display: grid; grid-template-columns: auto auto; gap: 2px 12px; align-items: end; padding: 7px 11px; border-radius: 11px; border: 1px solid var(--line); }
+.chip:hover { background: var(--hover); }
+.chip b { font-weight: 700; font-size: 0.8125rem; }
+.chip small { grid-column: 1; font-size: 0.72rem; color: var(--muted); }
+.bars { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 2px; align-items: flex-end; height: 26px; }
+.bars i { width: 5px; border-radius: 2px; background: var(--pc); }
+.addchip { all: unset; cursor: pointer; font-size: 0.8125rem; font-weight: 600; color: var(--accent); padding: 7px 10px; border-radius: 10px; border: 1px dashed var(--line); }
+.strength { margin-left: auto; font-size: 0.72rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; color: #0b0c10; background: var(--good); }
+
+/* The road and the panel beside it. */
+.work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: 14px; align-items: start; }
+@media (max-width: 820px) { .work { grid-template-columns: 1fr; } }
+.vortex { position: relative; border-radius: 16px; overflow: hidden; background: radial-gradient(120% 70% at 50% 0%, #191530 0%, #0a0912 40%, #030304 100%); color: var(--void-ink); }
+.scroller { height: min(720px, calc(100vh - 230px)); min-height: 460px; overflow: auto; overscroll-behavior: contain; scrollbar-color: rgba(255,255,255,.22) transparent; }
+.vortex svg { display: block; margin: 0 auto; }
+.road-hit { cursor: copy; }
+.ring, .tick { cursor: grab; }
+.ring:active, .tick:active { cursor: grabbing; }
+.hint { position: absolute; left: 14px; bottom: 14px; font-size: 0.72rem; color: var(--void-muted); background: rgba(244,242,255,.06); border: 1px solid var(--void-line); padding: 5px 10px; border-radius: 999px; pointer-events: none; }
+.today-btn { all: unset; cursor: pointer; position: absolute; right: 14px; bottom: 14px; font-size: 0.75rem; font-weight: 700; color: var(--void-ink); background: rgba(244,242,255,.1); border: 1px solid var(--void-line); padding: 5px 12px; border-radius: 999px; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: grid; gap: 14px; position: sticky; top: env(safe-area-inset-top, 0px); }
+.panel h3 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+.eyebrow { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.field { display: grid; gap: 4px; }
+.field label { font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+.field input, .field select { width: 100%; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.row > * { flex: 1 1 120px; min-width: 0; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); width: fit-content; }
+.progress { height: 6px; border-radius: 3px; background: var(--hover); overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--pc); border-radius: 3px; }
+.steps { display: grid; gap: 6px; }
+.step { all: unset; cursor: pointer; display: grid; gap: 5px; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); }
+.step:hover { background: var(--hover); }
+.step .top { display: flex; justify-content: space-between; gap: 8px; font-size: 0.8125rem; font-weight: 700; }
+.step .top span { font-weight: 500; color: var(--muted); font-size: 0.75rem; white-space: nowrap; }
+.step small { font-size: 0.72rem; color: var(--muted); }
+.pace { font-size: 0.8125rem; color: var(--low); }
+.btn { all: unset; cursor: pointer; font-size: 0.8125rem; font-weight: 700; padding: 7px 12px; border-radius: 9px; text-align: center; }
+.btn.primary { background: var(--accent); color: #fff; }
+.btn.quiet { color: var(--accent); }
+.btn.danger { color: #e5484d; }
+.tasks { display: grid; gap: 4px; font-size: 0.8125rem; }
+.tasks label { display: flex; gap: 8px; align-items: center; }
+.tasks input[type="text"] { padding: 6px 8px; border-radius: 8px; border: 1px dashed var(--line); background: transparent; }
+.measure { font-size: 0.8125rem; line-height: 1.5; padding: 10px; border-radius: 10px; background: var(--hover); }
+.measure b { font-weight: 700; }
+.empty { color: var(--muted); font-size: 0.8125rem; line-height: 1.55; }
+.guide { display: grid; gap: 10px; }
+.gstep { display: grid; grid-template-columns: 26px 1fr; gap: 10px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); }
+.gstep .n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 0.75rem; font-weight: 800; background: var(--hover); color: var(--muted); }
+.gstep.on { border-color: var(--accent); }
+.gstep.on .n { background: var(--accent); color: #fff; }
+.gstep.done .n { background: var(--good); color: #0b0c10; }
+.gstep h4 { margin: 0 0 6px; font-size: 0.875rem; }
+.gstep.later { opacity: 0.55; }
+.statpick { display: flex; flex-wrap: wrap; gap: 6px; }
+.statpick button { all: unset; cursor: pointer; font-size: 0.75rem; font-weight: 600; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); }
+.statpick button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="page">
+  <div class="views">
+    <span class="note">Sketch of the path page as a builder. Example data; nothing is saved.</span>
+    <div class="seg" role="group" aria-label="Sketch view">
+      <button data-view="builder" aria-pressed="true">Writer path</button>
+      <button data-view="new" aria-pressed="false">New path</button>
+    </div>
+  </div>
+
+  <div>
+    <button class="back" type="button">← All paths</button>
+    <div class="head">
+      <div class="title"><span class="dot" id="pathIcon">✎</span><input id="pathName" aria-label="Path name" value="Writer"></div>
+      <div class="swatches" id="swatches" aria-label="Path colour"></div>
+    </div>
+  </div>
+
+  <section class="rhythm" id="rhythm" aria-label="Rhythm"></section>
+
+  <div class="work">
+    <div class="vortex">
+      <div class="scroller" id="scroller"><svg id="road" aria-label="Path road"></svg></div>
+      <span class="hint" id="hint">Click the road to add a destination · drag rings and ticks to move them</span>
+      <button class="today-btn" id="todayBtn" type="button">Today</button>
+    </div>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </div>
+</div>
+
+<script>
+const DAY = 864e5, T = s => Date.parse(s + 'T12:00:00Z'), TODAY = T('2026-11-29');
+const PX = 13, FUT = 82, PAST = 10, SOMEDAY = 190, BOTTOM = 30, W = 520, CX = 200;
+const YT = SOMEDAY + FUT * PX, H = YT + PAST * PX + BOTTOM;
+const yOf = ms => YT - (ms - TODAY) / (7 * DAY) * PX;
+const msOf = y => TODAY + (YT - y) / PX * 7 * DAY;
+const fmt = ms => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: new Date(ms).getUTCFullYear() !== 2026 ? 'numeric' : undefined, timeZone: 'UTC' });
+const fmtShort = ms => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const COLORS = ['#A395F2', '#7FB2F5', '#8DE2D6', '#9BD48A', '#E9B872', '#F08E84'];
+const STATS = ['Words', 'Writing', 'Gym', 'Deep work', 'Meditation', 'Savings', 'Protein', 'Reading'];
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => '#' + hex(a).map((v, i) => Math.round(v * t + hex(b)[i] * (1 - t)).toString(16).padStart(2, '0')).join('');
+
+let state;
+function writerState() {
+  return {
+    view: 'builder', name: 'Writer', color: '#A395F2', guide: 3,
+    rhythm: [
+      { stat: 'Words', target: '2.6k words a week', weeks: [.4, .9, .7, 1, .6, .8, 1.1, .7] },
+      { stat: 'Writing', target: '4 days a week', weeks: [.5, .75, .75, 1, .5, .75, 1, .75] },
+    ],
+    destinations: [
+      { id: 'd0', name: 'First draft done', date: T('2026-11-08'), done: true, steps: [] },
+      { id: 'd1', name: 'Finish the rewrite', date: T('2027-07-22'), progress: 0.49, pace: T('2027-10-22'), steps: [
+        { id: 's1', name: 'Ch14 done', date: T('2026-12-31'), measure: 'Words', from: 'Oct 1', already: '70.1k', target: '80k', now: '76.4k', progress: 0.64, tasks: [['Outline ch14 beats', true], ['Rewrite the market scene', false]] },
+        { id: 's2', name: 'Act II done', date: T('2027-02-25'), measure: 'Words', from: 'Oct 1', already: '70.1k', target: '99k', now: '76.4k', progress: 0.22, pace: T('2027-04-02'), tasks: [['Fix the midpoint reversal', false]] },
+        { id: 's3', name: 'Ch21', date: T('2027-04-30'), measure: 'Words', from: 'Oct 1', already: '70.1k', target: '115k', now: '76.4k', progress: 0.14, tasks: [] },
+      ] },
+      { id: 'd2', name: 'Edit it', date: null, steps: [] },
+      { id: 'd3', name: 'Find a publisher', date: null, steps: [] },
+    ],
+    selected: 'd1',
+  };
+}
+function newState() {
+  return { view: 'new', name: '', color: '#8DE2D6', guide: 1, rhythm: [], destinations: [], selected: null, picked: [] };
+}
+state = writerState();
+
+const geo = {
+  width: y => {
+    if (y >= YT) return 64;
+    const t = Math.min(1, (YT - y) / (FUT * PX));
+    const w = 10 + 54 * Math.pow(1 - t, 1.2);
+    return y < SOMEDAY ? Math.max(3, w * (y / SOMEDAY)) : w;
+  },
+  center: y => { const t = (YT - y) / (FUT * PX); return CX + (8 + 18 * Math.max(0, Math.min(t, 1.1))) * (Math.sin(1.1 + t * 4.5) - Math.sin(1.1)); },
+};
+const edge = (side, y0, y1) => { let d = ''; for (let y = y0; y <= y1 + .01; y += 4) d += (d ? 'L' : 'M') + (geo.center(y) + side * geo.width(y) / 2).toFixed(1) + ' ' + y.toFixed(1); return d; };
+const selected = () => {
+  for (const d of state.destinations) { if (d.id === state.selected) return { kind: 'dest', d }; for (const s of d.steps) if (s.id === state.selected) return { kind: 'step', d, s }; }
+  return null;
+};
+const active = () => state.destinations.find(d => !d.done && d.date) || state.destinations.find(d => !d.done);
+const somedayY = d => { const list = state.destinations.filter(x => !x.done && !x.date); return SOMEDAY - (list.indexOf(d) + 1) * Math.min(44, (SOMEDAY - 30) / Math.max(1, list.length)) + 8; };
+const destY = d => d.date ? yOf(d.date) : somedayY(d);
+
+function renderRoad() {
+  const svg = document.getElementById('road');
+  svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const c = state.color, lit = state.view === 'builder' || state.guide > 2 || state.rhythm.length > 0;
+  const muted = mix(c, '#8C8C99', 0.25), act = active();
+  const yA = act && act.date ? yOf(act.date) : YT;
+  let s = `<defs><linearGradient id="wall" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${H}">
+    <stop offset="0" stop-color="${muted}" stop-opacity=".08"/><stop offset="${(SOMEDAY / H).toFixed(4)}" stop-color="${muted}" stop-opacity=".3"/>
+    <stop offset="${(yA / H).toFixed(4)}" stop-color="${muted}" stop-opacity="${lit ? .6 : .25}"/><stop offset="${(YT / H).toFixed(4)}" stop-color="${muted}" stop-opacity="${lit ? .9 : .3}"/>
+    <stop offset="${(YT / H + .0001).toFixed(4)}" stop-color="${c}" stop-opacity="${lit ? 1 : .25}"/><stop offset="1" stop-color="${c}" stop-opacity="${lit ? .8 : .2}"/></linearGradient>
+    <filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="6"/></filter></defs>`;
+  // month labels on the left
+  for (let m = -3; m <= 20; m++) {
+    const d = Date.UTC(2026, 10 + m, 1), y = yOf(d);
+    if (y < SOMEDAY || y > H - BOTTOM || Math.abs(y - YT) < 16) continue;
+    const jan = new Date(d).getUTCMonth() === 0;
+    s += `<text x="16" y="${y + 4}" font-size="10.5" font-weight="${jan ? 800 : 500}" fill="${jan ? 'var(--void-ink)' : 'var(--void-muted)'}">${jan ? new Date(d).getUTCFullYear() : new Date(d).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}</text>`;
+    s += `<line x1="52" x2="62" y1="${y}" y2="${y}" stroke="var(--void-line)"/>`;
+  }
+  s += `<text x="16" y="${SOMEDAY - 150}" font-size="10.5" letter-spacing=".08em" fill="var(--void-muted)">SOMEDAY</text>`;
+  // a transparent hit area over the future road: click to add a destination there
+  const hit = []; for (let y = SOMEDAY; y <= YT - 6; y += 6) hit.push([geo.center(y) - geo.width(y) / 2 - 26, y]);
+  for (let y = YT - 6; y >= SOMEDAY; y -= 6) hit.push([geo.center(y) + geo.width(y) / 2 + 26, y]);
+  s += `<path class="road-hit" id="roadHit" d="M${hit.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L')}Z" fill="transparent"/>`;
+  [-1, 1].forEach(side => { s += `<path d="${edge(side, 0, H - BOTTOM)}" fill="none" stroke="url(#wall)" stroke-width="2.2" stroke-dasharray="6 5" pointer-events="none"/>`; });
+  // past weeks: centre dashes
+  for (let k = 0; k < PAST; k++) {
+    const y = YT + k * PX, o = [.9, .7, 1, .55, .8, .95, .4, .75, .6, .85][k];
+    s += `<path d="${edge(0, y + 3, y + PX - 3)}" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity="${lit ? o : .08}" pointer-events="none"/>`;
+  }
+  s += `<line x1="70" x2="${W}" y1="${YT}" y2="${YT}" stroke="rgba(244,242,255,.3)" stroke-dasharray="2 5"/>`;
+  s += `<rect x="8" y="${YT - 11}" width="54" height="22" rx="11" fill="rgba(244,242,255,.1)"/><text x="35" y="${YT + 4}" font-size="11" font-weight="800" text-anchor="middle" fill="var(--void-ink)">Today</text>`;
+  if (lit) s += `<circle cx="${geo.center(YT)}" cy="${YT}" r="12" fill="${c}" opacity=".25" filter="url(#glow)"/>`;
+  s += `<circle cx="${geo.center(YT)}" cy="${YT}" r="7" fill="${lit ? c : 'rgba(244,242,255,.3)'}"/>`;
+  // steps: ticks across the road
+  state.destinations.forEach(d => d.steps.forEach(st => {
+    if (!st.date || d.done) return;
+    const y = yOf(st.date), x = geo.center(y), w = geo.width(y) / 2, sel = st.id === state.selected;
+    s += `<g class="tick" data-id="${st.id}" data-kind="step"><line x1="${x - w - 6}" x2="${x + w + 6}" y1="${y}" y2="${y}" stroke="transparent" stroke-width="14"/>
+      <line x1="${x - w + 3}" x2="${x + w - 3}" y1="${y}" y2="${y}" stroke="${sel ? '#fff' : mix(c, '#8C8C99', .55)}" stroke-width="${sel ? 2.4 : 1.6}"/>
+      <text x="${x + w + 12}" y="${y + 4}" font-size="11" fill="${sel ? 'var(--void-ink)' : 'var(--void-muted)'}" font-weight="${sel ? 700 : 500}">${esc(st.name)} · ${fmtShort(st.date)}</text></g>`;
+    if (st.pace && st.pace > st.date) { const py = yOf(st.pace); s += `<circle cx="${geo.center(py)}" cy="${py}" r="3.5" fill="#050507" stroke="var(--low)" stroke-width="1.6"><title>${esc(st.name)} at recent pace · ${fmtShort(st.pace)}</title></circle>`; }
+  }));
+  // destinations: rings
+  state.destinations.forEach(d => {
+    const y = destY(d); if (y > H - BOTTOM) return;
+    const x = geo.center(y), w = geo.width(y) / 2 + 8, sel = d.id === state.selected, isAct = d === act;
+    const stroke = d.done ? c : mix(c, '#8C8C99', isAct ? .6 : .3), op = d.done || isAct || sel ? 1 : d.date ? .8 : .55;
+    if (sel) s += `<ellipse cx="${x}" cy="${y}" rx="${w + 7}" ry="${Math.max(8, w * .4)}" fill="${c}" opacity=".12"/>`;
+    s += `<g class="ring" data-id="${d.id}" data-kind="dest" opacity="${op}">
+      <ellipse cx="${x}" cy="${y}" rx="${w + 10}" ry="${Math.max(12, w * .45)}" fill="transparent"/>
+      <ellipse cx="${x}" cy="${y}" rx="${w}" ry="${Math.max(3, w * .28)}" fill="none" stroke="${sel ? '#fff' : stroke}" stroke-width="${isAct || d.done || sel ? 2.6 : 1.6}"/>
+      <text x="${x + w + 14}" y="${y - 2}" font-size="12.5" font-weight="700" fill="var(--void-ink)">${d.done ? '✓ ' : ''}${esc(d.name || 'New destination')}</text>
+      <text x="${x + w + 14}" y="${y + 12}" font-size="10.5" fill="var(--void-muted)">${d.done ? 'Reached · ' + fmtShort(d.date) : d.date ? (isAct ? 'Heading here · ' : '') + (d.progress != null ? Math.round(d.progress * 100) + '% · ' : '') + fmt(d.date) : 'Someday'}</text></g>`;
+    if (d.pace && d.date && d.pace > d.date) {
+      const py = yOf(d.pace), px = geo.center(py);
+      s += `<circle cx="${px}" cy="${py}" r="4" fill="#050507" stroke="var(--low)" stroke-width="1.8"/><text x="${px + 14}" y="${py + 4}" font-size="10.5" fill="var(--low)">at recent pace · ${fmtShort(d.pace)}</text>`;
+    }
+  });
+  s += `<g id="ghost" visibility="hidden" pointer-events="none"><ellipse id="gRing" fill="none" stroke="${c}" stroke-width="1.6" stroke-dasharray="4 4"/><text id="gText" font-size="11.5" font-weight="700" fill="${c}"></text></g>`;
+  svg.innerHTML = s;
+}
+
+function renderRhythm() {
+  const el = document.getElementById('rhythm');
+  const chips = state.rhythm.map((r, i) => `<button class="chip" type="button" data-chip="${i}" style="--pc:${state.color}" title="Edit what counts for ${esc(r.stat)}">
+      <b>${esc(r.stat)}</b><span class="bars" aria-hidden="true">${r.weeks.map(v => `<i style="height:${Math.max(3, v / 1.25 * 26)}px;opacity:${.3 + .7 * Math.min(v, 1)}"></i>`).join('')}</span>
+      <small>${esc(r.target)}</small></button>`).join('');
+  el.innerHTML = `<div class="lead"><h2>Rhythm</h2><span class="sub">${state.rhythm.length ? 'What shows you’re on this path, week by week' : 'Pick the stats that show you’re on this path'}</span></div>
+    ${chips}<button class="addchip" type="button" id="addStat">+ Add a stat</button>
+    ${state.rhythm.length ? `<span class="strength" title="Last 4 weeks">Last 4 weeks · 82%</span>` : ''}`;
+}
+
+function destPanel(d) {
+  const isAct = d === active();
+  const steps = d.steps.map(st => `<button class="step" type="button" data-select="${st.id}" style="--pc:${state.color}">
+      <span class="top">${esc(st.name)}<span>${st.date ? fmtShort(st.date) : 'no date'}</span></span>
+      <span class="progress"><i style="width:${(st.progress || 0) * 100}%"></i></span>
+      <small>${esc(st.measure)}: ${esc(st.now)} of ${esc(st.target)}${st.tasks.length ? ` · ${st.tasks.filter(t => t[1]).length} of ${st.tasks.length} tasks` : ''}</small></button>`).join('');
+  return `<div class="eyebrow">Destination</div>
+    ${isAct ? '<span class="pill">Heading here now</span>' : d.done ? '<span class="pill">Reached</span>' : ''}
+    <div class="field"><label for="dName">Name</label><input id="dName" value="${esc(d.name)}" placeholder="Finish the rewrite"></div>
+    <div class="row"><div class="field"><label for="dDate">Arrive by</label><input id="dDate" value="${d.date ? fmt(d.date) : 'Someday'}" readonly></div>
+      <button class="btn quiet" type="button" id="someday">${d.date ? 'Move to Someday' : 'Pick a date'}</button></div>
+    ${d.progress != null ? `<div style="--pc:${state.color};display:grid;gap:6px"><div class="row" style="justify-content:space-between"><b>${Math.round(d.progress * 100)}% there</b><span class="empty">12% ahead of plan</span></div>
+      <div class="progress"><i style="width:${d.progress * 100}%"></i></div>${d.pace ? `<span class="pace">At recent pace you arrive ${fmt(d.pace)}, 13 weeks after the date.</span>` : ''}</div>` : ''}
+    <div style="display:grid;gap:8px"><div class="eyebrow">Steps along the way</div>
+      ${steps || '<p class="empty" style="margin:0">Steps are checkpoints measured by a stat, like 80k words by New Year. They appear as ticks on the road.</p>'}
+      <button class="btn quiet" type="button" id="addStep" style="justify-self:start">+ Add a step</button></div>
+    <div class="row"><button class="btn danger" type="button" id="delete" style="flex:0">Remove</button><span></span>
+      <button class="btn primary" type="button" id="markDone" style="flex:0">${d.done ? 'Not reached' : 'Mark reached'}</button></div>`;
+}
+
+function stepPanel(d, st) {
+  return `<button class="back" type="button" data-select="${d.id}">← ${esc(d.name)}</button>
+    <div class="eyebrow">Step</div>
+    <div class="field"><label for="sName">Name</label><input id="sName" value="${esc(st.name)}"></div>
+    <div class="field"><label for="sDate">By</label><input id="sDate" value="${st.date ? fmt(st.date) : 'No date'}" readonly></div>
+    <div class="measure"><b>Measured by ${esc(st.measure)}</b><br>Counting the total since ${esc(st.from)}, plus ${esc(st.already)} already written.<br>Reached at <b>${esc(st.target)}</b>.</div>
+    <div style="--pc:${state.color};display:grid;gap:6px"><div class="row" style="justify-content:space-between"><b>${esc(st.now)} of ${esc(st.target)}</b><span class="empty">${Math.round(st.progress * 100)}%</span></div>
+      <div class="progress"><i style="width:${st.progress * 100}%"></i></div>
+      ${st.pace ? `<span class="pace">At recent pace: ${fmt(st.pace)}, after its date.</span>` : '<span class="empty">On pace for its date.</span>'}</div>
+    <div class="tasks"><div class="eyebrow">Tasks for this step</div>
+      ${st.tasks.map((t, i) => `<label><input type="checkbox" data-task="${i}" ${t[1] ? 'checked' : ''}> ${esc(t[0])}</label>`).join('')}
+      <input type="text" id="newTask" placeholder="Add a task and press Enter" aria-label="Add a task"></div>
+    <div class="row"><button class="btn danger" type="button" id="delete" style="flex:0">Remove step</button></div>`;
+}
+
+function guidePanel() {
+  const g = state.guide, cls = n => n < g ? 'done' : n === g ? 'on' : 'later';
+  return `<div class="eyebrow">New path</div><h3>Set up your road</h3>
+    <div class="guide">
+      <div class="gstep ${cls(1)}"><span class="n">${g > 1 ? '✓' : 1}</span><div><h4>Name it</h4>
+        <p class="empty" style="margin:0 0 8px">Type a name above and pick a colour. The road takes it on.</p>
+        ${g === 1 ? '<button class="btn primary" type="button" id="g1">Next</button>' : ''}</div></div>
+      <div class="gstep ${cls(2)}"><span class="n">${g > 2 ? '✓' : 2}</span><div><h4>What shows you’re on it?</h4>
+        <p class="empty" style="margin:0 0 8px">Pick stats you already log. Each week they light the road.</p>
+        ${g === 2 ? `<div class="statpick">${STATS.map(s => `<button type="button" data-stat="${s}" aria-pressed="${state.picked.includes(s)}">${s}</button>`).join('')}</div>
+          <button class="btn primary" type="button" id="g2" style="margin-top:8px" ${state.picked.length ? '' : 'disabled'}>Next</button>` : ''}</div></div>
+      <div class="gstep ${cls(3)}"><span class="n">3</span><div><h4>Where is it going?</h4>
+        <p class="empty" style="margin:0">${g === 3 ? '<b>Click the road</b> where you want to arrive to place your first destination, or click near Someday if there is no date yet.' : 'Place a first destination on the road.'}</p></div></div>
+    </div>`;
+}
+
+function renderPanel() {
+  const p = document.getElementById('panel'), sel = selected();
+  if (state.view === 'new' && state.destinations.length === 0) p.innerHTML = guidePanel();
+  else if (!sel) p.innerHTML = `<div class="eyebrow">Your road</div><p class="empty">Click the road to add a destination where you want to arrive. Select a ring or a tick to edit it here.</p>`;
+  else p.innerHTML = sel.kind === 'dest' ? destPanel(sel.d) : stepPanel(sel.d, sel.s);
+}
+
+function renderHead() {
+  const n = document.getElementById('pathName');
+  if (document.activeElement !== n) n.value = state.name;
+  n.placeholder = 'Name your path';
+  document.getElementById('pathIcon').style.setProperty('--pc', state.color);
+  document.getElementById('swatches').innerHTML = COLORS.map(c => `<button type="button" style="--c:${c}" aria-label="Colour ${c}" aria-pressed="${c === state.color}" data-color="${c}"></button>`).join('');
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === state.view));
+  document.getElementById('hint').textContent = state.view === 'new' && state.guide < 3 ? 'Your road lights up as you set it up' : 'Click the road to add a destination · drag rings and ticks to move them';
+}
+
+function render() { renderHead(); renderRhythm(); renderRoad(); renderPanel(); }
+
+// ---- interactions ----
+const svg = document.getElementById('road'), scroller = document.getElementById('scroller');
+const pointY = e => { const r = svg.getBoundingClientRect(); return (e.clientY - r.top) * (H / r.height); };
+const canAdd = () => state.view === 'builder' || state.guide === 3;
+let drag = null;
+
+svg.addEventListener('pointermove', e => {
+  if (drag) {
+    const y = Math.max(SOMEDAY - 40, Math.min(YT - 4, pointY(e)));
+    drag.item.date = y < SOMEDAY ? null : Math.round(msOf(y) / DAY) * DAY;
+    drag.moved = true; renderRoad(); renderPanel(); return;
+  }
+  const ghost = document.getElementById('ghost');
+  if (!ghost) return;
+  if (e.target.id !== 'roadHit' || !canAdd()) { ghost.setAttribute('visibility', 'hidden'); return; }
+  const y = pointY(e), x = geo.center(y), w = geo.width(y) / 2 + 8;
+  const ring = document.getElementById('gRing'), text = document.getElementById('gText');
+  ring.setAttribute('cx', x); ring.setAttribute('cy', y); ring.setAttribute('rx', w); ring.setAttribute('ry', Math.max(3, w * .28));
+  text.setAttribute('x', x + w + 14); text.setAttribute('y', y + 4);
+  text.textContent = `+ Add a destination · ${y < SOMEDAY + 4 ? 'Someday' : fmt(msOf(y))}`;
+  ghost.setAttribute('visibility', 'visible');
+});
+svg.addEventListener('pointerleave', () => { const g = document.getElementById('ghost'); if (g) g.setAttribute('visibility', 'hidden'); });
+svg.addEventListener('pointerdown', e => {
+  const g = e.target.closest('.ring, .tick'); if (!g) return;
+  const id = g.dataset.id; let item = null;
+  state.destinations.forEach(d => { if (d.id === id) item = d; d.steps.forEach(s => { if (s.id === id) item = s; }); });
+  if (!item || item.done) { state.selected = id; render(); return; }
+  drag = { item, moved: false }; state.selected = id; svg.setPointerCapture(e.pointerId); render();
+});
+svg.addEventListener('pointerup', () => { if (drag) { drag = null; render(); } });
+svg.addEventListener('click', e => {
+  if (e.target.id !== 'roadHit' || !canAdd()) return;
+  const y = pointY(e), d = { id: 'd' + Date.now(), name: '', date: y < SOMEDAY + 4 ? null : Math.round(msOf(y) / DAY) * DAY, steps: [] };
+  state.destinations.push(d); state.selected = d.id; render();
+  document.getElementById('dName')?.focus();
+});
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.view) { state = t.dataset.view === 'new' ? newState() : writerState(); render(); scrollToToday(); return; }
+  if (t.dataset.color) { state.color = t.dataset.color; render(); return; }
+  if (t.dataset.select) { state.selected = t.dataset.select; render(); return; }
+  if (t.dataset.stat) { const i = state.picked.indexOf(t.dataset.stat); i < 0 ? state.picked.push(t.dataset.stat) : state.picked.splice(i, 1); renderPanel(); return; }
+  const sel = selected();
+  switch (t.id) {
+    case 'g1': state.guide = 2; render(); break;
+    case 'g2': state.rhythm = state.picked.map(s => ({ stat: s, target: s === 'Words' ? '2k words a week' : '3 days a week', weeks: [.6, .3, .8, .5, 1, .7, .4, .9] })); state.guide = 3; render(); break;
+    case 'addStat': if (state.view === 'new' && state.guide < 3) { state.guide = 2; render(); } else { state.rhythm.push({ stat: 'Reading', target: '3 days a week', weeks: [.3, .6, .6, 1, .3, .6, .9, .6] }); renderRhythm(); } break;
+    case 'someday': if (sel) { sel.d.date = sel.d.date ? null : Math.round(msOf(YT - 20 * PX) / DAY) * DAY; render(); } break;
+    case 'markDone': if (sel) { sel.d.done = !sel.d.done; if (sel.d.done) { sel.d.date = TODAY - 2 * DAY; sel.d.progress = 1; } render(); } break;
+    case 'delete': if (sel) { if (sel.kind === 'dest') state.destinations = state.destinations.filter(d => d !== sel.d); else { sel.d.steps = sel.d.steps.filter(s => s !== sel.s); state.selected = sel.d.id; } if (sel.kind === 'dest') state.selected = null; render(); } break;
+    case 'addStep': if (sel) { const end = sel.d.date || TODAY + 26 * 7 * DAY; const st = { id: 's' + Date.now(), name: 'New step', date: Math.round((TODAY + (end - TODAY) / 2) / DAY) * DAY, measure: 'Words', from: 'today', already: '0', target: '10k', now: '0', progress: 0, tasks: [] }; sel.d.steps.push(st); state.selected = st.id; render(); document.getElementById('sName')?.select(); } break;
+  }
+});
+document.addEventListener('input', e => {
+  const sel = selected();
+  if (e.target.id === 'pathName') { state.name = e.target.value; return; }
+  if (e.target.id === 'dName' && sel) { sel.d.name = e.target.value; renderRoad(); }
+  if (e.target.id === 'sName' && sel) { sel.s.name = e.target.value; renderRoad(); }
+});
+document.addEventListener('change', e => { const sel = selected(); if (e.target.dataset.task != null && sel?.s) { sel.s.tasks[+e.target.dataset.task][1] = e.target.checked; } });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const sel = selected();
+  if (e.target.id === 'newTask' && sel?.s && e.target.value.trim()) { sel.s.tasks.push([e.target.value.trim(), false]); renderPanel(); document.getElementById('newTask').focus(); }
+  else if (e.target.id === 'dName' || e.target.id === 'sName') e.target.blur();
+});
+
+const scrollToToday = () => { scroller.scrollTop = YT * (svg.getBoundingClientRect().height / H) - scroller.clientHeight * 0.72; };
+document.getElementById('todayBtn').addEventListener('click', () => scroller.scrollTo({ top: YT - scroller.clientHeight * 0.72, behavior: 'smooth' }));
+render(); scrollToToday();
+</script>
