@@ -15,7 +15,7 @@ before(async () => {
     server: { middlewareMode: true, ws: false, watch: null },
     logLevel: 'silent',
   });
-  ({ compareHomeTasks, compareHomeTaskListItems, orderHomeSchedule } = await viteServer.ssrLoadModule('/src/services/utils/homeTaskOrdering.ts'));
+  ({ compareHomeTasks, compareHomeTaskListItems, orderHomeSchedule } = await viteServer.ssrLoadModule('/../shared/homeTaskOrdering.ts'));
 });
 
 after(async () => {

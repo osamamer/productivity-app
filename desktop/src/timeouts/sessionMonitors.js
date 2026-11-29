@@ -4,7 +4,7 @@ const { runningProcesses, sameSession } = require('./core/processes');
 const {
     targetIdentity, saveAppSession, readAppSession, removeAppSession, listAppSessions, liveAppSession,
 } = require('./core/appSessions');
-const { countsNow } = require('./core/windows');
+const { countsNow, showsCountdown } = require('./core/windows');
 const { NO_WINDOW_CONTROL, applyTimeUp } = require('./timeUp');
 const { readSession, expireBrowser, hasTimedBrowserTab } = require('./core/browserSession');
 const { scheduleCommand, cancelUnit } = require('./core/systemd');
@@ -46,6 +46,13 @@ class Warnings {
                 tag: `claritard-timeout-${this.name}-${threshold}`,
                 targetUrl: null,
             });
+        }
+    }
+
+    /** Drops the warnings already due, so an app brought back into view is not told "in 60 seconds" late. */
+    skip(remainingSeconds) {
+        for (const threshold of WARNINGS) {
+            if (remainingSeconds <= threshold) this.sent.add(threshold);
         }
     }
 }
@@ -240,7 +247,8 @@ class AppSessionMonitor {
                 const now = Date.now();
                 const running = runningProcesses(session.target);
                 const same = sameSession(session.target, session.processes, running);
-                if (same && !countsNow(session, this.windows.isShowing(session.target, session.processes))) {
+                const showing = same ? this.windows.isShowing(session.target, session.processes) : null;
+                if (same && !countsNow(session, showing)) {
                     live.state = 'paused';
                     session.deadline += now - last;
                     last = now;
@@ -265,9 +273,15 @@ class AppSessionMonitor {
                 const remaining = Math.max(0, (session.deadline - now) / 1000);
                 live.state = same || running.length ? 'running' : 'closed';
                 if (same) {
-                    this.showCountdown(session);
-                    shown = true;
-                    warnings.check(remaining);
+                    if (showsCountdown(showing)) {
+                        this.showCountdown(session);
+                        shown = true;
+                        warnings.check(remaining);
+                    } else {
+                        if (shown) this.popups.close(session.id);
+                        shown = false;
+                        warnings.skip(remaining);
+                    }
                     if (remaining <= 0) break;
                 } else if (remaining <= 0) {
                     this.cancelBackstop(session);
@@ -344,8 +358,9 @@ class AppSessionMonitor {
  * The session file is shared with the native host, so this polls it.
  */
 class BrowserSessionMonitor {
-    constructor({ paths, popups, notify, appearance, onChange }) {
+    constructor({ paths, popups, notify, appearance, onChange, windows = NO_WINDOW_CONTROL }) {
         this.paths = paths;
+        this.windows = windows;
         this.popups = popups;
         this.notify = notify;
         this.appearance = appearance;
@@ -388,8 +403,9 @@ class BrowserSessionMonitor {
             };
             this.onChange();
         }
-        const visible = hasTimedBrowserTab(this.paths, session.id)
-            && runningProcesses({ ...session.target, anyProfile: true }).length > 0;
+        const firefox = { ...session.target, anyProfile: true };
+        const processes = hasTimedBrowserTab(this.paths, session.id) ? runningProcesses(firefox) : [];
+        const visible = processes.length > 0 && showsCountdown(this.windows.isShowing(firefox, processes));
         if (visible && !this.current.shown) {
             // A popup may still be closing when a tab reopens.
             this.current.key = `browser-${session.id}-${session.deadline}-${Date.now()}`;
@@ -404,6 +420,7 @@ class BrowserSessionMonitor {
         }
         this.current.shown = visible;
         if (visible) this.current.warnings.check(remaining);
+        else this.current.warnings.skip(remaining);
     }
 
     stopShowing() {

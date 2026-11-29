@@ -1247,6 +1247,33 @@ public class StatServiceTest {
     }
 
     @Test
+    void scheduledDatesAreTheDaysItsRecurringTaskFallsOn() {
+        StatDefinition definition = createNamedStatDefinition("Stretch", StatType.BOOLEAN);
+        StatDefinition linked = statService.createRecurringTask(
+                definition.getId(), TEST_USER_ID, "UTC",
+                org.osama.task.recurrence.TaskRecurrenceFrequency.CUSTOM,
+                List.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), "08:30");
+        LocalDate from = LocalDate.now(ZoneId.of("UTC"));
+        LocalDate to = from.plusDays(13);
+
+        List<LocalDate> scheduled = statService.getScheduledDates(linked.getId(), from, to, TEST_USER_ID);
+
+        assertFalse(scheduled.isEmpty());
+        assertTrue(scheduled.stream().allMatch(date -> !date.isBefore(from) && !date.isAfter(to)));
+        assertTrue(scheduled.stream().allMatch(date -> date.getDayOfWeek() == DayOfWeek.MONDAY
+                || date.getDayOfWeek() == DayOfWeek.WEDNESDAY));
+    }
+
+    @Test
+    void aStatWithoutLinkedTasksHasNoScheduledDates() {
+        StatDefinition definition = createNamedStatDefinition("Walked", StatType.BOOLEAN);
+        LocalDate today = LocalDate.now();
+
+        assertEquals(List.of(), statService.getScheduledDates(
+                definition.getId(), today.minusDays(4), today, TEST_USER_ID));
+    }
+
+    @Test
     void booleanStatKeepsAnEligibleCurrentDayWhenTheSelectedTimeHasPassed() {
         ZoneId timeZone = ZoneId.of("UTC");
         LocalDate today = LocalDate.now(timeZone);

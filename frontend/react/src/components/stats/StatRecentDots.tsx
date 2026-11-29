@@ -36,6 +36,7 @@ import { StatInputField } from './StatInputField';
 import { statInputLabel } from './statInputLabels';
 import { SubStatInputFields, SubStatInputFieldsHandle } from './SubStatInputFields';
 import { StatEntryHeader, StatInputSection } from './StatEntryInputLayout';
+import { canEarnGold, GOLD_FEEDBACK_COLOR, GOLD_MARK_COLOR, goldStatCircleSx, isGoldStatAnswer } from './goldStatCircle';
 
 const CIRCLE_SIZE = 24;
 const THRESHOLD_COLOR_TRANSITION = 0.75;
@@ -273,6 +274,13 @@ export const StatRecentDots = React.memo(function StatRecentDots({
     const [statusMap, setStatusMap] = useState<Map<string, StatEntryStatus>>(() => recentStatusMap(cachedEntries, recentStart, to));
     const [entryMap, setEntryMap] = useState<Map<string, StatEntry>>(() => recentEntryMap(cachedEntries, recentStart, to));
     const [loading, setLoading] = useState(() => !cachedEntries);
+    const goldPossible = canEarnGold(definition);
+    // Until the scheduled days are known no circle turns gold, so a planned yes never flashes gold first.
+    const [scheduledDates, setScheduledDates] = useState<ReadonlySet<string> | null>(() => {
+        const cached = statService.getCachedScheduledDates(definition.id, recentStart, to);
+        return cached ? new Set(cached) : null;
+    });
+    const isScheduled = (date: string) => scheduledDates === null || scheduledDates.has(date);
 
     // Popover state
     const [popover, setPopover] = useState<PopoverState | null>(null);
@@ -315,6 +323,15 @@ export const StatRecentDots = React.memo(function StatRecentDots({
 
         return () => { cancelled = true; };
     }, [definition.id, from, recentStart, refreshKey, to]);
+
+    useEffect(() => {
+        if (!goldPossible) return undefined;
+        let cancelled = false;
+        statService.getScheduledDates(definition.id, recentStart, to)
+            .then(dates => { if (!cancelled) setScheduledDates(new Set(dates)); })
+            .catch(e => console.error('Failed to load scheduled stat days:', e));
+        return () => { cancelled = true; };
+    }, [definition.id, goldPossible, recentStart, refreshKey, to]);
 
     const openPopover = (e: React.MouseEvent<HTMLElement>, date: string) => {
         e.stopPropagation(); // don't select the stat in the left panel
@@ -402,7 +419,9 @@ export const StatRecentDots = React.memo(function StatRecentDots({
         if (editValue !== null && editStatus !== 'NOT_PLANNED') {
             showStatFeedback(definition, editValue, feedbackAnchor, {
                 positiveEffect: 'pulse',
-                color: getStatFeedbackColor(definition, editValue, theme),
+                color: isGoldStatAnswer(definition, editValue, editStatus, isScheduled(activePopover.date))
+                    ? GOLD_FEEDBACK_COLOR
+                    : getStatFeedbackColor(definition, editValue, theme),
             });
         }
         const request = {
@@ -505,12 +524,14 @@ export const StatRecentDots = React.memo(function StatRecentDots({
                                     : formatDurationCircleValue(value!)
                                 : statValueLabel(definition, value!)
                         : null;
+                    const gold = isGoldStatAnswer(definition, value, status, isScheduled(date));
+                    const markColor = gold ? GOLD_MARK_COLOR : alpha(theme.palette.common.white, 0.78);
                     const booleanIcon = hasEntry && definition.type === 'BOOLEAN'
                         ? status === 'NOT_PLANNED'
-                            ? <RemoveCircleOutlineIcon sx={{ fontSize: 18, color: alpha(theme.palette.common.white, 0.78) }} />
+                            ? <RemoveCircleOutlineIcon sx={{ fontSize: 18, color: markColor }} />
                             : value === 1
-                            ? <CheckIcon sx={{ fontSize: 18, color: alpha(theme.palette.common.white, 0.78), fontWeight: 700 }} />
-                            : <CloseIcon sx={{ fontSize: 18, color: alpha(theme.palette.common.white, 0.78), fontWeight: 700 }} />
+                            ? <CheckIcon sx={{ fontSize: gold ? 15 : 18, color: markColor, fontWeight: 700, position: 'relative', zIndex: 1 }} />
+                            : <CloseIcon sx={{ fontSize: gold ? 15 : 18, color: markColor, fontWeight: 700, position: 'relative', zIndex: 1 }} />
                         : null;
                     const tooltipText = hasEntry
                         ? definition.type === 'BOOLEAN'
@@ -558,6 +579,7 @@ export const StatRecentDots = React.memo(function StatRecentDots({
                                         filter: 'brightness(1.2)',
                                         transform: 'scale(1.15)',
                                     },
+                                    ...(gold ? goldStatCircleSx : {}),
                                 }}
                             >
                                 {booleanIcon}

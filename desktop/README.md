@@ -161,7 +161,9 @@ computer, in local and cloud mode alike. It replaces the separate App Timeout to
 - **Time left: window or notifications.** A Boundaries setting (no password, `countdownDisplay` in
   `timeouts.json`) chooses the small "closes in" window or one system notification saying when the
   app closes, sent again only if the deadline moves (`src/timeouts/countdownDisplay.js`). The one
-  minute and ten second warnings come either way.
+  minute and ten second warnings come either way. None of these show while the app is closed,
+  minimized or hidden to the tray (`showsCountdown` in `src/timeouts/core/windows.js`); a warning
+  that fell due meanwhile is dropped rather than sent late. Its time keeps running as before.
 - **Password and wait.** Changing any boundary needs a password, then a ten second wait; the unlock
   lasts fifteen minutes or until the page is left (`src/timeouts/core/editLock.js`, enforced in
   the main process). The first visit asks for a password. It is stored hashed in

@@ -1,4 +1,5 @@
 import { isNormalCalendarEvent } from '../../../../shared/calendarEventKind';
+import { compareHomeTaskListItems, compareHomeTasks, orderHomeSchedule } from '../../../../shared/homeTaskOrdering';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, unstable_batchedUpdates, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,7 +27,6 @@ import { formatCalendarTime, localDate } from '@/lib/date';
 import { datesCoveredByOccurrence, expandCalendarEvent, type CalendarEventOccurrence } from '@/lib/calendarRecurrence';
 import { playAudioFeedback } from '@/lib/audioFeedback';
 import { reportError } from '@/lib/errors';
-import { compareMostRecentFirst } from '@/lib/taskSchedulingOrder';
 import { animateLayout } from '@/lib/motion';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { useAppPopup } from '@/providers/PopupProvider';
@@ -207,7 +207,8 @@ function previewOffsetsForDrag(
   return offsets;
 }
 
-function buildTaskListItems(tasks: Task[], groups: TaskGroup[]): TaskListItem[] {
+/** `tasks` in Home order; a group sits where its earliest task does in `anchorTasks`, as on the web. */
+function buildTaskListItems(tasks: Task[], groups: TaskGroup[], anchorTasks: Task[] = tasks): TaskListItem[] {
   const visibleTaskIds = new Set(tasks.map(task => task.taskId));
   const groupByTaskId = new Map<string, TaskGroup>();
   [...groups]
@@ -239,7 +240,7 @@ function buildTaskListItems(tasks: Task[], groups: TaskGroup[]): TaskListItem[] 
   });
 
   const emittedGroupIds = new Set<string>();
-  return tasks.reduce<TaskListItem[]>((items, task) => {
+  const rows = tasks.reduce<TaskListItem[]>((items, task) => {
     if (hiddenTaskIds.has(task.taskId)) return items;
     const group = groupByTaskId.get(task.taskId);
     if (!group) {
@@ -255,6 +256,18 @@ function buildTaskListItems(tasks: Task[], groups: TaskGroup[]): TaskListItem[] 
     }
     return items;
   }, []);
+
+  const anchorIndexByTaskId = new Map(anchorTasks.map((task, index) => [task.taskId, index] as const));
+  return rows
+    .map((item, index) => {
+      const taskIds = item.kind === 'task' ? [item.task.taskId] : item.group.taskIds;
+      const anchorIndexes = taskIds
+        .map(taskId => anchorIndexByTaskId.get(taskId))
+        .filter((taskIndex): taskIndex is number => taskIndex !== undefined);
+      return { item, index, anchorIndex: anchorIndexes.length > 0 ? Math.min(...anchorIndexes) : index };
+    })
+    .sort(compareHomeTaskListItems)
+    .map(({ item }) => item);
 }
 
 function insertAtCompletionBoundary(
@@ -766,13 +779,15 @@ export default function TodayScreen() {
     }
   }
 
+  const homeSchedule = useMemo(() => orderHomeSchedule(todayTasks), [todayTasks]);
   const listItems = buildTaskListItems(
-    todayTasks.filter(task => !task.parentId && (showCompletedTasks || !task.completed)),
+    homeSchedule.filter(task => !task.parentId && (showCompletedTasks || !task.completed)),
     groups,
+    homeSchedule,
   );
   const leftoverTasks = useMemo(() => pastTasks
     .filter(task => !task.parentId && (showCompletedTasks || !task.completed))
-    .sort(compareMostRecentFirst), [pastTasks, showCompletedTasks]);
+    .sort(compareHomeTasks), [pastTasks, showCompletedTasks]);
   const loadMoreLeftovers = async () => {
     if (loadingMoreLeftovers) return;
     setLoadingMoreLeftovers(true);

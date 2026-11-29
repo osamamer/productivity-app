@@ -1,4 +1,4 @@
-import { orderHomeSchedule } from '../../services/utils/homeTaskOrdering';
+import { orderHomeSchedule } from '../../../../shared/homeTaskOrdering';
 import type { Task } from '../../types/Task';
 import type { PendingHomeDateEdit } from './homeTypes';
 import { isScheduledForHomeDay } from './homeTaskDates';

@@ -24,6 +24,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -94,6 +95,31 @@ public class StatTaskLinkService {
 
         log.info("Linked stat occurrence synchronized to task: userId={} statDefinitionId={} date={} value={} status={}",
                 userId, definition.getId(), date, value, status);
+    }
+
+    /**
+     * The days in [from, to] on which a task linked to {@code definition} was scheduled, so the day was
+     * planned: its own linked tasks (including a weekly schedule), its repeating task's occurrences or,
+     * without one, tasks named like its focus tasks. The same tasks {@link #synchronizeStatEntry} updates.
+     */
+    @Transactional(readOnly = true)
+    public List<LocalDate> scheduledDates(StatDefinition definition, LocalDate from, LocalDate to, String userId) {
+        List<Task> linked = new ArrayList<>(
+                taskRepository.findAllByLinkedStatDefinitionIdAndUserId(definition.getId(), userId));
+        if (definition.getRecurringTaskSeriesId() != null) {
+            linked.addAll(taskRepository.findAllByTaskSeriesIdOrderBySeriesOccurrenceAtAsc(
+                    definition.getRecurringTaskSeriesId()));
+        } else {
+            linkedTaskNames(definition).forEach(taskName ->
+                    linked.addAll(taskRepository.findAllByUserIdAndNameIgnoreCase(userId, taskName)));
+        }
+        return linked.stream()
+                .map(this::taskDate)
+                .filter(Objects::nonNull)
+                .filter(date -> !date.isBefore(from) && !date.isAfter(to))
+                .distinct()
+                .sorted()
+                .toList();
     }
 
     @Transactional

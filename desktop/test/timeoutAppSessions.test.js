@@ -47,9 +47,10 @@ function exited(child) {
     });
 }
 
-function monitor(paths, popups) {
+function monitor(paths, popups, windows) {
     return new AppSessionMonitor({
         paths,
+        ...(windows ? { windows } : {}),
         command: ['claritard'],
         popups,
         notify: () => {},
@@ -107,6 +108,41 @@ test('closing a timed app and reopening it continues the same open, and the reop
         await watching;
         await exited(second);
         assert.equal(readAppSession(paths, 'player-1'), null, 'the session ends at its deadline');
+    } finally {
+        cleanup();
+    }
+});
+
+test('a minimized timed app shows no countdown or warnings, and shows them again when restored', async () => {
+    const { paths, target, open, cleanup } = fakeApp();
+    const shown = new Set();
+    const notifications = [];
+    const popups = { show: id => shown.add(id), close: id => shown.delete(id) };
+    let showing = false;
+    const windows = { isShowing: () => showing, minimize: async () => false };
+    try {
+        open();
+        await waitFor(() => runningProcesses(target).length === 1);
+        const session = {
+            id: 'player-3', identity: targetIdentity(target), name: 'Music Player', target,
+            processes: runningProcesses(target), totalSeconds: 60, deadline: Date.now() + 5000,
+        };
+        saveAppSession(paths, session);
+        const watcher = new AppSessionMonitor({
+            paths, command: ['claritard'], popups, notify: note => notifications.push(note), appearance: () => null,
+            onChange: () => {}, windows, backstop: { schedule: async () => true, cancel() {} },
+        });
+        const watching = watcher.watch(session);
+
+        await sleep(1500);
+        assert.equal(shown.has('player-3'), false, 'no "closes in" window while minimized');
+        assert.deepEqual(notifications, [], 'no "closes in 60 seconds" warning while minimized');
+
+        showing = true;
+        await waitFor(() => shown.has('player-3'));
+        assert.deepEqual(notifications, [], 'the warning already due is not sent late');
+
+        await watching;
     } finally {
         cleanup();
     }
