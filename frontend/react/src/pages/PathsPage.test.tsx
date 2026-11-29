@@ -149,7 +149,7 @@ describe('Paths', { timeout: 15_000 }, () => {
         expect(screen.getByRole('button', { name: 'Straight' })).toHaveAttribute('aria-pressed', 'true');
     });
 
-    it('creates a first path from a stat the user already logs', async () => {
+    it('creates a first path from a stat the user already logs, confirming with Enter', async () => {
         const user = userEvent.setup();
         const api = await renderPaths([]);
 
@@ -161,7 +161,7 @@ describe('Paths', { timeout: 15_000 }, () => {
         await user.clear(target);
         await user.type(target, '4');
         expect(await within(dialog).findByRole('list', { name: 'Recent weeks' })).toBeInTheDocument();
-        await user.click(within(dialog).getByRole('button', { name: 'Create path' }));
+        await user.type(within(dialog).getByLabelText('Name'), '{Enter}');
 
         await waitFor(() => expect(api.created).toHaveLength(1));
         expect(api.created[0]).toMatchObject({
@@ -195,22 +195,21 @@ describe('Paths', { timeout: 15_000 }, () => {
         expect(await screen.findByRole('tooltip')).toHaveTextContent('Act II done · Feb 25 · 72k of 99k words');
     });
 
-    it('adds a milestone from the path editor and a checkpoint measured by a stat', async () => {
+    it('adds a milestone and a checkpoint measured by a stat, confirming each with Enter', async () => {
         const user = userEvent.setup();
         const api = await renderPaths([{ path: gymPath(), weeks: weeks([3, 2], 4), milestones: [] }]);
 
         await user.click(await screen.findByRole('button', { name: 'Open Body' }));
         await user.click(await screen.findByRole('button', { name: 'Add a milestone' }));
         let dialog = await screen.findByRole('dialog', { name: /New milestone on Body/ });
-        await user.type(within(dialog).getByLabelText('Milestone'), 'Half marathon');
-        await user.click(within(dialog).getByRole('button', { name: 'Add milestone' }));
+        await user.type(within(dialog).getByLabelText('Milestone'), 'Half marathon{Enter}');
 
         await waitFor(() => expect(api.milestonesCreated).toEqual([{ name: 'Half marathon', targetDate: null }]));
         dialog = await screen.findByRole('dialog', { name: /Half marathon/ });
         await user.click(within(dialog).getByRole('button', { name: 'Add a checkpoint' }));
         await user.type(within(dialog).getByLabelText('Checkpoint'), '14 km long run');
-        await user.type(within(dialog).getByLabelText(/Reached at/), '14');
-        await user.click(within(dialog).getByRole('button', { name: 'Add checkpoint' }));
+        // Enter in a checkpoint field saves the checkpoint, not the milestone around it.
+        await user.type(within(dialog).getByLabelText(/Reached at/), '14{Enter}');
 
         await waitFor(() => expect(api.checkpointsCreated).toHaveLength(1));
         expect(api.checkpointsCreated[0]).toMatchObject({ name: '14 km long run', statDefinitionId: 'gym', aggregation: 'COUNT_DAYS', targetValue: 14 });
@@ -232,7 +231,7 @@ describe('Paths', { timeout: 15_000 }, () => {
         const signal = screen.getByRole('region', { name: 'Signal' });
         expect(within(signal).getByText('This week: 2 of 4')).toBeInTheDocument();
         const milestones = screen.getByRole('region', { name: 'Milestones' });
-        expect(within(milestones).getByRole('button', { name: 'Open milestone Finish the rewrite' })).toHaveTextContent('Now · 49% · Jul 22');
+        expect(within(milestones).getByRole('button', { name: 'Open milestone Finish the rewrite' })).toHaveTextContent('Up next · 49% · Jul 22');
         const project = screen.getByRole('region', { name: 'Active project' });
         expect(within(project).getByText('At recent pace: Oct 22, 13 weeks after the target')).toBeInTheDocument();
         expect(within(project).getByRole('img', { name: /Act II done · Feb 25/ })).toBeInTheDocument();

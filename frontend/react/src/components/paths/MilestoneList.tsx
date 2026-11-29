@@ -16,19 +16,19 @@ export function MilestoneList({ milestones, color, onOpen }: Props) {
     return (
         <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3 }} component="section" aria-label="Milestones">
             <Typography variant="h6" fontWeight={750}>Milestones</Typography>
-            <Typography variant="body2" color="text.secondary">Each milestone is the end of a project.</Typography>
+            <Typography variant="body2" color="text.secondary">In order. The first one not done yet is up next: the road leads to it.</Typography>
             <Box sx={{ display: 'grid', gap: 1, mt: 1.5 }}>
                 {milestones.map(milestone => (
                     <ButtonBase key={milestone.id} onClick={() => onOpen(milestone)} aria-label={`Open milestone ${milestone.name}`}
-                                sx={{ display: 'block', textAlign: 'left', p: 1.25, borderRadius: 2, border: 1, borderColor: milestone === active ? color : 'divider' }}>
+                                sx={{ display: 'block', textAlign: 'left', p: 1.25, borderRadius: 2, border: 1, borderColor: 'divider' }}>
                         <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, alignItems: 'baseline' }}>
                             <Typography fontWeight={700}>{milestone.done ? '✓ ' : ''}{milestone.name}</Typography>
                             <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
-                                {milestone === active ? 'Now · ' : ''}{milestoneSubtitle(milestone)}
+                                {milestone === active ? 'Up next · ' : ''}{milestoneSubtitle(milestone)}
                             </Typography>
                         </Box>
                         <LinearProgress variant="determinate" value={milestone.progress * 100} aria-label={`${milestone.name} progress`}
-                                        sx={{ mt: 0.75, height: 5, borderRadius: 3, '& .MuiLinearProgress-bar': { background: color } }} />
+                                        sx={{ mt: 0.75, height: 5, borderRadius: 3, bgcolor: 'action.hover', '& .MuiLinearProgress-bar': { background: color } }} />
                     </ButtonBase>
                 ))}
                 {milestones.length === 0 && (

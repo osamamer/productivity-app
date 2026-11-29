@@ -3,7 +3,7 @@ import {
     Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, MenuItem,
     Switch, TextField, Typography,
 } from '@mui/material';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { pathService } from '../../services/api/pathService';
 import { statService } from '../../services/api/statService';
 import type { StatDefinition } from '../../types/Stats';
@@ -100,7 +100,14 @@ export function PathEditorDialog({ path, existingPaths, today, onClose, onSaved 
     const firstUnused = options.find(option => !form.inputs.some(input => input.statDefinitionId === option.definition.id)) ?? options[0];
 
     return (
-        <Dialog open onClose={onClose} fullWidth maxWidth="sm" aria-labelledby="path-editor-title">
+        <Dialog open onClose={onClose} fullWidth maxWidth="sm" aria-labelledby="path-editor-title"
+                PaperProps={{
+                    component: 'form',
+                    onSubmit: (event: FormEvent) => {
+                        event.preventDefault();
+                        void save();
+                    },
+                }}>
             <DialogTitle id="path-editor-title">{path ? `Edit ${path.name}` : 'New path'}</DialogTitle>
             <DialogContent sx={{ display: 'grid', gap: 2, pt: '8px !important' }}>
                 <TextField label="Name" value={form.name} autoFocus={!path} inputProps={{ maxLength: 60 }}
@@ -182,7 +189,7 @@ export function PathEditorDialog({ path, existingPaths, today, onClose, onSaved 
                     </Button>
                 )}
                 <Button onClick={onClose} sx={{ textTransform: 'none' }}>Cancel</Button>
-                <Button variant="contained" onClick={save} disabled={saving} sx={{ textTransform: 'none', fontWeight: 700 }}>
+                <Button type="submit" variant="contained" disabled={saving} sx={{ textTransform: 'none', fontWeight: 700 }}>
                     {path ? 'Save' : 'Create path'}
                 </Button>
             </DialogActions>

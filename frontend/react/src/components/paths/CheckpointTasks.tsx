@@ -15,8 +15,11 @@ export function CheckpointTasks({ checkpointId, tasks, onChanged }: Props) {
     const [error, setError] = useState<string | null>(null);
 
     const add = async (event: KeyboardEvent) => {
-        if (event.key !== 'Enter' || !name.trim()) return;
+        if (event.key !== 'Enter') return;
+        // Adding a task never confirms the dialog around it.
         event.preventDefault();
+        event.stopPropagation();
+        if (!name.trim()) return;
         try {
             // Unscheduled: a project task waits until the user picks a day.
             await taskService.createTask({ name: name.trim(), description: '', scheduledPerformDateTime: '', tag: '', importance: 5, checkpointId });

@@ -1,5 +1,6 @@
 import { Alert, Box, Button, MenuItem, TextField } from '@mui/material';
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
+import { AppDateField } from '../input/AppPickerFields';
 import type { StatDefinition } from '../../types/Stats';
 import type { CheckpointAggregation, CheckpointDraft } from '../../types/Path';
 import { AGGREGATION_OPTIONS, toCheckpointDraft, type CheckpointForm } from './checkpointDraft';
@@ -39,13 +40,21 @@ export function CheckpointEditor({ initial, options, definitions, submitLabel, o
         }
     };
 
+    // Enter in a field saves this checkpoint and keeps the dialog's own confirm from firing.
+    const submitOnEnter = (event: KeyboardEvent) => {
+        if (event.key !== 'Enter' || (event.target as HTMLElement).tagName !== 'INPUT') return;
+        event.preventDefault();
+        event.stopPropagation();
+        void submit();
+    };
+
     return (
-        <Box sx={{ display: 'grid', gap: 1.25, p: 1.5, border: 1, borderColor: 'divider', borderRadius: 2 }}>
+        <Box onKeyDown={submitOnEnter} sx={{ display: 'grid', gap: 1.25, p: 1.5, border: 1, borderColor: 'divider', borderRadius: 2 }}>
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                 <TextField size="small" label="Checkpoint" value={form.name} placeholder="Act II done" sx={{ flex: '2 1 200px' }}
                            inputProps={{ maxLength: 120 }} onChange={event => update({ name: event.target.value })} />
-                <TextField size="small" type="date" label="Date" value={form.targetDate} sx={{ flex: '1 1 150px' }}
-                           InputLabelProps={{ shrink: true }} helperText="Optional" onChange={event => update({ targetDate: event.target.value })} />
+                <AppDateField label="Date" value={form.targetDate} sx={{ flex: '1 1 150px' }} fullWidth={false}
+                              helperText="Optional" onChange={targetDate => update({ targetDate })} />
             </Box>
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                 <TextField select size="small" label="Measured by" value={definition ? form.statDefinitionId : ''} sx={{ flex: '2 1 200px' }}
@@ -73,8 +82,8 @@ export function CheckpointEditor({ initial, options, definitions, submitLabel, o
                                helperText="Progress from before you logged it" inputProps={{ inputMode: 'decimal' }}
                                onChange={event => update({ baseline: event.target.value })} />
                 )}
-                <TextField size="small" type="date" label="Counting from" value={form.countFrom} sx={{ flex: '1 1 150px' }}
-                           InputLabelProps={{ shrink: true }} onChange={event => update({ countFrom: event.target.value })} />
+                <AppDateField label="Counting from" value={form.countFrom} sx={{ flex: '1 1 150px' }} fullWidth={false}
+                              onChange={countFrom => update({ countFrom })} />
             </Box>
             {error && <Alert severity="error">{error}</Alert>}
             <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>

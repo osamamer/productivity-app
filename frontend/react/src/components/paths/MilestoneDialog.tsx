@@ -3,13 +3,14 @@ import {
     Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, LinearProgress, Switch,
     TextField, Typography,
 } from '@mui/material';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { pathService } from '../../services/api/pathService';
 import { projectService } from '../../services/api/projectService';
 import { statService } from '../../services/api/statService';
 import type { StatDefinition } from '../../types/Stats';
 import type { Checkpoint, Milestone } from '../../types/Path';
 import type { Task } from '../../types/Task';
+import { AppDateField } from '../input/AppPickerFields';
 import { CheckpointEditor } from './CheckpointEditor';
 import { CheckpointTasks } from './CheckpointTasks';
 import { formFromCheckpoint, newCheckpointForm } from './checkpointDraft';
@@ -110,7 +111,15 @@ export function MilestoneDialog({ pathId, pathName, color, milestone, today, onC
     const changedFields = milestone && (name.trim() !== milestone.name || (targetDate || null) !== milestone.targetDate);
 
     return (
-        <Dialog open onClose={onClose} fullWidth maxWidth="sm" aria-labelledby="milestone-title">
+        <Dialog open onClose={onClose} fullWidth maxWidth="sm" aria-labelledby="milestone-title"
+                PaperProps={{
+                    component: 'form',
+                    // Enter confirms: saves the milestone when there is something to save.
+                    onSubmit: (event: FormEvent) => {
+                        event.preventDefault();
+                        if (!milestone || changedFields) void saveMilestone();
+                    },
+                }}>
             <DialogTitle id="milestone-title">
                 {milestone ? milestone.name : `New milestone on ${pathName}`}
                 {milestone && (
@@ -126,9 +135,8 @@ export function MilestoneDialog({ pathId, pathName, color, milestone, today, onC
                 <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                     <TextField label="Milestone" value={name} autoFocus={!milestone} placeholder="Finish the rewrite"
                                inputProps={{ maxLength: 120 }} sx={{ flex: '2 1 220px' }} onChange={event => setName(event.target.value)} />
-                    <TextField type="date" label="Target date" value={targetDate} InputLabelProps={{ shrink: true }}
-                               helperText="Empty puts it in Someday" sx={{ flex: '1 1 160px' }}
-                               onChange={event => setTargetDate(event.target.value)} />
+                    <AppDateField label="Target date" value={targetDate} size="medium" fullWidth={false}
+                                  helperText="Empty puts it in Someday" sx={{ flex: '1 1 160px' }} onChange={setTargetDate} />
                 </Box>
                 {milestone && (
                     <FormControlLabel control={<Switch checked={milestone.done} disabled={saving} onChange={event => setDone(event.target.checked)} />}
@@ -170,7 +178,7 @@ export function MilestoneDialog({ pathId, pathName, color, milestone, today, onC
                                         </Button>
                                     </Box>
                                     <LinearProgress variant="determinate" value={checkpoint.progress * 100} aria-label={`${checkpoint.name} progress`}
-                                                    sx={{ my: 0.75, height: 6, borderRadius: 3, '& .MuiLinearProgress-bar': { background: color } }} />
+                                                    sx={{ my: 0.75, height: 6, borderRadius: 3, bgcolor: 'action.hover', '& .MuiLinearProgress-bar': { background: color } }} />
                                     <Typography variant="caption" color="text.secondary">
                                         {checkpoint.metric.statName ?? 'Deleted stat'}: {checkpointMetricText(checkpoint)}
                                         {checkpoint.reachedOn ? ` · reached ${shortDate(checkpoint.reachedOn)}` : ''}
@@ -208,7 +216,7 @@ export function MilestoneDialog({ pathId, pathName, color, milestone, today, onC
                 )}
                 <Button onClick={onClose} sx={{ textTransform: 'none' }}>{milestone ? 'Close' : 'Cancel'}</Button>
                 {(!milestone || changedFields) && (
-                    <Button variant="contained" onClick={saveMilestone} disabled={saving} sx={{ textTransform: 'none', fontWeight: 700 }}>
+                    <Button type="submit" variant="contained" disabled={saving} sx={{ textTransform: 'none', fontWeight: 700 }}>
                         {milestone ? 'Save' : 'Add milestone'}
                     </Button>
                 )}
