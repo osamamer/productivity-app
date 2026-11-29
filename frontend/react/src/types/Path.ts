@@ -89,6 +89,8 @@ export interface Checkpoint {
     current: number | null;
     progress: number;
     reachedOn: string | null;
+    /** When the last four weeks' pace would reach it; null when reached or without recent progress. */
+    projectedOn: string | null;
     taskCount: number;
     completedTaskCount: number;
 }
@@ -103,6 +105,8 @@ export interface Milestone {
     done: boolean;
     doneOn: string | null;
     progress: number;
+    /** When recent pace would reach all its open checkpoints; null when done or not projectable. */
+    projectedOn: string | null;
     taskCount: number;
     completedTaskCount: number;
     checkpoints: Checkpoint[];

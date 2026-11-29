@@ -34,7 +34,7 @@ export function PathColumnHeader({ road, draggable, onOpen, onDragStart, onDrop 
                 background: 'linear-gradient(rgba(5,5,7,.95) 55%, transparent)',
             }}
         >
-            <ButtonBase onClick={onOpen} aria-label={`Edit ${path.name}`}
+            <ButtonBase onClick={onOpen} aria-label={`Open ${path.name}`}
                         sx={{ display: 'block', textAlign: 'left', borderRadius: 1, minWidth: 0, '&:focus-visible': { outline: '2px solid #A395F2' } }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.875, fontWeight: 800, fontSize: '0.95rem' }}>
                     <Icon sx={{ color: path.color, fontSize: 17 }} />

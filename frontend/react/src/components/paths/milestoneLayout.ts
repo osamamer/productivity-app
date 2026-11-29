@@ -75,3 +75,39 @@ export function brightUntilY(marks: MilestoneMark[]): number {
     const active = marks.find(mark => mark.kind === 'active');
     return active && active.y < TODAY_Y ? active.y : TODAY_Y;
 }
+
+export interface PaceMark {
+    key: string;
+    y: number;
+    /** Milestone marks are labelled on the road; checkpoint marks only on hover. */
+    milestone: boolean;
+    name: string;
+    projectedOn: string;
+}
+
+function lateProjection(targetDate: string | null, projectedOn: string | null): projectedOn is string {
+    return targetDate !== null && projectedOn !== null && projectedOn > targetDate;
+}
+
+/**
+ * Where recent pace would reach open milestones, and the active milestone's checkpoints, when
+ * that is later than their date. Projections beyond the drawn future are left out.
+ */
+export function paceMarks(milestones: Milestone[], scale: TimeScale): PaceMark[] {
+    const active = activeMilestone(milestones);
+    const marks: PaceMark[] = [];
+    milestones.filter(milestone => !milestone.done).forEach(milestone => {
+        if (lateProjection(milestone.targetDate, milestone.projectedOn)) {
+            marks.push({ key: `m-${milestone.id}`, y: dateY(scale, milestone.projectedOn), milestone: true,
+                name: milestone.name, projectedOn: milestone.projectedOn });
+        }
+        if (milestone !== active) return;
+        milestone.checkpoints.forEach(checkpoint => {
+            if (!checkpoint.reachedOn && lateProjection(checkpoint.targetDate, checkpoint.projectedOn)) {
+                marks.push({ key: `c-${checkpoint.id}`, y: dateY(scale, checkpoint.projectedOn), milestone: false,
+                    name: checkpoint.name, projectedOn: checkpoint.projectedOn });
+            }
+        });
+    });
+    return marks.filter(mark => inRange(scale, mark.y));
+}

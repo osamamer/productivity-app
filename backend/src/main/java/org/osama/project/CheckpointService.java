@@ -129,9 +129,11 @@ public class CheckpointService {
         boolean falling = definition != null && checkpoint.getAggregation() == CheckpointAggregation.LATEST && isLessBetter(definition);
         CheckpointMetric metric = new CheckpointMetric(checkpoint.getAggregation(), checkpoint.getCountFrom(),
                 checkpoint.getBaseline(), checkpoint.getTargetValue(), falling);
+        Map<LocalDate, Double> values = definition == null ? Map.of() : loggedValues(entries, checkpoint.getValueSource());
         CheckpointProgress progress = definition == null
                 ? new CheckpointProgress(null, 0, null)
-                : CheckpointProgress.measure(metric, loggedValues(entries, checkpoint.getValueSource()), today);
+                : CheckpointProgress.measure(metric, values, today);
+        LocalDate projectedOn = definition == null ? null : CheckpointPace.projectedOn(metric, values, progress, today);
         return new CheckpointResponse(checkpoint.getId(), checkpoint.getProjectId(), checkpoint.getName(),
                 checkpoint.getTargetDate(), checkpoint.getDisplayOrder(),
                 new CheckpointResponse.Metric(checkpoint.getStatDefinitionId(),
@@ -141,7 +143,7 @@ public class CheckpointService {
                         definition == null ? null : valueType(definition, checkpoint.getValueSource()),
                         checkpoint.getAggregation(), checkpoint.getCountFrom(), checkpoint.getBaseline(),
                         checkpoint.getTargetValue(), falling),
-                progress.current(), progress.fraction(), progress.reachedOn(),
+                progress.current(), progress.fraction(), progress.reachedOn(), projectedOn,
                 count == null ? 0 : count.getTaskCount(), count == null ? 0 : count.getCompletedTaskCount());
     }
 

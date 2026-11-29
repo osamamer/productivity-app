@@ -571,6 +571,7 @@ export function SideNav() {
                                 Icon={AltRouteRoundedIcon}
                                 text="Paths"
                                 targetPage="/paths"
+                                activePaths={location.pathname.startsWith('/paths') ? [location.pathname] : ['/paths']}
                                 expanded={open}
                                 onNavigate={navigateFromDrawer}
                             />

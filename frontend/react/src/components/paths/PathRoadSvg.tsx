@@ -1,13 +1,13 @@
 import { memo, useId } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { Milestone, PathEdges, PathRoad, PathShape } from '../../types/Path';
-import { brightUntilY, checkpointMarks, milestoneMarks, type MilestoneMark } from './milestoneLayout';
-import { checkpointLabel, milestoneSubtitle } from './milestoneText';
+import { brightUntilY, checkpointMarks, milestoneMarks, paceMarks, type MilestoneMark } from './milestoneLayout';
+import { checkpointLabel, milestoneSubtitle, shortDate } from './milestoneText';
 import {
     CENTER_X, COLUMN_WIDTH, edgePath, roadGeometry, roadPhase, SOMEDAY_Y, type RoadGeometry, type TimeScale, TODAY_Y,
     weekRow, BOTTOM_PAD,
 } from './roadLayout';
-import { centreDashOpacity, FUTURE_GREY, futureColor, mixHex, wallStyle } from './roadStyle';
+import { centreDashOpacity, FUTURE_GREY, futureColor, mixHex, REINFORCE_LOW, wallStyle } from './roadStyle';
 import { todayText, weekLabel } from './signalText';
 import { currentWeek } from './pathsSummary';
 
@@ -58,6 +58,7 @@ export const PathRoadSvg = memo(function PathRoadSvg({ road, scale, shape, edges
     const muted = futureColor(path.color);
     const rings = milestoneMarks(road.milestones, scale);
     const ticks = checkpointMarks(road.milestones, scale);
+    const paces = paceMarks(road.milestones, scale);
     const brightUntil = brightUntilY(rings);
 
     const wallStops: [number, string, number][] = [
@@ -144,6 +145,24 @@ export const PathRoadSvg = memo(function PathRoadSvg({ road, scale, shape, edges
                                  strokeWidth={strong ? 2.4 : 1.5} opacity={ringOpacity(mark)} />
                         <ellipse cx={x} cy={mark.y} rx={half + 4} ry={Math.max(8, half * 0.4)} fill="transparent" />
                         <RingLabel geometry={geometry} mark={mark} ringHalfWidth={half} />
+                    </g>
+                );
+            })}
+
+            {paces.map(mark => {
+                const x = geometry.center(mark.y);
+                const left = x > CENTER_X + 4;
+                const textX = left ? x - 10 : x + 10;
+                return (
+                    <g key={mark.key} className="path-pace" data-tip={`${mark.name} at recent pace · ${shortDate(mark.projectedOn)}`}>
+                        <circle cx={x} cy={mark.y} r={4} fill="#050507" stroke={REINFORCE_LOW} strokeWidth={1.8} />
+                        <circle cx={x} cy={mark.y} r={9} fill="transparent" />
+                        {mark.milestone && (
+                            <g fill={REINFORCE_LOW} textAnchor={left ? 'end' : 'start'}>
+                                <text x={textX} y={mark.y - 2} fontSize={10.5} fontWeight={700}>at recent pace</text>
+                                <text x={textX} y={mark.y + 10} fontSize={10.5}>{shortDate(mark.projectedOn)}</text>
+                            </g>
+                        )}
                     </g>
                 );
             })}

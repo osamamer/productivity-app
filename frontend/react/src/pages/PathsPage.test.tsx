@@ -20,14 +20,14 @@ function checkpoint(overrides: Partial<Checkpoint> = {}): Checkpoint {
         id: 'act-two', projectId: 'project-rewrite', name: 'Act II done', targetDate: '2027-02-25', displayOrder: 0,
         metric: { statDefinitionId: 'words', statName: 'Words', unit: 'words', valueSource: 'VALUE', valueType: 'NUMBER',
             aggregation: 'SUM', countFrom: '2026-11-01', baseline: 70_100, targetValue: 99_000, falling: false },
-        current: 72_100, progress: 0.73, reachedOn: null, taskCount: 0, completedTaskCount: 0, ...overrides,
+        current: 72_100, progress: 0.73, reachedOn: null, projectedOn: null, taskCount: 0, completedTaskCount: 0, ...overrides,
     };
 }
 
 function milestone(overrides: Partial<Milestone> = {}): Milestone {
     return {
         id: 'rewrite', projectId: 'project-rewrite', name: 'Finish the rewrite', targetDate: '2027-07-22', displayOrder: 0,
-        done: false, doneOn: null, progress: 0.49, taskCount: 0, completedTaskCount: 0, checkpoints: [], ...overrides,
+        done: false, doneOn: null, progress: 0.49, projectedOn: null, taskCount: 0, completedTaskCount: 0, checkpoints: [], ...overrides,
     };
 }
 
@@ -95,13 +95,17 @@ function pathsApi(initial: PathRoad[]) {
     return { state, handlers };
 }
 
-async function renderPaths(roads: PathRoad[]) {
+async function renderPaths(roads: PathRoad[], path = '/paths') {
     const api = pathsApi(roads);
-    await renderPage(() => import('./PathsPage').then(({ PathsPage }) => <PathsPage />), { now: NOW, path: '/paths', handlers: api.handlers });
+    await renderPage(async () => {
+        const [{ PathsPage }, { Route, Routes }] = await Promise.all([import('./PathsPage'), import('react-router-dom')]);
+        return <Routes><Route path="/paths/*" element={<PathsPage />} /></Routes>;
+    }, { now: NOW, path, handlers: api.handlers });
     return api.state;
 }
 
-describe('Paths', () => {
+// Each road is a large SVG (a year of weeks), so a cold first render can pass 5 s on a busy machine.
+describe('Paths', { timeout: 15_000 }, () => {
     it('draws a road per path and says how many are on pace this week', async () => {
         await renderPaths([
             { path: gymPath(), weeks: weeks([4, 3, 4, 4], 4), milestones: [] },
@@ -195,7 +199,7 @@ describe('Paths', () => {
         const user = userEvent.setup();
         const api = await renderPaths([{ path: gymPath(), weeks: weeks([3, 2], 4), milestones: [] }]);
 
-        await user.click(await screen.findByRole('button', { name: 'Edit Body' }));
+        await user.click(await screen.findByRole('button', { name: 'Open Body' }));
         await user.click(await screen.findByRole('button', { name: 'Add a milestone' }));
         let dialog = await screen.findByRole('dialog', { name: /New milestone on Body/ });
         await user.type(within(dialog).getByLabelText('Milestone'), 'Half marathon');
@@ -211,5 +215,39 @@ describe('Paths', () => {
         await waitFor(() => expect(api.checkpointsCreated).toHaveLength(1));
         expect(api.checkpointsCreated[0]).toMatchObject({ name: '14 km long run', statDefinitionId: 'gym', aggregation: 'COUNT_DAYS', targetValue: 14 });
         expect(await within(dialog).findByText(/14 km long run/)).toBeInTheDocument();
+    });
+
+    it('opens a path’s page from its column, with its signal, milestones and active project', async () => {
+        const user = userEvent.setup();
+        await renderPaths([{
+            path: gymPath(), weeks: weeks([4, 3, 2], 4), milestones: [
+                milestone({ projectedOn: '2027-10-22', checkpoints: [checkpoint({ projectedOn: '2027-03-30' })] }),
+                milestone({ id: 'edit', projectId: 'project-edit', name: 'Edit it', targetDate: null, displayOrder: 1 }),
+            ],
+        }]);
+
+        await user.click(await screen.findByRole('button', { name: 'Open Body' }));
+
+        expect(await screen.findByRole('heading', { name: 'Body' })).toBeInTheDocument();
+        const signal = screen.getByRole('region', { name: 'Signal' });
+        expect(within(signal).getByText('This week: 2 of 4')).toBeInTheDocument();
+        const milestones = screen.getByRole('region', { name: 'Milestones' });
+        expect(within(milestones).getByRole('button', { name: 'Open milestone Finish the rewrite' })).toHaveTextContent('Now · 49% · Jul 22');
+        const project = screen.getByRole('region', { name: 'Active project' });
+        expect(within(project).getByText('At recent pace: Oct 22, 13 weeks after the target')).toBeInTheDocument();
+        expect(within(project).getByRole('img', { name: /Act II done · Feb 25/ })).toBeInTheDocument();
+    });
+
+    it('marks where recent pace would reach a milestone later than planned', async () => {
+        await renderPaths([{ path: gymPath(), weeks: weeks([3, 2], 4), milestones: [milestone({ projectedOn: '2027-10-22' })] }]);
+
+        const road = await screen.findByRole('img', { name: 'Body path' });
+        expect(road.querySelector('[data-tip="Finish the rewrite at recent pace · Oct 22"]')).not.toBeNull();
+    });
+
+    it('sends an unknown path back to the overview', async () => {
+        await renderPaths([{ path: gymPath(), weeks: weeks([3, 2], 4), milestones: [] }], '/paths/missing');
+
+        expect(await screen.findByRole('img', { name: 'Body path' })).toBeInTheDocument();
     });
 });

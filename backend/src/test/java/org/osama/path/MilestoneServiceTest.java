@@ -174,6 +174,20 @@ class MilestoneServiceTest {
     }
 
     @Test
+    void milestonesAreProjectedFromTheirSlowestOpenCheckpoint() {
+        MilestoneResponse milestone = rewrite(LocalDate.of(2027, 7, 22));
+        checkpoint(milestone, "Ch14", 0, 2_000);
+        checkpoint(milestone, "Ch15", 0, 4_000);
+        // Counting began on Nov 1, so the pace is 1,400 words over those 26 days: about 54 a day.
+        statService.recordEntry(words.getId(), TODAY.minusDays(10), 1400, USER_ID);
+
+        MilestoneResponse projected = overviewService.getOverview(null, TODAY, USER_ID).paths().get(0).milestones().get(0);
+
+        assertEquals(TODAY.plusDays(12), projected.checkpoints().get(0).projectedOn());
+        assertEquals(TODAY.plusDays(49), projected.projectedOn());
+    }
+
+    @Test
     void checkpointsNeedAStatAndATarget() {
         MilestoneResponse milestone = rewrite(null);
 

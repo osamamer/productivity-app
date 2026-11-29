@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Checkpoint, Milestone } from '../../types/Path';
-import { activeMilestone, brightUntilY, checkpointMarks, milestoneMarks } from './milestoneLayout';
+import { activeMilestone, brightUntilY, checkpointMarks, milestoneMarks, paceMarks } from './milestoneLayout';
 import { checkpointLabel, milestoneSubtitle } from './milestoneText';
 import { SOMEDAY_Y, timeScale, TODAY_Y, WEEK_PX } from './roadLayout';
 
@@ -11,14 +11,14 @@ function checkpoint(overrides: Partial<Checkpoint> = {}): Checkpoint {
         id: 'c', projectId: 'p', name: 'Act II done', targetDate: '2027-02-25', displayOrder: 0,
         metric: { statDefinitionId: 'words', statName: 'Words', unit: 'words', valueSource: 'VALUE', valueType: 'NUMBER',
             aggregation: 'SUM', countFrom: '2026-11-01', baseline: 70_100, targetValue: 99_000, falling: false },
-        current: 72_100, progress: 0.73, reachedOn: null, taskCount: 0, completedTaskCount: 0, ...overrides,
+        current: 72_100, progress: 0.73, reachedOn: null, projectedOn: null, taskCount: 0, completedTaskCount: 0, ...overrides,
     };
 }
 
 function milestone(id: string, overrides: Partial<Milestone> = {}): Milestone {
     return {
         id, projectId: `project-${id}`, name: id, targetDate: null, displayOrder: 0, done: false, doneOn: null,
-        progress: 0, taskCount: 0, completedTaskCount: 0, checkpoints: [], ...overrides,
+        progress: 0, projectedOn: null, taskCount: 0, completedTaskCount: 0, checkpoints: [], ...overrides,
     };
 }
 
@@ -67,6 +67,24 @@ describe('checkpoint ticks', () => {
         const open = milestone('rewrite', { checkpoints: [checkpoint(), checkpoint({ id: 'undated', targetDate: null })] });
         const done = milestone('old', { done: true, doneOn: '2026-11-01', checkpoints: [checkpoint({ id: 'past' })] });
         expect(checkpointMarks([open, done], scale).map(mark => mark.checkpoint.id)).toEqual(['c']);
+    });
+});
+
+describe('pace markers', () => {
+    it('show where recent pace would reach a milestone when that is after its date', () => {
+        const late = milestone('rewrite', { targetDate: '2027-07-22', projectedOn: '2027-10-22' });
+        const onTime = milestone('edit', { targetDate: '2027-07-22', projectedOn: '2027-06-01', displayOrder: 1 });
+        expect(paceMarks([late, onTime], scale)).toEqual([expect.objectContaining({ key: 'm-rewrite', milestone: true, projectedOn: '2027-10-22' })]);
+    });
+
+    it('show late checkpoints of the active milestone only', () => {
+        const active = milestone('rewrite', { checkpoints: [checkpoint({ projectedOn: '2027-03-30' }), checkpoint({ id: 'done', projectedOn: '2027-04-01', reachedOn: '2026-11-20' })] });
+        const later = milestone('edit', { checkpoints: [checkpoint({ id: 'later', projectedOn: '2027-05-01' })] });
+        expect(paceMarks([active, later], scale).map(mark => mark.key)).toEqual(['c-c']);
+    });
+
+    it('leave out projections beyond the drawn future', () => {
+        expect(paceMarks([milestone('far', { targetDate: '2027-01-01', projectedOn: '2031-01-01' })], scale)).toEqual([]);
     });
 });
 

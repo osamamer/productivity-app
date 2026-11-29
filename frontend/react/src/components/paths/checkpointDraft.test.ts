@@ -34,7 +34,7 @@ describe('checkpoint drafts', () => {
 
         const saved = {
             id: 'c', projectId: 'p', name: '50 hours', targetDate: '2027-01-01', displayOrder: 0, current: 0, progress: 0,
-            reachedOn: null, taskCount: 0, completedTaskCount: 0,
+            reachedOn: null, projectedOn: null, taskCount: 0, completedTaskCount: 0,
             metric: { statDefinitionId: 'practice', statName: 'Practice', unit: null, valueSource: 'DURATION', valueType: 'DURATION',
                 aggregation: 'SUM', countFrom: '2026-11-01', baseline: 90, targetValue: 3000, falling: false },
         } satisfies Checkpoint;

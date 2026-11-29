@@ -139,7 +139,15 @@ public class MilestoneService {
                 : !checkpoints.isEmpty() ? checkpoints.stream().mapToDouble(CheckpointResponse::progress).average().orElse(0)
                 : tasks > 0 ? (double) completedTasks / tasks : 0;
         return new MilestoneResponse(milestone.getId(), milestone.getProjectId(), project.getName(), milestone.getTargetDate(),
-                milestone.getDisplayOrder(), done, doneOn, progress, tasks, completedTasks, checkpoints);
+                milestone.getDisplayOrder(), done, doneOn, progress, done ? null : projectedOn(checkpoints),
+                tasks, completedTasks, checkpoints);
+    }
+
+    // The milestone is reached when its last open checkpoint is, so it waits for the latest projection.
+    static LocalDate projectedOn(List<CheckpointResponse> checkpoints) {
+        List<CheckpointResponse> open = checkpoints.stream().filter(checkpoint -> checkpoint.reachedOn() == null).toList();
+        if (open.isEmpty() || open.stream().anyMatch(checkpoint -> checkpoint.projectedOn() == null)) return null;
+        return open.stream().map(CheckpointResponse::projectedOn).max(Comparator.naturalOrder()).orElse(null);
     }
 
     private MilestoneResponse describeOne(Milestone milestone, LocalDate today, String userId) {

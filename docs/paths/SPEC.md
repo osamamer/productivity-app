@@ -156,6 +156,8 @@ Reinforcement colours (green, yellow, orange) appear only in the header dots and
 
 Creating and editing paths, signals, milestones and checkpoints happens from here and from the Paths page.
 
+As built: the page reads the same overview the Paths page loads, so moving between them needs no request. A column's name opens it; the path editor is reached from its "Edit path" button. **Progress against plan** compares the milestone's progress with the share of time gone from when its checkpoints started counting to its target date. **Pace** is the rate of the last 28 days (since the start, for a newer checkpoint): totals and day counts by what was gained, latest values by the trend between the window's first and last entries. A milestone's pace is its slowest open checkpoint's. There is no projection without recent progress, or when it would take more than ten years. The road shows pace markers for open milestones and for the active milestone's checkpoints.
+
 ## Backend
 
 New package `org.osama.path`, following the usual entity / repository / service / controller pattern. Checkpoints live in `project/`.
