@@ -31,8 +31,8 @@ describe('new inputs', () => {
 describe('turning the form into a signal', () => {
     const form = (inputs: PathForm['inputs']): PathForm => ({ ...emptyForm(0), name: 'Writer', inputs });
 
-    it('needs at least one input and a target for each', () => {
-        expect(toSignalDraft(form([]), [gym])).toMatch(/at least one/);
+    it('allows no inputs yet but needs a target for each input', () => {
+        expect(toSignalDraft(form([]), [gym])).toEqual({ combineMethod: 'AVERAGE', inputs: [] });
         expect(toSignalDraft(form([newInput(takeaways)]), [takeaways])).toBe('Set a target for Takeaways.');
     });
 

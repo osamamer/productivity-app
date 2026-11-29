@@ -26,20 +26,21 @@ public class SignalFactory {
 
     private final StatDefinitionRepository definitionRepository;
 
-    /** A new signal for {@code path}; nothing is saved. Throws IllegalArgumentException when invalid. */
+    /**
+     * A new signal for {@code path}; nothing is saved. Throws IllegalArgumentException when invalid.
+     * A signal may have no inputs yet: a new path gets its stats after it is created, and scores 0 until then.
+     */
     PathSignal build(SignalRequest request, Path path, String userId) {
-        if (request == null || request.inputs() == null || request.inputs().isEmpty()) {
-            throw new IllegalArgumentException("A path's signal needs at least one input.");
-        }
-        if (request.inputs().size() > MAX_INPUTS) {
+        if (request != null && request.inputs() != null && request.inputs().size() > MAX_INPUTS) {
             throw new IllegalArgumentException("A signal can have at most " + MAX_INPUTS + " inputs.");
         }
         PathSignal signal = new PathSignal();
         signal.setId(UUID.randomUUID().toString());
         signal.setPath(path);
-        signal.setCombineMethod(request.combineMethod() == null ? SignalCombine.AVERAGE : request.combineMethod());
+        signal.setCombineMethod(request == null || request.combineMethod() == null ? SignalCombine.AVERAGE : request.combineMethod());
         List<PathSignalInput> inputs = new ArrayList<>();
-        for (int index = 0; index < request.inputs().size(); index++) {
+        int count = request == null || request.inputs() == null ? 0 : request.inputs().size();
+        for (int index = 0; index < count; index++) {
             PathSignalInput input = buildInput(request.inputs().get(index), userId);
             input.setSignal(signal);
             input.setDisplayOrder(index);

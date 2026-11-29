@@ -1,8 +1,9 @@
 import { Alert, Box, Button, Typography } from '@mui/material';
 import { useMemo, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { PageWrapper } from '../components/PageWrapper';
-import { PathEditorDialog } from '../components/paths/PathEditorDialog';
+import { NewPathDialog } from '../components/paths/builder/NewPathDialog';
+import { PathBuilder } from '../components/paths/builder/PathBuilder';
 import { PathsHeader } from '../components/paths/PathsHeader';
 import { PathsVortex } from '../components/paths/PathsVortex';
 import { sortRoads } from '../components/paths/pathsSummary';
@@ -10,14 +11,7 @@ import { timeScale } from '../components/paths/roadLayout';
 import { usePathsOverview } from '../hooks/usePathsOverview';
 import { pathService } from '../services/api/pathService';
 import { loadPathsOverview } from '../services/cache/pathsOverviewCache';
-import { MilestoneDialog } from '../components/paths/MilestoneDialog';
-import { PathDetail } from '../components/paths/PathDetail';
 import type { Path, PathView } from '../types/Path';
-
-type Editing =
-    | { kind: 'path'; path: Path | null }
-    | { kind: 'milestone'; pathId: string; milestoneId: string | null }
-    | null;
 
 /** Paths: each long-running area of life as a road, past weeks below today, coloured by its signal. */
 export function PathsPage() {
@@ -25,7 +19,8 @@ export function PathsPage() {
     const navigate = useNavigate();
     // `/paths/:pathId` is the path page; one route keeps the page mounted between the two.
     const pathId = useParams()['*']?.split('/')[0] || null;
-    const [editing, setEditing] = useState<Editing>(null);
+    const [searchParams] = useSearchParams();
+    const [creating, setCreating] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
     const roads = useMemo(() => (overview ? sortRoads(overview.paths, overview.view.sort) : []), [overview]);
     const scale = useMemo(() => {
@@ -33,8 +28,6 @@ export function PathsPage() {
         const currentWeekStart = weeks?.[weeks.length - 1]?.weekStart;
         return currentWeekStart ? timeScale(currentWeekStart, weeks.length) : null;
     }, [overview]);
-
-    const editingRoad = (pathId: string | undefined) => overview?.paths.find(road => road.path.id === pathId);
 
     const reload = async () => {
         const fresh = await loadPathsOverview(today);
@@ -60,9 +53,11 @@ export function PathsPage() {
         });
     };
 
-    const saved = () => {
-        setEditing(null);
-        reload().catch(reloadError => console.error('Could not reload paths:', reloadError));
+    // Reload before opening the new path's page, so the page has it to draw.
+    const created = async (path: Path) => {
+        setCreating(false);
+        await reload().catch(reloadError => console.error('Could not reload paths:', reloadError));
+        navigate(`/paths/${path.id}`);
     };
 
     const detailRoad = pathId ? overview?.paths.find(road => road.path.id === pathId) : undefined;
@@ -72,12 +67,13 @@ export function PathsPage() {
         <PageWrapper>
             <Box sx={{ width: '100%', mx: 'auto', py: { xs: 2, md: 3 }, textAlign: 'left', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
                 {detailRoad && (
-                    <PathDetail road={detailRoad} today={today}
-                                onEdit={() => setEditing({ kind: 'path', path: detailRoad.path })}
-                                onOpenMilestone={milestone => setEditing({ kind: 'milestone', pathId: detailRoad.path.id, milestoneId: milestone?.id ?? null })} />
+                    <PathBuilder key={detailRoad.path.id} road={detailRoad} today={today} onChanged={reload} onDeleted={() => navigate('/paths')}
+                                 initialSelection={searchParams.get('destination')
+                                     ? { kind: 'destination', id: searchParams.get('destination') as string }
+                                     : { kind: 'none' }} />
                 )}
                 {!pathId && overview && roads.length > 0 && (
-                    <PathsHeader roads={roads} view={overview.view} onViewChange={changeView} onCreate={() => setEditing({ kind: 'path', path: null })} />
+                    <PathsHeader roads={roads} view={overview.view} onViewChange={changeView} onCreate={() => setCreating(true)} />
                 )}
                 {!pathId && (!overview || roads.length === 0) && <Typography variant="h4" fontWeight={750} sx={{ letterSpacing: '-0.03em', mb: 2 }}>Paths</Typography>}
                 {(error || saveError) && <Alert severity="error" sx={{ mb: 1.5 }} onClose={saveError ? () => setSaveError(null) : undefined}>{saveError ?? error}</Alert>}
@@ -87,7 +83,7 @@ export function PathsPage() {
                         <Typography sx={{ color: 'rgba(244,242,255,0.65)', maxWidth: 460, mx: 'auto', mt: 1 }}>
                             A path is a long-running area of your life, like Writer or Body. Its road is coloured each week by stats you already log.
                         </Typography>
-                        <Button variant="contained" sx={{ mt: 3, textTransform: 'none', fontWeight: 700 }} onClick={() => setEditing({ kind: 'path', path: null })}>
+                        <Button variant="contained" sx={{ mt: 3, textTransform: 'none', fontWeight: 700 }} onClick={() => setCreating(true)}>
                             New path
                         </Button>
                     </Box>
@@ -95,7 +91,7 @@ export function PathsPage() {
                 {!pathId && overview && scale && roads.length > 0 && (
                     <PathsVortex roads={roads} scale={scale} view={overview.view}
                                  onOpenPath={path => navigate(`/paths/${path.id}`)}
-                                 onOpenMilestone={(path, milestone) => setEditing({ kind: 'milestone', pathId: path.id, milestoneId: milestone.id })}
+                                 onOpenMilestone={(path, milestone) => navigate(`/paths/${path.id}?destination=${milestone.id}`)}
                                  onReorder={reorder} />
                 )}
                 {!pathId && overview && roads.length > 0 && (
@@ -105,25 +101,7 @@ export function PathsPage() {
                     </Typography>
                 )}
             </Box>
-            {editing?.kind === 'path' && (
-                <PathEditorDialog path={editing.path} existingPaths={overview?.paths.length ?? 0} today={today}
-                                  onClose={() => setEditing(null)} onSaved={saved} />
-            )}
-            {editing?.kind === 'milestone' && editingRoad(editing.pathId) && (
-                <MilestoneDialog
-                    key={editing.milestoneId ?? 'new'}
-                    pathId={editing.pathId}
-                    pathName={editingRoad(editing.pathId)?.path.name ?? ''}
-                    color={editingRoad(editing.pathId)?.path.color ?? '#A395F2'}
-                    milestone={editingRoad(editing.pathId)?.milestones.find(milestone => milestone.id === editing.milestoneId) ?? null}
-                    today={today}
-                    onClose={() => setEditing(null)}
-                    onChanged={async createdId => {
-                        await reload();
-                        if (createdId) setEditing({ kind: 'milestone', pathId: editing.pathId, milestoneId: createdId });
-                    }}
-                />
-            )}
+            {creating && <NewPathDialog existingPaths={overview?.paths.length ?? 0} onClose={() => setCreating(false)} onCreated={created} />}
         </PageWrapper>
     );
 }

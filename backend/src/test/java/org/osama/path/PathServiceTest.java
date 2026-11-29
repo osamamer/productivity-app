@@ -82,11 +82,23 @@ class PathServiceTest {
     }
 
     @Test
-    void aPathCannotExistWithoutASignalInput() {
-        assertThrows(IllegalArgumentException.class, () -> pathService.createPath(
-                new PathRequest("Body", "#F08E84", "body", null, null, null), USER_ID));
-        assertThrows(IllegalArgumentException.class, () -> pathService.createPath(
-                new PathRequest("Body", "#F08E84", "body", null, null, new SignalRequest(SignalCombine.AVERAGE, List.of())), USER_ID));
+    void aPathCanStartWithJustANameAndColourAndGetsItsStatsLater() {
+        PathResponse body = pathService.createPath(new PathRequest("Body", "#F08E84", null, null, null, null), USER_ID);
+
+        assertEquals(List.of(), body.signal().inputs());
+        assertEquals(0, overviewService.getOverview(THIS_SUNDAY, TODAY, USER_ID).paths().get(0).weeks().get(0).strength(), DELTA);
+
+        PathResponse withGym = pathService.replaceSignal(body.id(), gymFourTimes(gym.getId()), USER_ID);
+        assertEquals(1, withGym.signal().inputs().size());
+    }
+
+    @Test
+    void theLastStatCanBeRemovedAgain() {
+        PathResponse body = bodyPath();
+
+        PathResponse empty = pathService.replaceSignal(body.id(), new SignalRequest(SignalCombine.AVERAGE, List.of()), USER_ID);
+
+        assertEquals(List.of(), empty.signal().inputs());
     }
 
     @Test

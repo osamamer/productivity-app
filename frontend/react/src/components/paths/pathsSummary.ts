@@ -17,9 +17,9 @@ export function isOnPace(road: PathRoad): boolean {
     return (currentWeek(road)?.strength ?? 0) >= 1;
 }
 
-/** Paused paths are left out of the count: they are not expected to move. */
+/** Paused paths and paths without stats yet are left out of the count: they are not expected to move. */
 export function onPaceCount(roads: PathRoad[]): { onPace: number; active: number } {
-    const active = roads.filter(road => !road.path.paused);
+    const active = roads.filter(road => !road.path.paused && road.path.signal.inputs.length > 0);
     return { onPace: active.filter(isOnPace).length, active: active.length };
 }
 

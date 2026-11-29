@@ -22,6 +22,7 @@ describe('signal text', () => {
     it('summarises a single input under the path name', () => {
         expect(signalSummary(path([input({})]))).toBe('Gym · 4×/wk');
         expect(signalSummary(path([input({}), input({ statName: null })]))).toBe('2 inputs · averaged');
+        expect(signalSummary(path([]))).toBe('No stats yet');
     });
 
     it('describes targets in the stat’s terms', () => {

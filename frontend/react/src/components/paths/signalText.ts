@@ -34,6 +34,7 @@ const COMBINE_LABELS = { AVERAGE: 'averaged', WEAKEST: 'weakest counts', ALL_MET
 /** The line under a path's name: "Gym · 4×/wk", or "3 inputs · averaged". */
 export function signalSummary(path: Path): string {
     const inputs = path.signal.inputs;
+    if (inputs.length === 0) return 'No stats yet';
     if (inputs.length === 1) return `${inputs[0].statName ?? 'Deleted stat'} · ${targetSummary(inputs[0])}`;
     return `${inputs.length} inputs · ${COMBINE_LABELS[path.signal.combineMethod]}`;
 }
@@ -68,7 +69,7 @@ export function weekLabel(path: Path, week: WeekStrength): string {
 
 /** Beside the today dot: "2/4" for a single count, otherwise the week's strength so far. */
 export function todayText(path: Path, week: WeekStrength | null): string {
-    if (!week) return '–';
+    if (!week || path.signal.inputs.length === 0) return '–';
     const inputs = path.signal.inputs;
     if (inputs.length === 1 && inputs[0].scoring === 'TIMES' && inputs[0].direction === 'MORE_IS_BETTER') {
         const done = week.inputs[0]?.achieved ?? 0;

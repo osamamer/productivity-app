@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    edgePath, monthTicks, PAST_WIDTH, roadGeometry, roadPhase, SOMEDAY_Y, timeScale, TODAY_Y, WEEK_PX, weekRow, yOfDate,
+    dateAtY, edgePath, monthTicks, PAST_WIDTH, roadGeometry, roadPhase, SOMEDAY_Y, timeScale, TODAY_Y, WEEK_PX, weekRow, yOfDate,
 } from './roadLayout';
 
 // The current week began on Sunday 2026-11-22; the today line closes it on Sunday 2026-11-29.
@@ -12,6 +12,12 @@ describe('the time scale', () => {
         expect(yOfDate(scale, at('2026-11-29'))).toBe(TODAY_Y);
         expect(yOfDate(scale, at('2026-11-22'))).toBe(TODAY_Y + WEEK_PX);
         expect(yOfDate(scale, at('2026-12-06'))).toBe(TODAY_Y - WEEK_PX);
+    });
+
+    it('turns a height back into a day, and the zone above the dates into Someday', () => {
+        expect(dateAtY(scale, TODAY_Y)).toBe('2026-11-29');
+        expect(dateAtY(scale, TODAY_Y - 4 * WEEK_PX)).toBe('2026-12-27');
+        expect(dateAtY(scale, SOMEDAY_Y - 1)).toBeNull();
     });
 
     it('gives each past week a row counted back from this week', () => {

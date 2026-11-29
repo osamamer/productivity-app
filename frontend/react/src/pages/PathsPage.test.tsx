@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderPage } from '../test/renderPage';
 import { API } from '../test/server';
+import { TODAY_Y, WEEK_PX } from '../components/paths/roadLayout';
 import type {
     Checkpoint, CheckpointDraft, Milestone, MilestoneDraft, Path, PathDraft, PathRoad, PathsOverview, PathView, WeekStrength,
 } from '../types/Path';
@@ -58,8 +59,11 @@ function pathsApi(initial: PathRoad[]) {
         viewUpdates: [] as Partial<PathView>[],
         created: [] as PathDraft[],
         milestonesCreated: [] as MilestoneDraft[],
+        milestoneUpdates: [] as MilestoneDraft[],
         checkpointsCreated: [] as CheckpointDraft[],
+        pathUpdates: [] as PathDraft[],
     };
+    const findRoad = (pathId: unknown) => state.roads.find(road => road.path.id === pathId);
     const handlers = [
         http.get(`${API}/api/v1/paths/overview`, () => HttpResponse.json<PathsOverview>({ today: '2026-11-26', view: state.view, paths: state.roads })),
         http.put(`${API}/api/v1/paths/view`, async ({ request }) => {
@@ -72,16 +76,38 @@ function pathsApi(initial: PathRoad[]) {
         http.post(`${API}/api/v1/paths`, async ({ request }) => {
             const draft = await request.json() as PathDraft;
             state.created.push(draft);
-            const path = gymPath({ id: 'new', name: draft.name ?? '', color: draft.color ?? '#A395F2' });
+            const path = gymPath({ id: 'new', name: draft.name ?? '', color: draft.color ?? '#A395F2', signal: { combineMethod: 'AVERAGE', inputs: [] } });
             state.roads.push({ path, weeks: weeks([0, 0, 3, 2], 4), milestones: [] });
             return HttpResponse.json(path, { status: 201 });
         }),
         http.get(`${API}/api/v1/stats/definitions`, () => HttpResponse.json([gym, words])),
+        http.patch(`${API}/api/v1/paths/:pathId`, async ({ params, request }) => {
+            const draft = await request.json() as PathDraft;
+            state.pathUpdates.push(draft);
+            const road = findRoad(params.pathId);
+            if (!road) return new HttpResponse(null, { status: 404 });
+            if (draft.signal) {
+                road.path = { ...road.path, signal: { combineMethod: draft.signal.combineMethod, inputs: draft.signal.inputs.map((input, index) => ({
+                    ...gymPath().signal.inputs[0], ...input, id: `input-${index}`, statName: input.statDefinitionId === 'gym' ? 'Gym' : 'Words',
+                })) } };
+            }
+            return HttpResponse.json(road.path);
+        }),
+        http.patch(`${API}/api/v1/paths/:pathId/milestones/:milestoneId`, async ({ params, request }) => {
+            const draft = await request.json() as MilestoneDraft;
+            state.milestoneUpdates.push(draft);
+            const road = findRoad(params.pathId);
+            const found = road?.milestones.find(item => item.id === params.milestoneId);
+            if (!road || !found) return new HttpResponse(null, { status: 404 });
+            const updated = { ...found, ...draft, doneOn: draft.done ? '2026-11-26' : found.doneOn };
+            road.milestones = road.milestones.map(item => (item.id === found.id ? updated as Milestone : item));
+            return HttpResponse.json(updated);
+        }),
         http.post(`${API}/api/v1/paths/:pathId/milestones`, async ({ params, request }) => {
             const draft = await request.json() as MilestoneDraft;
             state.milestonesCreated.push(draft);
             const created = milestone({ id: 'created', projectId: 'project-created', name: draft.name ?? '', targetDate: draft.targetDate ?? null, progress: 0 });
-            state.roads.find(road => road.path.id === params.pathId)?.milestones.push(created);
+            findRoad(params.pathId)?.milestones.push(created);
             return HttpResponse.json(created, { status: 201 });
         }),
         http.post(`${API}/api/v1/projects/:projectId/checkpoints`, async ({ params, request }) => {
@@ -149,26 +175,35 @@ describe('Paths', { timeout: 15_000 }, () => {
         expect(screen.getByRole('button', { name: 'Straight' })).toHaveAttribute('aria-pressed', 'true');
     });
 
-    it('creates a first path from a stat the user already logs, confirming with Enter', async () => {
+    it('creates a path from just a name and colour, confirming with Enter, and opens its builder', async () => {
         const user = userEvent.setup();
         const api = await renderPaths([]);
 
         await user.click(await screen.findByRole('button', { name: 'New path' }));
-        const dialog = await screen.findByRole('dialog');
-        await user.type(within(dialog).getByLabelText('Name'), 'Body');
-        await user.click(await within(dialog).findByRole('button', { name: 'Add a stat' }));
-        const target = within(dialog).getByLabelText('Target (times a week)');
-        await user.clear(target);
-        await user.type(target, '4');
-        expect(await within(dialog).findByRole('list', { name: 'Recent weeks' })).toBeInTheDocument();
-        await user.type(within(dialog).getByLabelText('Name'), '{Enter}');
+        const dialog = await screen.findByRole('dialog', { name: 'New path' });
+        expect(within(dialog).getAllByRole('textbox')).toHaveLength(1);
+        expect(within(dialog).queryByRole('button', { name: /stat/i })).not.toBeInTheDocument();
+        await user.click(within(dialog).getByRole('button', { name: 'Colour #F08E84' }));
+        await user.type(within(dialog).getByLabelText('Name'), 'Body{Enter}');
 
-        await waitFor(() => expect(api.created).toHaveLength(1));
-        expect(api.created[0]).toMatchObject({
-            name: 'Body',
-            signal: { combineMethod: 'AVERAGE', inputs: [{ statDefinitionId: 'gym', scoring: 'TIMES', target: 4, direction: 'MORE_IS_BETTER' }] },
-        });
-        expect(await screen.findByRole('img', { name: 'Body path' })).toBeInTheDocument();
+        await waitFor(() => expect(api.created).toEqual([{ name: 'Body', color: '#F08E84' }]));
+        expect(await screen.findByRole('textbox', { name: 'Path name' })).toHaveValue('Body');
+        expect(screen.getByText('What shows you’re on this path?')).toBeInTheDocument();
+        expect(screen.getByRole('img', { name: 'Body road' })).toBeInTheDocument();
+    });
+
+    it('adds a stat to a path’s rhythm from its builder', async () => {
+        const user = userEvent.setup();
+        const api = await renderPaths([{ path: gymPath({ signal: { combineMethod: 'AVERAGE', inputs: [] } }), weeks: weeks([0, 0], 4), milestones: [] }], '/paths/body');
+
+        await user.click(within(await screen.findByRole('region', { name: 'Rhythm' })).getByRole('button', { name: 'Add a stat' }));
+        const target = await screen.findByLabelText('Target (times a week)');
+        await user.clear(target);
+        await user.type(target, '4{Enter}');
+
+        await waitFor(() => expect(api.pathUpdates).toHaveLength(1));
+        expect(api.pathUpdates[0].signal?.inputs).toEqual([expect.objectContaining({ statDefinitionId: 'gym', scoring: 'TIMES', target: 4 })]);
+        expect(await screen.findByRole('button', { name: 'Edit Gym' })).toHaveTextContent('4×/wk');
     });
 
     it('draws milestones as rings ahead, done ones behind and undated ones in Someday', async () => {
@@ -195,46 +230,52 @@ describe('Paths', { timeout: 15_000 }, () => {
         expect(await screen.findByRole('tooltip')).toHaveTextContent('Act II done · Feb 25 · 72k of 99k words');
     });
 
-    it('adds a milestone and a checkpoint measured by a stat, confirming each with Enter', async () => {
+    it('adds a destination where the road is clicked, then a step measured by a stat', async () => {
         const user = userEvent.setup();
-        const api = await renderPaths([{ path: gymPath(), weeks: weeks([3, 2], 4), milestones: [] }]);
+        const api = await renderPaths([{ path: gymPath(), weeks: weeks([3, 2], 4), milestones: [] }], '/paths/body');
 
-        await user.click(await screen.findByRole('button', { name: 'Open Body' }));
-        await user.click(await screen.findByRole('button', { name: 'Add a milestone' }));
-        let dialog = await screen.findByRole('dialog', { name: /New milestone on Body/ });
-        await user.type(within(dialog).getByLabelText('Milestone'), 'Half marathon{Enter}');
+        const road = await screen.findByRole('img', { name: 'Body road' });
+        // Four weeks above the today line, which closes the current week on Sunday Nov 29.
+        fireEvent.click(road.querySelector('[data-road-hit]') as Element, { clientY: TODAY_Y - 4 * WEEK_PX });
 
-        await waitFor(() => expect(api.milestonesCreated).toEqual([{ name: 'Half marathon', targetDate: null }]));
-        dialog = await screen.findByRole('dialog', { name: /Half marathon/ });
-        await user.click(within(dialog).getByRole('button', { name: 'Add a checkpoint' }));
-        await user.type(within(dialog).getByLabelText('Checkpoint'), '14 km long run');
-        // Enter in a checkpoint field saves the checkpoint, not the milestone around it.
-        await user.type(within(dialog).getByLabelText(/Reached at/), '14{Enter}');
+        await waitFor(() => expect(api.milestonesCreated).toEqual([{ name: 'New destination', targetDate: '2026-12-27' }]));
+        const panel = await screen.findByRole('complementary', { name: 'Selected' });
+        expect(await within(panel).findByLabelText('Name')).toHaveValue('New destination');
+
+        await user.click(within(panel).getByRole('button', { name: 'Add a step' }));
+        await user.type(within(panel).getByLabelText('Step'), '14 km long run');
+        // Enter in a step field saves the step.
+        await user.type(within(panel).getByLabelText(/Reached at/), '14{Enter}');
 
         await waitFor(() => expect(api.checkpointsCreated).toHaveLength(1));
         expect(api.checkpointsCreated[0]).toMatchObject({ name: '14 km long run', statDefinitionId: 'gym', aggregation: 'COUNT_DAYS', targetValue: 14 });
-        expect(await within(dialog).findByText(/14 km long run/)).toBeInTheDocument();
+        expect(await within(panel).findByRole('button', { name: 'Open step 14 km long run' })).toBeInTheDocument();
     });
 
-    it('opens a path’s page from its column, with its signal, milestones and active project', async () => {
+    it('marks a destination reached with its check circle', async () => {
+        const user = userEvent.setup();
+        const api = await renderPaths([{ path: gymPath(), weeks: weeks([3, 2], 4), milestones: [milestone()] }], '/paths/body?destination=rewrite');
+
+        await user.click(await screen.findByRole('button', { name: 'Mark reached' }));
+
+        await waitFor(() => expect(api.milestoneUpdates).toEqual([{ done: true }]));
+        expect(await screen.findByRole('button', { name: 'Mark not reached' })).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('opens a path’s builder from its column and a destination from its ring', async () => {
         const user = userEvent.setup();
         await renderPaths([{
-            path: gymPath(), weeks: weeks([4, 3, 2], 4), milestones: [
-                milestone({ projectedOn: '2027-10-22', checkpoints: [checkpoint({ projectedOn: '2027-03-30' })] }),
-                milestone({ id: 'edit', projectId: 'project-edit', name: 'Edit it', targetDate: null, displayOrder: 1 }),
-            ],
+            path: gymPath(), weeks: weeks([4, 3, 2], 4), milestones: [milestone({ projectedOn: '2027-10-22', checkpoints: [checkpoint()] })],
         }]);
 
-        await user.click(await screen.findByRole('button', { name: 'Open Body' }));
+        await user.click(await screen.findByRole('button', { name: 'Milestone Finish the rewrite' }));
 
-        expect(await screen.findByRole('heading', { name: 'Body' })).toBeInTheDocument();
-        const signal = screen.getByRole('region', { name: 'Signal' });
-        expect(within(signal).getByText('This week: 2 of 4')).toBeInTheDocument();
-        const milestones = screen.getByRole('region', { name: 'Milestones' });
-        expect(within(milestones).getByRole('button', { name: 'Open milestone Finish the rewrite' })).toHaveTextContent('Up next · 49% · Jul 22');
-        const project = screen.getByRole('region', { name: 'Active project' });
-        expect(within(project).getByText('At recent pace: Oct 22, 13 weeks after the target')).toBeInTheDocument();
-        expect(within(project).getByRole('img', { name: /Act II done · Feb 25/ })).toBeInTheDocument();
+        const panel = await screen.findByRole('complementary', { name: 'Selected' });
+        expect(await within(panel).findByLabelText('Name')).toHaveValue('Finish the rewrite');
+        expect(within(panel).getByText('Heading here now')).toBeInTheDocument();
+        expect(within(panel).getByText('At recent pace: Oct 22, 13 weeks after the target')).toBeInTheDocument();
+        expect(within(panel).getByRole('button', { name: 'Open step Act II done' })).toHaveTextContent('72k of 99k words');
+        expect(screen.getByRole('button', { name: 'Edit Gym' })).toHaveTextContent('4×/wk');
     });
 
     it('marks where recent pace would reach a milestone later than planned', async () => {

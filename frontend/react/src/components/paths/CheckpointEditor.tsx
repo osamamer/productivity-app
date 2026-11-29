@@ -17,7 +17,7 @@ interface Props {
 
 const SOURCE_LABELS: Record<string, string> = { DURATION: 'Duration', NUMBER: 'Number', TIME: 'Time', RANGE: 'Range', BOOLEAN: 'Yes/no' };
 
-/** A checkpoint's name, date and the stat metric that reaches it. */
+/** A step's (checkpoint's) name, date and the stat metric that reaches it. */
 export function CheckpointEditor({ initial, options, definitions, submitLabel, onSubmit, onCancel }: Props) {
     const [form, setForm] = useState(initial);
     const [error, setError] = useState<string | null>(null);
@@ -51,7 +51,7 @@ export function CheckpointEditor({ initial, options, definitions, submitLabel, o
     return (
         <Box onKeyDown={submitOnEnter} sx={{ display: 'grid', gap: 1.25, p: 1.5, border: 1, borderColor: 'divider', borderRadius: 2 }}>
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                <TextField size="small" label="Checkpoint" value={form.name} placeholder="Act II done" sx={{ flex: '2 1 200px' }}
+                <TextField size="small" label="Step" value={form.name} placeholder="Act II done" sx={{ flex: '2 1 200px' }}
                            inputProps={{ maxLength: 120 }} onChange={event => update({ name: event.target.value })} />
                 <AppDateField label="Date" value={form.targetDate} sx={{ flex: '1 1 150px' }} fullWidth={false}
                               helperText="Optional" onChange={targetDate => update({ targetDate })} />

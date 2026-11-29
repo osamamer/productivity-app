@@ -25,7 +25,7 @@ Path ── Signal (exactly one) ── Inputs (one or more stats)
 | displayOrder | "My order" on the Paths page. |
 | paused | A paused road is drawn dimmed. Paths never end. |
 
-A path cannot exist without a signal. Creating a path means choosing at least one input.
+A path is created with just a name and a colour, and gets its stats on its own page; until then its signal has no inputs and every week scores 0.
 
 ### Signal and inputs
 
@@ -147,6 +147,8 @@ Route `/paths`, with its own nav item. A path's detail page is `/paths/:pathId`,
 Reinforcement colours (green, yellow, orange) appear only in the header dots and strength chips, never on the roads.
 
 ## The path page
+
+As built, the path page is a builder (sketch: [builder-sketch.html](builder-sketch.html)): a rhythm band of the path's stats across the top, the road as the editor (click the open road to add a destination there, drag rings and step ticks to new dates) and a side panel for whatever is selected. The interface calls milestones *destinations* and checkpoints *steps*. Creating a path asks only for a name and a colour and then opens this page with a short guide. The original plan was:
 
 `/paths/:pathId`, in this order:
 

@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { PathRoad } from '../../types/Path';
 import { moveBefore, onPaceCount, recentStrength, sortRoads } from './pathsSummary';
 
-function road(id: string, strengths: number[], { displayOrder = 0, paused = false } = {}): PathRoad {
+function road(id: string, strengths: number[], { displayOrder = 0, paused = false, stats = true } = {}): PathRoad {
     return {
         path: {
             id, name: id, color: '#A395F2', icon: 'mind', displayOrder, paused,
-            signal: { combineMethod: 'AVERAGE', inputs: [] },
+            signal: { combineMethod: 'AVERAGE', inputs: stats ? [{
+                id: 'i', statDefinitionId: 's', statName: 'Gym', unit: null, valueSource: 'VALUE', valueType: 'BOOLEAN',
+                direction: 'MORE_IS_BETTER', period: 'WEEK', scoring: 'TIMES', target: 3, weight: 1,
+            }] : [] },
         },
         milestones: [],
         weeks: strengths.map((strength, index) => ({ weekStart: `2026-11-0${index + 1}`, elapsedDays: 7, strength, inputs: [] })),
@@ -24,8 +27,8 @@ describe('recent strength', () => {
 });
 
 describe('on pace', () => {
-    it('counts active paths whose current week is at least 1', () => {
-        const roads = [road('a', [0, 1]), road('b', [1, 0.6]), road('c', [1, 1.2], { paused: true })];
+    it('counts active paths with stats whose current week is at least 1', () => {
+        const roads = [road('a', [0, 1]), road('b', [1, 0.6]), road('c', [1, 1.2], { paused: true }), road('new', [0], { stats: false })];
         expect(onPaceCount(roads)).toEqual({ onPace: 1, active: 2 });
     });
 });

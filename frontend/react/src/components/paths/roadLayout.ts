@@ -1,4 +1,4 @@
-import { addDays, differenceInCalendarDays, parseISO } from 'date-fns';
+import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns';
 
 /**
  * Road geometry and the time scale for the Paths vortex, in SVG units of one column.
@@ -33,6 +33,13 @@ export function timeScale(currentWeekStart: string, pastWeeks: number): TimeScal
 
 export function yOfDate(scale: TimeScale, date: Date): number {
     return TODAY_Y - (differenceInCalendarDays(date, scale.anchor) / 7) * WEEK_PX;
+}
+
+/** The day at a height on the road (yyyy-MM-dd), or null above the dated road, in the Someday zone. */
+export function dateAtY(scale: TimeScale, y: number): string | null {
+    if (y < SOMEDAY_Y) return null;
+    const days = Math.round(((TODAY_Y - y) / WEEK_PX) * 7);
+    return format(addDays(scale.anchor, days), 'yyyy-MM-dd');
 }
 
 /** The row of a past week counted back from the current one (0 = this week). */

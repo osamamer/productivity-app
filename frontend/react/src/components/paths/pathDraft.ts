@@ -107,9 +107,8 @@ export function formFromPath(path: Path): PathForm {
     };
 }
 
-/** The signal to send, or the first problem to show. */
+/** The signal to send, or the first problem to show. No inputs is fine: a path can wait for its stats. */
 export function toSignalDraft(form: PathForm, definitions: StatDefinition[]): SignalDraft | string {
-    if (form.inputs.length === 0) return 'Add at least one stat to build the signal from.';
     const byId = new Map(definitions.map(definition => [definition.id, definition]));
     const inputs: SignalInputDraft[] = [];
     for (const input of form.inputs) {
