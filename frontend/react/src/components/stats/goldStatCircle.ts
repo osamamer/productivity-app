@@ -6,8 +6,8 @@ export const GOLD_FEEDBACK_COLOR = '#E8A300';
 export const GOLD_MARK_COLOR = '#5E3E00';
 
 /**
- * A yes on a good yes/no stat earns a gold circle when nothing was scheduled for it that day: a yes the user got
- * to without a plan. A no on a bad stat stays green, since not doing something bad is not something planned.
+ * A yes on a good yes/no stat with a repeating task earns a gold circle when nothing was scheduled for it that day:
+ * a yes the user got to without a plan. Without a repeating task there is no plan to beat, so no gold. A no on a bad stat stays green, since not doing something bad is not something planned.
  */
 export function isGoldStatAnswer(
     definition: StatDefinition,
@@ -16,6 +16,7 @@ export function isGoldStatAnswer(
     scheduled = false,
 ): boolean {
     return definition.type === 'BOOLEAN'
+        && Boolean(definition.recurringTaskSeriesId)
         && value === 1
         && status !== 'NOT_PLANNED'
         && !scheduled

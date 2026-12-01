@@ -194,7 +194,7 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
                 transformOrigin={{ vertical: 'top', horizontal: 'left' }}
                 onClick={event => event.stopPropagation()}
-                slotProps={{ paper: { sx: { width: 360, maxWidth: 'calc(100vw - 32px)', p: 2, borderRadius: 3, mt: 0.75 } } }}
+                slotProps={{ paper: { sx: { width: 380, maxWidth: 'calc(100vw - 32px)', p: 2, borderRadius: 3, mt: 0.75 } } }}
             >
                 <Tabs
                     value={tab}
@@ -232,9 +232,11 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
                             </Button>
                         </Box>
                         <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)', gap: 1 }}>
-                            <AppDateField label="Date" value={draft.date} onChange={date => update({ date })} />
+                            {/* No clear buttons: "No date" clears the date and a time is always set. */}
+                            <AppDateField label="Date" value={draft.date} clearable={false} onChange={date => update({ date })} />
                             <AppTimeField
                                 label="Time"
+                                clearable={false}
                                 value={draft.time}
                                 disabled={!draft.date}
                                 onChange={time => update({ time: time || '09:00' })}

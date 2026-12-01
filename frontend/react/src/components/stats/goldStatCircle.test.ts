@@ -3,7 +3,7 @@ import type { StatDefinition } from '../../types/Stats';
 import { canEarnGold, isGoldStatAnswer } from './goldStatCircle';
 
 function stat(overrides: Partial<StatDefinition>): StatDefinition {
-    return { id: 'stat', name: 'Stat', type: 'BOOLEAN', morality: 'GOOD', displayOrder: 0, userId: 'user', ...overrides };
+    return { id: 'stat', name: 'Stat', type: 'BOOLEAN', morality: 'GOOD', displayOrder: 0, userId: 'user', recurringTaskSeriesId: 'series', ...overrides };
 }
 
 describe('isGoldStatAnswer', () => {
@@ -14,6 +14,11 @@ describe('isGoldStatAnswer', () => {
 
     it('stays plain on a day a linked task was scheduled, since that yes was planned', () => {
         expect(isGoldStatAnswer(stat({ morality: 'GOOD' }), 1, 'RECORDED', true)).toBe(false);
+    });
+
+    it('never turns gold for a stat without a repeating task, since there is no plan to beat', () => {
+        expect(isGoldStatAnswer(stat({ recurringTaskSeriesId: null }), 1)).toBe(false);
+        expect(canEarnGold(stat({ recurringTaskSeriesId: undefined }))).toBe(false);
     });
 
     it('is possible only for yes/no stats where yes is the good answer', () => {
