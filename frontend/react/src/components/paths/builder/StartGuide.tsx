@@ -11,7 +11,7 @@ export function StartGuide({ road, onSelect }: { road: PathRoad; onSelect: (sele
             <Box sx={{ display: 'grid', gap: 1 }}>
                 <Typography variant="overline" color="text.secondary">Your road</Typography>
                 <Typography variant="body2" color="text.secondary">
-                    Click the road to add a destination where you want to arrive. Select a ring, a tick or a stat to edit it here.
+                    Click the road to add a destination where you want to arrive. Select a ring, a tick or a signal input to edit it here.
                 </Typography>
             </Box>
         );
@@ -19,7 +19,7 @@ export function StartGuide({ road, onSelect }: { road: PathRoad; onSelect: (sele
     const steps = [
         { done: true, title: 'Name and colour', body: 'Done. Change them above any time.' },
         { done: hasStats, title: 'What shows you’re on this path?', body: 'Pick stats you already log. Each week they light the road.',
-            action: <Button size="small" variant="contained" sx={{ textTransform: 'none', mt: 1 }} onClick={() => onSelect({ kind: 'stat', index: null })}>Add a stat</Button> },
+            action: <Button size="small" variant="contained" sx={{ textTransform: 'none', mt: 1 }} onClick={() => onSelect({ kind: 'input', index: null })}>Add a signal input</Button> },
         { done: hasDestinations, title: 'Where is it going?', body: 'Click the road where you want to arrive to place your first destination. Click near Someday if there is no date yet.' },
     ];
     const current = steps.findIndex(step => !step.done);

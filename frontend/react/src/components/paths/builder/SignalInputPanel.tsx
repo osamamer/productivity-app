@@ -20,14 +20,14 @@ interface Props {
 }
 
 const COMBINE_OPTIONS: { value: SignalCombine; label: string }[] = [
-    { value: 'AVERAGE', label: 'Average of the stats (weighted)' },
-    { value: 'WEAKEST', label: 'The weakest stat' },
-    { value: 'ALL_MET', label: 'Share of stats met' },
+    { value: 'AVERAGE', label: 'Average of the inputs (weighted)' },
+    { value: 'WEAKEST', label: 'The weakest input' },
+    { value: 'ALL_MET', label: 'Share of inputs met' },
 ];
 const PREVIEW_DELAY_MS = 400;
 
-/** One stat of the path's rhythm: what counts as a good week for it. */
-export function StatPanel({ path, index, today, options, definitions, run, onSelect }: Props) {
+/** One signal input: a stat and what counts as a good week for it. */
+export function SignalInputPanel({ path, index, today, options, definitions, run, onSelect }: Props) {
     const saved = useMemo(() => formFromPath(path), [path]);
     const firstUnused = options.find(option => !saved.inputs.some(input => input.statDefinitionId === option.definition.id)) ?? options[0];
     const [input, setInput] = useState<InputForm | null>(() => (index === null ? (firstUnused ? newInput(firstUnused.definition) : null) : saved.inputs[index] ?? null));
@@ -46,26 +46,26 @@ export function StatPanel({ path, index, today, options, definitions, run, onSel
         const timer = window.setTimeout(() => {
             pathService.previewSignal(draft, today)
                 .then(result => { if (!cancelled) setPreview(result.weeks); })
-                .catch(previewError => console.warn('Could not preview the rhythm:', previewError));
+                .catch(previewError => console.warn('Could not preview the signal:', previewError));
         }, PREVIEW_DELAY_MS);
         return () => { cancelled = true; window.clearTimeout(timer); };
     }, [draft, today]);
 
     if (!input) {
-        return <Typography variant="body2" color="text.secondary">Create a stat on the Statistics page first; a path’s rhythm is built from stats you log.</Typography>;
+        return <Typography variant="body2" color="text.secondary">Create a stat on the Statistics page first; a path’s signal is built from stats you log.</Typography>;
     }
 
     const save = async () => {
         if (typeof draft === 'string') return setError(draft);
         setError(null);
-        await run(() => pathService.updatePath(path.id, { signal: draft }), 'Could not save the stat');
+        await run(() => pathService.updatePath(path.id, { signal: draft }), 'Could not save the signal input');
         onSelect({ kind: 'none' });
     };
 
     const remove = async () => {
         const rest = toSignalDraft({ ...saved, inputs: saved.inputs.filter((_, at) => at !== index) }, definitions);
         if (typeof rest === 'string') return setError(rest);
-        await run(() => pathService.updatePath(path.id, { signal: rest }), 'Could not remove the stat');
+        await run(() => pathService.updatePath(path.id, { signal: rest }), 'Could not remove the signal input');
         onSelect({ kind: 'none' });
     };
 
@@ -78,13 +78,13 @@ export function StatPanel({ path, index, today, options, definitions, run, onSel
     return (
         <Box sx={{ display: 'grid', gap: 2 }} onKeyDown={submitOnEnter}>
             <Box>
-                <Typography variant="overline" color="text.secondary">{index === null ? 'Add a stat' : 'Stat'}</Typography>
-                <Typography variant="body2" color="text.secondary">What counts as a good week for this stat. Each week’s strength colours the road.</Typography>
+                <Typography variant="overline" color="text.secondary">{index === null ? 'Add a signal input' : 'Signal input'}</Typography>
+                <Typography variant="body2" color="text.secondary">A stat and what counts as a good week for it. Each week’s signal strength colours the road.</Typography>
             </Box>
             <SignalInputFields input={input} options={options} showWeight={inputs.length > 1 && combineMethod === 'AVERAGE'}
                                onChange={setInput} onRemove={index === null ? () => onSelect({ kind: 'none' }) : remove} />
             {inputs.length > 1 && (
-                <TextField select size="small" label="With the other stats, a week’s strength is" value={combineMethod}
+                <TextField select size="small" label="With the other inputs, a week’s strength is" value={combineMethod}
                            onChange={event => setCombineMethod(event.target.value as SignalCombine)}>
                     {COMBINE_OPTIONS.map(option => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
                 </TextField>
@@ -93,7 +93,7 @@ export function StatPanel({ path, index, today, options, definitions, run, onSel
             {error && <Alert severity="error">{error}</Alert>}
             <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
                 <Button onClick={() => onSelect({ kind: 'none' })} sx={{ textTransform: 'none' }}>Cancel</Button>
-                <Button variant="contained" onClick={save} sx={{ textTransform: 'none', fontWeight: 700 }}>{index === null ? 'Add stat' : 'Save stat'}</Button>
+                <Button variant="contained" onClick={save} sx={{ textTransform: 'none', fontWeight: 700 }}>{index === null ? 'Add input' : 'Save input'}</Button>
             </Box>
         </Box>
     );

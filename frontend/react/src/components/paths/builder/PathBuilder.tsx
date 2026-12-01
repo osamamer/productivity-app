@@ -11,9 +11,9 @@ import { BuilderHeader } from './BuilderHeader';
 import { BuilderRoad } from './BuilderRoad';
 import type { BuilderSelection } from './builderSelection';
 import { DestinationPanel } from './DestinationPanel';
-import { RhythmBand } from './RhythmBand';
+import { SignalBand } from './SignalBand';
 import { StartGuide } from './StartGuide';
-import { StatPanel } from './StatPanel';
+import { SignalInputPanel } from './SignalInputPanel';
 import { StepPanel } from './StepPanel';
 
 interface Props {
@@ -26,7 +26,7 @@ interface Props {
 }
 
 /**
- * A path's own page, where it is set up and kept: its rhythm across the top, the road as the
+ * A path's own page, where it is set up and kept: its signal across the top, the road as the
  * editor (click to add destinations, drag to move them), and a side panel for what is selected.
  */
 export function PathBuilder({ road, today, initialSelection, onChanged, onDeleted }: Props) {
@@ -70,7 +70,7 @@ export function PathBuilder({ road, today, initialSelection, onChanged, onDelete
     }, 'Could not add the destination');
 
     let panel;
-    if (selection.kind === 'stat') panel = <StatPanel key={`stat-${selection.index}`} path={path} index={selection.index} {...shared} />;
+    if (selection.kind === 'input') panel = <SignalInputPanel key={`input-${selection.index}`} path={path} index={selection.index} {...shared} />;
     else if (checkpoint && destination) panel = <StepPanel key={checkpoint.id} milestone={destination} checkpoint={checkpoint} color={path.color} {...shared} />;
     else if (destination) panel = <DestinationPanel key={destination.id} pathId={path.id} milestone={destination} color={path.color}
                                                     upNext={destination === activeMilestone(road.milestones)} {...shared} />;
@@ -79,7 +79,7 @@ export function PathBuilder({ road, today, initialSelection, onChanged, onDelete
     return (
         <Box sx={{ display: 'grid', gap: 1.75, width: '100%', maxWidth: 1240, mx: 'auto' }}>
             <BuilderHeader path={path} run={run} onDeleted={onDeleted} />
-            <RhythmBand road={road} selection={selection} onSelect={setSelection} />
+            <SignalBand road={road} selection={selection} onSelect={setSelection} />
             {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(300px, 400px)' }, gap: 1.75, alignItems: 'start' }}>
                 {scale && (

@@ -34,7 +34,7 @@ const COMBINE_LABELS = { AVERAGE: 'averaged', WEAKEST: 'weakest counts', ALL_MET
 /** The line under a path's name: "Gym · 4×/wk", or "3 inputs · averaged". */
 export function signalSummary(path: Path): string {
     const inputs = path.signal.inputs;
-    if (inputs.length === 0) return 'No stats yet';
+    if (inputs.length === 0) return 'No signal yet';
     if (inputs.length === 1) return `${inputs[0].statName ?? 'Deleted stat'} · ${targetSummary(inputs[0])}`;
     return `${inputs.length} inputs · ${COMBINE_LABELS[path.signal.combineMethod]}`;
 }

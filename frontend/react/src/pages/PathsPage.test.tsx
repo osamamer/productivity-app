@@ -192,11 +192,11 @@ describe('Paths', { timeout: 15_000 }, () => {
         expect(screen.getByRole('img', { name: 'Body road' })).toBeInTheDocument();
     });
 
-    it('adds a stat to a path’s rhythm from its builder', async () => {
+    it('adds a signal input to a path from its builder', async () => {
         const user = userEvent.setup();
         const api = await renderPaths([{ path: gymPath({ signal: { combineMethod: 'AVERAGE', inputs: [] } }), weeks: weeks([0, 0], 4), milestones: [] }], '/paths/body');
 
-        await user.click(within(await screen.findByRole('region', { name: 'Rhythm' })).getByRole('button', { name: 'Add a stat' }));
+        await user.click(within(await screen.findByRole('region', { name: 'Signal' })).getByRole('button', { name: 'Add a signal input' }));
         const target = await screen.findByLabelText('Target (times a week)');
         await user.clear(target);
         await user.type(target, '4{Enter}');
