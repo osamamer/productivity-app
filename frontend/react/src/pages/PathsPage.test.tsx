@@ -197,13 +197,20 @@ describe('Paths', { timeout: 15_000 }, () => {
         const api = await renderPaths([{ path: gymPath({ signal: { combineMethod: 'AVERAGE', inputs: [] } }), weeks: weeks([0, 0], 4), milestones: [] }], '/paths/body');
 
         await user.click(within(await screen.findByRole('region', { name: 'Signal' })).getByRole('button', { name: 'Add a signal input' }));
+        expect(within(screen.getByRole('region', { name: 'Signal' })).getByText('joining…')).toBeInTheDocument();
         const target = await screen.findByLabelText('Target (times a week)');
         await user.clear(target);
         await user.type(target, '4{Enter}');
 
         await waitFor(() => expect(api.pathUpdates).toHaveLength(1));
         expect(api.pathUpdates[0].signal?.inputs).toEqual([expect.objectContaining({ statDefinitionId: 'gym', scoring: 'TIMES', target: 4 })]);
-        expect(await screen.findByRole('button', { name: 'Edit Gym' })).toHaveTextContent('4×/wk');
+        const source = await screen.findByRole('button', { name: 'Edit Gym' });
+        expect(source).toHaveTextContent('4×/wk');
+
+        // Selecting a stream's source marks it without resizing it.
+        await user.click(source);
+        expect(source).toHaveAttribute('aria-pressed', 'true');
+        expect(source.querySelector('.signal-node')).toHaveAttribute('r', '13');
     });
 
     it('draws milestones as rings ahead, done ones behind and undated ones in Someday', async () => {
