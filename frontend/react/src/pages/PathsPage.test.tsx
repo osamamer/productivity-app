@@ -192,25 +192,45 @@ describe('Paths', { timeout: 15_000 }, () => {
         expect(screen.getByRole('img', { name: 'Body road' })).toBeInTheDocument();
     });
 
-    it('adds a signal input to a path from its builder', async () => {
+    it('adds a signal input in a popup on its new stream, and edits it there again', async () => {
         const user = userEvent.setup();
         const api = await renderPaths([{ path: gymPath({ signal: { combineMethod: 'AVERAGE', inputs: [] } }), weeks: weeks([0, 0], 4), milestones: [] }], '/paths/body');
 
-        await user.click(within(await screen.findByRole('region', { name: 'Signal' })).getByRole('button', { name: 'Add a signal input' }));
-        expect(within(screen.getByRole('region', { name: 'Signal' })).getByText('joining…')).toBeInTheDocument();
+        const signal = await screen.findByRole('region', { name: 'Signal' });
+        await user.click(within(signal).getByRole('button', { name: 'Add a signal input' }));
+        // The new input waits as a dashed stream; its editor opens on it (and hides the page behind it from assistive tech).
+        expect(within(signal).getByRole('button', { name: 'Set up the new signal input', hidden: true })).toHaveAttribute('aria-pressed', 'true');
         const target = await screen.findByLabelText('Target (times a week)');
         await user.clear(target);
         await user.type(target, '4{Enter}');
 
         await waitFor(() => expect(api.pathUpdates).toHaveLength(1));
         expect(api.pathUpdates[0].signal?.inputs).toEqual([expect.objectContaining({ statDefinitionId: 'gym', scoring: 'TIMES', target: 4 })]);
-        const source = await screen.findByRole('button', { name: 'Edit Gym' });
+        await waitFor(() => expect(screen.queryByLabelText('Target (times a week)')).not.toBeInTheDocument());
+        const source = await within(signal).findByRole('button', { name: 'Edit Gym' });
         expect(source).toHaveTextContent('4×/wk');
+        expect(within(signal).queryByRole('button', { name: 'Set up the new signal input' })).not.toBeInTheDocument();
 
-        // Selecting a stream's source marks it without resizing it.
+        // Clicking a stream's source opens its editor without resizing the source.
         await user.click(source);
+        expect(await screen.findByLabelText('Target (times a week)')).toHaveValue('4');
         expect(source).toHaveAttribute('aria-pressed', 'true');
         expect(source.querySelector('.signal-node')).toHaveAttribute('r', '13');
+    });
+
+    it('keeps a new input’s stream when its popup is closed without saving', async () => {
+        const user = userEvent.setup();
+        await renderPaths([{ path: gymPath({ signal: { combineMethod: 'AVERAGE', inputs: [] } }), weeks: weeks([0, 0], 4), milestones: [] }], '/paths/body');
+
+        const signal = await screen.findByRole('region', { name: 'Signal' });
+        await user.click(within(signal).getByRole('button', { name: 'Add a signal input' }));
+        await screen.findByLabelText('Target (times a week)');
+        await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+        const placeholder = within(signal).getByRole('button', { name: 'Set up the new signal input' });
+        expect(placeholder).toHaveTextContent('click to set up');
+        await user.click(placeholder);
+        expect(await screen.findByLabelText('Target (times a week)')).toBeInTheDocument();
     });
 
     it('draws milestones as rings ahead, done ones behind and undated ones in Someday', async () => {

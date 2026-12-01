@@ -8,12 +8,16 @@ import { targetSummary } from '../signalText';
 import {
     blendColors, inputColors, MERGE, recentInputScores, SOURCE_Y, sourceXs, streamPath, STREAMS_HEIGHT, STREAMS_WIDTH,
 } from '../signalStreams';
-import type { BuilderSelection } from './builderSelection';
 
 interface Props {
     road: PathRoad;
-    selection: BuilderSelection;
-    onSelect: (selection: BuilderSelection) => void;
+    /** A new input waits as a dashed stream until it is saved or removed. */
+    pending: boolean;
+    /** The input whose editor is open: its index, 'new' for the placeholder, or null. */
+    editing: number | 'new' | null;
+    onAdd: () => void;
+    /** Opens the editor for an input (null for the placeholder) on its source. */
+    onOpen: (index: number | null, anchor: Element) => void;
 }
 
 const VOID_INK = '#F4F2FF';
@@ -38,14 +42,14 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
 /**
  * The path's signal: each signal input is a stream, as wide and bright as its last four weeks,
  * merging into the beam that lights the road. The beam's colour blends the inputs', led by the
- * strongest. Clicking a stream's source edits that input; adding one shows a dashed stream joining.
+ * strongest. Clicking a stream's source opens its editor; adding one leaves a dashed stream that
+ * stays until it is set up.
  */
-export function SignalBand({ road, selection, onSelect }: Props) {
+export function SignalBand({ road, pending, editing, onAdd, onOpen }: Props) {
     const { path } = road;
     const inputs = path.signal.inputs;
     const scores = recentInputScores(road);
     const colors = inputColors(path.color, inputs.length + 1);
-    const adding = selection.kind === 'input' && selection.index === null;
     const streams: Stream[] = inputs.map((input, index) => ({
         key: input.id,
         name: input.statName ?? 'Deleted stat',
@@ -54,16 +58,16 @@ export function SignalBand({ road, selection, onSelect }: Props) {
         strength: scores[index],
         index,
     }));
-    if (adding) streams.push({ key: 'new', name: 'New input', detail: 'joining…', color: colors[inputs.length], strength: 0, index: null });
+    if (pending) streams.push({ key: 'new', name: 'New input', detail: editing === 'new' ? 'setting up…' : 'click to set up', color: colors[inputs.length], strength: 0, index: null });
     const xs = sourceXs(streams.length);
     const signal = recentStrength(road.weeks);
     const lit = inputs.length ? Math.min(1, signal) : 0;
     const beam = blendColors(colors.slice(0, inputs.length), scores);
     const weakest = path.signal.combineMethod === 'WEAKEST' && inputs.length > 1 ? scores.indexOf(Math.min(...scores)) : -1;
-    const keySelect = (event: KeyboardEvent, index: number | null) => {
+    const keyOpen = (event: KeyboardEvent, index: number | null) => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
         event.preventDefault();
-        onSelect({ kind: 'input', index });
+        onOpen(index, event.currentTarget);
     };
 
     return (
@@ -81,7 +85,7 @@ export function SignalBand({ road, selection, onSelect }: Props) {
                         Last 4 weeks · {percent(signal)}
                     </Box>
                 )}
-                <Button size="small" startIcon={<AddRoundedIcon />} onClick={() => onSelect({ kind: 'input', index: null })} disabled={adding}
+                <Button size="small" startIcon={<AddRoundedIcon />} onClick={onAdd} disabled={pending}
                         sx={{ textTransform: 'none', fontWeight: 600, border: 1, borderStyle: 'dashed', borderColor: 'divider', borderRadius: 2.5, px: 1.25 }}>
                     Add a signal input
                 </Button>
@@ -113,7 +117,7 @@ export function SignalBand({ road, selection, onSelect }: Props) {
                         const x = xs[position];
                         const d = streamPath(x);
                         const pending = stream.index === null;
-                        const selected = selection.kind === 'input' && selection.index === stream.index;
+                        const selected = pending && stream.index === null ? editing === 'new' : editing === stream.index;
                         return (
                             <g key={stream.key}>
                                 <path d={d} fill="none" stroke={stream.color} strokeWidth={3 + 9 * stream.strength}
@@ -125,8 +129,9 @@ export function SignalBand({ road, selection, onSelect }: Props) {
                                     <text x={(x + MERGE.x) / 2 + (x < MERGE.x ? -16 : 16)} y={(SOURCE_Y + MERGE.y) / 2 + 26}
                                           textAnchor={x < MERGE.x ? 'end' : 'start'} fontSize={10.5} fill={REINFORCE_LOW}>limits the signal</text>
                                 )}
-                                <g role="button" tabIndex={0} aria-label={`Edit ${stream.name}`} aria-pressed={selected} className="signal-source"
-                                   onClick={() => onSelect({ kind: 'input', index: stream.index })} onKeyDown={event => keySelect(event, stream.index)}>
+                                <g role="button" tabIndex={0} aria-label={pending && stream.index === null ? 'Set up the new signal input' : `Edit ${stream.name}`}
+                                   aria-pressed={selected} className="signal-source" data-signal-source={stream.index ?? 'new'}
+                                   onClick={event => onOpen(stream.index, event.currentTarget)} onKeyDown={event => keyOpen(event, stream.index)}>
                                     <circle cx={x} cy={SOURCE_Y} r={22} fill="transparent" />
                                     {selected && <circle cx={x} cy={SOURCE_Y} r={19} fill="none" stroke={stream.color} strokeWidth={1.2} opacity={0.6} />}
                                     <circle className="signal-node" cx={x} cy={SOURCE_Y} r={13} fill="#0d0b16" stroke={stream.color} strokeWidth={2} />

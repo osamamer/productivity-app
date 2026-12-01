@@ -1,9 +1,8 @@
 import { Box, Button, Typography } from '@mui/material';
 import type { PathRoad } from '../../../types/Path';
-import type { BuilderSelection } from './builderSelection';
 
 /** Shown when nothing is selected: what is left to set up, or how to edit the road. */
-export function StartGuide({ road, onSelect }: { road: PathRoad; onSelect: (selection: BuilderSelection) => void }) {
+export function StartGuide({ road, onAddInput }: { road: PathRoad; onAddInput: () => void }) {
     const hasStats = road.path.signal.inputs.length > 0;
     const hasDestinations = road.milestones.length > 0;
     if (hasStats && hasDestinations) {
@@ -19,7 +18,7 @@ export function StartGuide({ road, onSelect }: { road: PathRoad; onSelect: (sele
     const steps = [
         { done: true, title: 'Name and colour', body: 'Done. Change them above any time.' },
         { done: hasStats, title: 'What shows you’re on this path?', body: 'Pick stats you already log. Each week they light the road.',
-            action: <Button size="small" variant="contained" sx={{ textTransform: 'none', mt: 1 }} onClick={() => onSelect({ kind: 'input', index: null })}>Add a signal input</Button> },
+            action: <Button size="small" variant="contained" sx={{ textTransform: 'none', mt: 1 }} onClick={onAddInput}>Add a signal input</Button> },
         { done: hasDestinations, title: 'Where is it going?', body: 'Click the road where you want to arrive to place your first destination. Click near Someday if there is no date yet.' },
     ];
     const current = steps.findIndex(step => !step.done);

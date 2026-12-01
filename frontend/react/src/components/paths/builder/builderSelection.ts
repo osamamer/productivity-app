@@ -1,8 +1,7 @@
-/** What the builder's side panel is showing. A signal input index of null is a new input being added. */
+/** What the builder's side panel is showing. Signal inputs are edited in a popup instead, see `SignalInputPopover`. */
 export type BuilderSelection =
     | { kind: 'none' }
     | { kind: 'destination'; id: string }
-    | { kind: 'step'; id: string; destinationId: string }
-    | { kind: 'input'; index: number | null };
+    | { kind: 'step'; id: string; destinationId: string };
 
 export const NOTHING_SELECTED: BuilderSelection = { kind: 'none' };

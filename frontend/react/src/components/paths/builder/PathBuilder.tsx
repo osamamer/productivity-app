@@ -1,5 +1,5 @@
 import { Alert, Box, Paper } from '@mui/material';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { pathService } from '../../../services/api/pathService';
 import { statService } from '../../../services/api/statService';
 import type { StatDefinition } from '../../../types/Stats';
@@ -13,7 +13,7 @@ import type { BuilderSelection } from './builderSelection';
 import { DestinationPanel } from './DestinationPanel';
 import { SignalBand } from './SignalBand';
 import { StartGuide } from './StartGuide';
-import { SignalInputPanel } from './SignalInputPanel';
+import { SignalInputPopover } from './SignalInputPopover';
 import { StepPanel } from './StepPanel';
 
 interface Props {
@@ -31,6 +31,10 @@ interface Props {
  */
 export function PathBuilder({ road, today, initialSelection, onChanged, onDeleted }: Props) {
     const [selection, setSelection] = useState<BuilderSelection>(initialSelection);
+    const [pendingInput, setPendingInput] = useState(false);
+    const [inputEditor, setInputEditor] = useState<{ index: number | null; anchor: Element } | null>(null);
+    const [openPendingEditor, setOpenPendingEditor] = useState(false);
+    const signalRef = useRef<HTMLDivElement>(null);
     const [definitions, setDefinitions] = useState<StatDefinition[]>(() => statService.getCachedDefinitions() ?? []);
     const [error, setError] = useState<string | null>(null);
     const options = useMemo(() => statOptions(definitions, statService.hasSecretStatsAccess()), [definitions]);
@@ -39,6 +43,24 @@ export function PathBuilder({ road, today, initialSelection, onChanged, onDelete
         const current = road.weeks[road.weeks.length - 1];
         return current ? timeScale(current.weekStart, road.weeks.length) : null;
     }, [road.weeks]);
+
+    // A new input's editor opens on its placeholder stream once that is drawn.
+    useEffect(() => {
+        if (!openPendingEditor) return;
+        const anchor = signalRef.current?.querySelector('[data-signal-source="new"]');
+        if (anchor) setInputEditor({ index: null, anchor });
+        setOpenPendingEditor(false);
+    }, [openPendingEditor, pendingInput]);
+
+    const addInput = () => {
+        setPendingInput(true);
+        setOpenPendingEditor(true);
+    };
+
+    const closeInputEditor = (saved: boolean) => {
+        if (saved && inputEditor?.index === null) setPendingInput(false);
+        setInputEditor(null);
+    };
 
     useEffect(() => {
         statService.getDefinitions()
@@ -70,16 +92,22 @@ export function PathBuilder({ road, today, initialSelection, onChanged, onDelete
     }, 'Could not add the destination');
 
     let panel;
-    if (selection.kind === 'input') panel = <SignalInputPanel key={`input-${selection.index}`} path={path} index={selection.index} {...shared} />;
-    else if (checkpoint && destination) panel = <StepPanel key={checkpoint.id} milestone={destination} checkpoint={checkpoint} color={path.color} {...shared} />;
+    if (checkpoint && destination) panel = <StepPanel key={checkpoint.id} milestone={destination} checkpoint={checkpoint} color={path.color} {...shared} />;
     else if (destination) panel = <DestinationPanel key={destination.id} pathId={path.id} milestone={destination} color={path.color}
                                                     upNext={destination === activeMilestone(road.milestones)} {...shared} />;
-    else panel = <StartGuide road={road} onSelect={setSelection} />;
+    else panel = <StartGuide road={road} onAddInput={addInput} />;
 
     return (
         <Box sx={{ display: 'grid', gap: 1.75, width: '100%', maxWidth: 1240, mx: 'auto' }}>
             <BuilderHeader path={path} run={run} onDeleted={onDeleted} />
-            <SignalBand road={road} selection={selection} onSelect={setSelection} />
+            <Box ref={signalRef}>
+                <SignalBand road={road} pending={pendingInput} editing={inputEditor ? inputEditor.index ?? 'new' : null}
+                            onAdd={addInput} onOpen={(index, anchor) => setInputEditor({ index, anchor })} />
+            </Box>
+            {inputEditor && (
+                <SignalInputPopover key={inputEditor.index ?? 'new'} anchor={inputEditor.anchor} path={path} index={inputEditor.index}
+                                    today={today} options={options} definitions={definitions} run={run} onClose={closeInputEditor} />
+            )}
             {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(300px, 400px)' }, gap: 1.75, alignItems: 'start' }}>
                 {scale && (
