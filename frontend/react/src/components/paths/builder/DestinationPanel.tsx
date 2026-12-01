@@ -1,7 +1,7 @@
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 import RadioButtonUncheckedRoundedIcon from '@mui/icons-material/RadioButtonUncheckedRounded';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
-import { Box, Button, ButtonBase, IconButton, LinearProgress, TextField, Tooltip, Typography } from '@mui/material';
+import { Box, Button, IconButton, LinearProgress, TextField, Tooltip, Typography } from '@mui/material';
 import { addMonths, format } from 'date-fns';
 import { useState } from 'react';
 import { pathService } from '../../../services/api/pathService';
@@ -9,8 +9,9 @@ import type { StatDefinition } from '../../../types/Stats';
 import type { Milestone } from '../../../types/Path';
 import { AppDateField } from '../../input/AppPickerFields';
 import { CheckpointEditor } from '../CheckpointEditor';
+import { StepCard } from './StepCard';
 import { newCheckpointForm } from '../checkpointDraft';
-import { checkpointMetricText, shortDate } from '../milestoneText';
+import { shortDate } from '../milestoneText';
 import type { StatOption } from '../pathDraft';
 import { REINFORCE_LOW } from '../roadStyle';
 import { paceText, planText, ribbonLayout } from '../ribbonLayout';
@@ -91,20 +92,8 @@ export function DestinationPanel({ pathId, milestone, upNext, color, today, opti
                     </Typography>
                 )}
                 {milestone.checkpoints.map(checkpoint => (
-                    <ButtonBase key={checkpoint.id} onClick={() => onSelect({ kind: 'step', id: checkpoint.id, destinationId: milestone.id })}
-                                aria-label={`Open step ${checkpoint.name}`}
-                                sx={{ display: 'grid', gap: 0.5, textAlign: 'left', p: 1.25, borderRadius: 2, border: 1, borderColor: 'divider', '&:hover': { bgcolor: 'action.hover' } }}>
-                        <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
-                            <Typography variant="body2" fontWeight={700}>{checkpoint.reachedOn ? '✓ ' : ''}{checkpoint.name}</Typography>
-                            <Typography variant="caption" color="text.secondary">{checkpoint.targetDate ? shortDate(checkpoint.targetDate) : 'no date'}</Typography>
-                        </Box>
-                        <LinearProgress variant="determinate" value={checkpoint.progress * 100}
-                                        sx={{ height: 5, borderRadius: 3, bgcolor: 'action.hover', '& .MuiLinearProgress-bar': { background: color } }} />
-                        <Typography variant="caption" color="text.secondary">
-                            {checkpoint.metric.statName ?? 'Deleted stat'}: {checkpointMetricText(checkpoint)}
-                            {checkpoint.taskCount > 0 ? ` · ${checkpoint.completedTaskCount} of ${checkpoint.taskCount} tasks` : ''}
-                        </Typography>
-                    </ButtonBase>
+                    <StepCard key={checkpoint.id} checkpoint={checkpoint} color={color}
+                              onOpen={() => onSelect({ kind: 'step', id: checkpoint.id, destinationId: milestone.id })} />
                 ))}
                 {addingStep ? (
                     <CheckpointEditor initial={newCheckpointForm(options[0]?.definition, milestone.checkpoints[0]?.metric.countFrom ?? today)}

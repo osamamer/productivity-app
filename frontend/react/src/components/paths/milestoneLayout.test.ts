@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Checkpoint, Milestone } from '../../types/Path';
 import { activeMilestone, brightUntilY, checkpointMarks, milestoneMarks, paceMarks } from './milestoneLayout';
-import { checkpointLabel, milestoneSubtitle } from './milestoneText';
+import { checkpointLabel, checkpointMetricText, milestoneSubtitle, stepSummary } from './milestoneText';
 import { SOMEDAY_Y, timeScale, TODAY_Y, WEEK_PX } from './roadLayout';
 
 const scale = timeScale('2026-11-22', 52);
@@ -93,6 +93,12 @@ describe('milestone text', () => {
         expect(milestoneSubtitle(milestone('a', { targetDate: '2027-07-22', progress: 0.49 }))).toBe('49% · Jul 22');
         expect(milestoneSubtitle(milestone('a', { done: true, doneOn: '2026-06-20' }))).toBe('Done · Jun 20');
         expect(milestoneSubtitle(milestone('a'))).toBe('not planned yet');
+    });
+
+    it('sums a step up as reached, or by its metric, with currency first', () => {
+        expect(stepSummary(checkpoint({ reachedOn: '2026-03-12' }))).toBe('Reached Mar 12');
+        const savings = checkpoint({ current: 7300, metric: { ...checkpoint().metric, unit: '€', aggregation: 'LATEST', targetValue: 9000 } });
+        expect(checkpointMetricText(savings)).toBe('€7.3k of €9k');
     });
 
     it('labels a checkpoint tick with its name, date and progress', () => {

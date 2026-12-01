@@ -1,6 +1,6 @@
 import { format, parseISO } from 'date-fns';
 import type { Checkpoint, Milestone } from '../../types/Path';
-import { formatInputValue } from './signalText';
+import { formatInputValue, isCurrencyUnit } from './signalText';
 
 export function shortDate(date: string): string {
     return format(parseISO(`${date}T12:00:00`), 'MMM d');
@@ -17,12 +17,18 @@ export function milestoneSubtitle(milestone: Milestone): string {
 export function checkpointMetricText(checkpoint: Checkpoint): string {
     const { metric } = checkpoint;
     const value = (amount: number) => formatInputValue(amount, metric.valueType, metric.unit);
-    const bare = (amount: number) => formatInputValue(amount, metric.valueType, null);
+    // The unit is said once, on the target, except a currency symbol, which belongs to every amount.
+    const bare = (amount: number) => formatInputValue(amount, metric.valueType, isCurrencyUnit(metric.unit) ? metric.unit : null);
     if (checkpoint.current === null) return `nothing logged yet, target ${value(metric.targetValue)}`;
     if (metric.aggregation === 'COUNT_DAYS') return `${checkpoint.current} of ${metric.targetValue} days`;
     return metric.falling
         ? `${bare(checkpoint.current)}, down to ${value(metric.targetValue)}`
         : `${bare(checkpoint.current)} of ${value(metric.targetValue)}`;
+}
+
+/** A step's one-line status: when it was reached, or how far along its metric is. */
+export function stepSummary(checkpoint: Checkpoint): string {
+    return checkpoint.reachedOn ? `Reached ${shortDate(checkpoint.reachedOn)}` : checkpointMetricText(checkpoint);
 }
 
 /** A checkpoint tick's hover label: name, date and metric progress. */

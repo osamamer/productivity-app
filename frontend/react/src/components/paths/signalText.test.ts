@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Path, SignalInput, WeekStrength } from '../../types/Path';
-import { achievedText, signalSummary, targetSummary, todayText, weekLabel } from './signalText';
+import { achievedText, formatInputValue, signalSummary, targetSummary, todayText, weekLabel } from './signalText';
 
 function input(overrides: Partial<SignalInput>): SignalInput {
     return {
@@ -49,5 +49,14 @@ describe('signal text', () => {
         expect(todayText(path([input({})]), week([2]))).toBe('2/4');
         expect(todayText(path([input({ scoring: 'TOTAL', valueType: 'NUMBER' })]), week([500], 0.5))).toBe('50%');
         expect(todayText(path([input({})]), null)).toBe('–');
+    });
+});
+
+describe('values', () => {
+    it('put currency symbols first and drop a trailing .0 on thousands', () => {
+        expect(formatInputValue(5000, 'NUMBER', '€')).toBe('€5k');
+        expect(formatInputValue(7300, 'NUMBER', '€')).toBe('€7.3k');
+        expect(formatInputValue(2000, 'NUMBER', 'words')).toBe('2k words');
+        expect(formatInputValue(120, 'NUMBER', 'g')).toBe('120 g');
     });
 });

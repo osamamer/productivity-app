@@ -10,7 +10,17 @@ export function formatInputValue(value: number, valueType: StatType | null, unit
         if (hours === 0) return `${minutes}m`;
         return minutes % 60 === 0 ? `${hours}h` : `${hours}h ${minutes % 60}m`;
     }
-    return statNumericValueLabel(Math.round(value * 10) / 10, valueType === 'BOOLEAN' ? null : unit);
+    // "5.0k" reads as unfinished; whole thousands drop the decimal.
+    const number = statNumericValueLabel(Math.round(value * 10) / 10, null).replace(/\.0k$/, 'k');
+    if (valueType === 'BOOLEAN' || !unit) return number;
+    return isCurrencyUnit(unit) ? `${unit}${number}` : `${number} ${unit}`;
+}
+
+const CURRENCY_UNITS = new Set(['€', '$', '£', '¥', '₹', '₺', '₽', '₩', 'CHF']);
+
+/** Currency symbols go before the number, like €5k. */
+export function isCurrencyUnit(unit: string | null): boolean {
+    return unit !== null && CURRENCY_UNITS.has(unit.trim());
 }
 
 /** "4×/wk", "2.6k words/wk", "≤ 30 g a day". */
