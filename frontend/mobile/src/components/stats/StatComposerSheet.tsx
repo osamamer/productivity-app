@@ -11,6 +11,7 @@ import { AppPopup } from '../ui/AppPopup';
 import { AppText } from '../ui/AppText';
 import { ChoiceChips } from '../ui/ChoiceChips';
 import { ModalSheet } from '../ui/ModalSheet';
+import { SearchableSelect } from '../ui/SearchableSelect';
 import { DurationInput } from './DurationInput';
 import { TimePicker } from '../tasks/TaskScheduleField';
 
@@ -160,9 +161,10 @@ export function StatComposerSheet({ visible, definition, definitions = [], onClo
       {definition && definitionHasChildren && !definition.parentDefinitionId ? (
         <AppText variant="caption" color="muted">Move or remove this statistic’s sub-stats first.</AppText>
       ) : (
-        <ChoiceChips
+        <SearchableSelect
           value={parentDefinitionId}
           onChange={setParentDefinitionId}
+          searchPlaceholder="Search stats"
           options={[
             { value: '', label: 'None' },
             ...(parentDefinitionId && !parentCandidates.some(candidate => candidate.id === parentDefinitionId)
