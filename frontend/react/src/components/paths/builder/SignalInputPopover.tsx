@@ -1,15 +1,16 @@
 import { Popover } from '@mui/material';
 import type { ComponentProps } from 'react';
+import type { PopupPosition } from './popupPosition';
 import { SignalInputPanel } from './SignalInputPanel';
 
-type Props = ComponentProps<typeof SignalInputPanel> & { anchor: Element };
+type Props = ComponentProps<typeof SignalInputPanel> & { position: PopupPosition };
 
-/** The signal input editor, opened on the input's stream source. */
-export function SignalInputPopover({ anchor, ...panel }: Props) {
+/** The signal input editor, opened under the input's stream source. */
+export function SignalInputPopover({ position, ...panel }: Props) {
     return (
-        <Popover open anchorEl={anchor} onClose={() => panel.onClose(false)}
-                 anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }} transformOrigin={{ vertical: 'top', horizontal: 'center' }}
-                 slotProps={{ paper: { sx: { p: 2, width: 420, maxWidth: 'calc(100vw - 24px)', borderRadius: 3, mt: 1 }, 'aria-label': 'Signal input' } as object }}>
+        <Popover open anchorReference="anchorPosition" anchorPosition={position} onClose={() => panel.onClose(false)}
+                 transformOrigin={{ vertical: 'top', horizontal: 'center' }}
+                 slotProps={{ paper: { sx: { p: 2, width: 420, maxWidth: 'calc(100vw - 24px)', borderRadius: 3 }, 'aria-label': 'Signal input' } as object }}>
             <SignalInputPanel {...panel} />
         </Popover>
     );

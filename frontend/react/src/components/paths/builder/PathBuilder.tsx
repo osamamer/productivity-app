@@ -13,6 +13,7 @@ import type { BuilderSelection } from './builderSelection';
 import { DestinationPanel } from './DestinationPanel';
 import { SignalBand } from './SignalBand';
 import { StartGuide } from './StartGuide';
+import { positionUnder, type PopupPosition } from './popupPosition';
 import { SignalInputPopover } from './SignalInputPopover';
 import { StepPanel } from './StepPanel';
 
@@ -32,7 +33,7 @@ interface Props {
 export function PathBuilder({ road, today, initialSelection, onChanged, onDeleted }: Props) {
     const [selection, setSelection] = useState<BuilderSelection>(initialSelection);
     const [pendingInput, setPendingInput] = useState(false);
-    const [inputEditor, setInputEditor] = useState<{ index: number | null; anchor: Element } | null>(null);
+    const [inputEditor, setInputEditor] = useState<{ index: number | null; position: PopupPosition } | null>(null);
     const [openPendingEditor, setOpenPendingEditor] = useState(false);
     const signalRef = useRef<HTMLDivElement>(null);
     const [definitions, setDefinitions] = useState<StatDefinition[]>(() => statService.getCachedDefinitions() ?? []);
@@ -48,7 +49,7 @@ export function PathBuilder({ road, today, initialSelection, onChanged, onDelete
     useEffect(() => {
         if (!openPendingEditor) return;
         const anchor = signalRef.current?.querySelector('[data-signal-source="new"]');
-        if (anchor) setInputEditor({ index: null, anchor });
+        if (anchor) setInputEditor({ index: null, position: positionUnder(anchor) });
         setOpenPendingEditor(false);
     }, [openPendingEditor, pendingInput]);
 
@@ -102,10 +103,10 @@ export function PathBuilder({ road, today, initialSelection, onChanged, onDelete
             <BuilderHeader path={path} run={run} onDeleted={onDeleted} />
             <Box ref={signalRef}>
                 <SignalBand road={road} pending={pendingInput} editing={inputEditor ? inputEditor.index ?? 'new' : null}
-                            onAdd={addInput} onOpen={(index, anchor) => setInputEditor({ index, anchor })} />
+                            onAdd={addInput} onOpen={(index, anchor) => setInputEditor({ index, position: positionUnder(anchor) })} />
             </Box>
             {inputEditor && (
-                <SignalInputPopover key={inputEditor.index ?? 'new'} anchor={inputEditor.anchor} path={path} index={inputEditor.index}
+                <SignalInputPopover key={inputEditor.index ?? 'new'} position={inputEditor.position} path={path} index={inputEditor.index}
                                     today={today} options={options} definitions={definitions} run={run} onClose={closeInputEditor} />
             )}
             {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
