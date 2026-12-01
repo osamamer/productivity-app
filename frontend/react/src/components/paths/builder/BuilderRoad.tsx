@@ -1,8 +1,10 @@
 import { Box, Button } from '@mui/material';
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Milestone, PathRoad } from '../../../types/Path';
-import { brightUntilY, checkpointMarks, milestoneMarks, paceMarks, stepLabelPlaces, type MilestoneMark } from '../milestoneLayout';
-import { milestoneSubtitle, shortDate } from '../milestoneText';
+import { brightUntilY, checkpointMarks, milestoneMarks, nearRingLabel, paceMarks, stepLabelPlaces, type MilestoneMark } from '../milestoneLayout';
+import { checkpointLabel, milestoneSubtitle, shortDate } from '../milestoneText';
+import { RoadTooltip } from '../RoadTooltip';
+import { useRoadTooltip } from '../useRoadTooltip';
 import { RoadBody } from '../RoadBody';
 import {
     BOTTOM_PAD, dateAtY, monthTicks, roadGeometry, roadPhase, SOMEDAY_Y, type TimeScale, TODAY_Y,
@@ -44,6 +46,7 @@ export function BuilderRoad({ road, scale, selection, onSelect, onAddDestination
     const scrollerRef = useRef<HTMLDivElement>(null);
     const [ghostY, setGhostY] = useState<number | null>(null);
     const [drag, setDrag] = useState<Drag | null>(null);
+    const tooltip = useRoadTooltip();
     const { path } = road;
     const geometry = useMemo(() => {
         const base = roadGeometry(roadPhase(path.id), true);
@@ -95,8 +98,10 @@ export function BuilderRoad({ road, scale, selection, onSelect, onAddDestination
         if (!drag) {
             const target = event.target as Element;
             setGhostY(target.getAttribute('data-road-hit') ? pointY(event) : null);
+            tooltip.show(event);
             return;
         }
+        tooltip.hide();
         const min = drag.kind === 'step' ? SOMEDAY_Y : SOMEDAY_Y - 40;
         const y = Math.max(min, Math.min(height - BOTTOM_PAD, pointY(event)));
         const date = dateAtY(scale, y);
@@ -138,11 +143,11 @@ export function BuilderRoad({ road, scale, selection, onSelect, onAddDestination
     return (
         <Box sx={{ position: 'relative', borderRadius: 4, overflow: 'hidden', background: '#050507', color: VOID_INK, isolation: 'isolate' }}>
             <VortexBackground />
-            <Box ref={scrollerRef} data-testid="builder-road"
+            <Box ref={scrollerRef} data-testid="builder-road" onScroll={tooltip.hide}
                  sx={{ height: { xs: 520, md: 'min(760px, calc(100vh - 250px))' }, minHeight: 460, overflow: 'auto', overscrollBehavior: 'contain', scrollbarColor: 'rgba(255,255,255,.22) transparent' }}>
                 <svg ref={svgRef} width={WIDTH} height={height} viewBox={`0 0 ${WIDTH} ${height}`} role="img" aria-label={`${path.name} road`}
                      style={{ display: 'block', margin: '0 auto', touchAction: drag ? 'none' : 'auto' }}
-                     onPointerMove={moveDrag} onPointerUp={endDrag} onPointerLeave={() => setGhostY(null)}>
+                     onPointerMove={moveDrag} onPointerUp={endDrag} onPointerLeave={() => { setGhostY(null); tooltip.hide(); }}>
                     {monthTicks(scale).map(tick => (
                         <g key={tick.y} pointerEvents="none">
                             <line x1={56} x2={68} y1={tick.y} y2={tick.y} stroke="rgba(244,242,255,0.14)" />
@@ -158,7 +163,8 @@ export function BuilderRoad({ road, scale, selection, onSelect, onAddDestination
                         <title>Add a destination here</title>
                     </path>
 
-                    <g pointerEvents="none">
+                    {/* Week dashes carry their hover labels; the walls and today line ignore the pointer. */}
+                    <g>
                         <RoadBody road={{ ...road, milestones }} scale={scale} geometry={geometry} edges="FOLLOW_WEEKS"
                                   brightUntil={brightUntilY(rings)} width={WIDTH} id={`builder-${path.id}`} />
                     </g>
@@ -171,7 +177,7 @@ export function BuilderRoad({ road, scale, selection, onSelect, onAddDestination
                         const labelY = drag?.id === checkpoint.id ? y : labelPlaces.get(checkpoint.id) ?? null;
                         const next: BuilderSelection = { kind: 'step', id: checkpoint.id, destinationId: milestone.id };
                         return (
-                            <g key={checkpoint.id} role="button" tabIndex={0} aria-label={`Step ${checkpoint.name}`} className="builder-step"
+                            <g key={checkpoint.id} role="button" tabIndex={0} aria-label={`Step ${checkpoint.name}`} className="builder-step" data-tip={checkpointLabel(checkpoint)}
                                style={{ cursor: 'grab' }} onKeyDown={event => keySelect(event, next)}
                                onPointerDown={event => startDrag(event, { kind: 'step', id: checkpoint.id, projectId: checkpoint.projectId, date: checkpoint.targetDate })}>
                                 <line x1={x - half - 8} x2={x + half + 8} y1={y} y2={y} stroke="transparent" strokeWidth={14} />
@@ -182,7 +188,6 @@ export function BuilderRoad({ road, scale, selection, onSelect, onAddDestination
                                         {checkpoint.reachedOn ? '✓ ' : ''}{checkpoint.name} · {drag?.id === checkpoint.id && checkpoint.targetDate ? longDate(checkpoint.targetDate) : checkpoint.targetDate ? shortDate(checkpoint.targetDate) : ''}
                                     </text>
                                 )}
-                                <title>{checkpoint.name}{checkpoint.targetDate ? ` · ${shortDate(checkpoint.targetDate)}` : ''}</title>
                             </g>
                         );
                     })}
@@ -215,9 +220,10 @@ export function BuilderRoad({ road, scale, selection, onSelect, onAddDestination
                     {paces.map(mark => {
                         const x = geometry.center(mark.y);
                         return (
-                            <g key={mark.key} pointerEvents="none">
+                            <g key={mark.key} data-tip={`${mark.name} at recent pace · ${shortDate(mark.projectedOn)}`}>
+                                <circle cx={x} cy={mark.y} r={9} fill="transparent" />
                                 <circle cx={x} cy={mark.y} r={4} fill="#050507" stroke={REINFORCE_LOW} strokeWidth={1.8} />
-                                {mark.milestone && <text x={x + 14} y={mark.y + 4} fontSize={10.5} fill={REINFORCE_LOW}>at recent pace · {shortDate(mark.projectedOn)}</text>}
+                                {mark.milestone && !nearRingLabel(mark.y, rings.map(ring => ring.y)) && <text x={x + 14} y={mark.y + 4} fontSize={10.5} fill={REINFORCE_LOW}>at recent pace · {shortDate(mark.projectedOn)}</text>}
                             </g>
                         );
                     })}
@@ -237,6 +243,7 @@ export function BuilderRoad({ road, scale, selection, onSelect, onAddDestination
                 border: '1px solid rgba(244,242,255,0.14)', px: 1.25, py: 0.6, borderRadius: 999, pointerEvents: 'none' }}>
                 Click the road to add a destination · drag rings and ticks to move them
             </Box>
+            <RoadTooltip tip={tooltip.tip} />
             <Button size="small" onClick={() => scrollerRef.current?.scrollTo?.({ top: TODAY_Y - (scrollerRef.current?.clientHeight ?? 0) * 0.72, behavior: 'smooth' })}
                     sx={{ position: 'absolute', right: 14, bottom: 14, color: VOID_INK, fontWeight: 700, borderRadius: 999, textTransform: 'none', px: 1.5,
                         background: 'rgba(244,242,255,.1)', border: '1px solid rgba(244,242,255,0.14)', '&:hover': { background: 'rgba(244,242,255,.18)' } }}>

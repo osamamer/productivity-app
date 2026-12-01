@@ -40,10 +40,13 @@ export function DestinationPanel({ pathId, milestone, upNext, color, today, opti
     const save = (draft: Parameters<typeof pathService.updateMilestone>[2], failure = 'Could not save the destination') =>
         run(() => pathService.updateMilestone(pathId, milestone.id, draft, today), failure);
 
+    const [nameTouched, setNameTouched] = useState(false);
+    const nameError = nameTouched && !name.trim() ? 'A destination needs a name' : undefined;
+    // An empty name is shown as an error and not saved, so the last good name stays until it is fixed.
     const saveName = () => {
+        setNameTouched(true);
         const trimmed = name.trim();
-        if (!trimmed) return setName(milestone.name);
-        if (trimmed !== milestone.name) void save({ name: trimmed });
+        if (trimmed && trimmed !== milestone.name) void save({ name: trimmed });
     };
 
     return (
@@ -59,7 +62,8 @@ export function DestinationPanel({ pathId, milestone, upNext, color, today, opti
                         {milestone.done ? <CheckCircleRoundedIcon /> : <RadioButtonUncheckedRoundedIcon />}
                     </IconButton>
                 </Tooltip>
-                <TextField label="Name" size="small" fullWidth value={name} inputProps={{ maxLength: 120 }}
+                <TextField label="Name" size="small" fullWidth value={name} inputProps={{ maxLength: 120 }} required
+                           error={Boolean(nameError)} helperText={nameError}
                            onChange={event => setName(event.target.value)} onBlur={saveName}
                            onKeyDown={event => { if (event.key === 'Enter') (event.target as HTMLInputElement).blur(); }} />
             </Box>

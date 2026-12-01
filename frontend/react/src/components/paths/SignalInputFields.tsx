@@ -2,7 +2,7 @@ import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import { Box, IconButton, MenuItem, TextField, ToggleButton, ToggleButtonGroup, Tooltip } from '@mui/material';
 import type { StatDefinition } from '../../types/Stats';
 import type { InputDirection, InputScoring } from '../../types/Path';
-import { SCORING_OPTIONS, valueTypeOf, withStat, type InputForm, type StatOption } from './pathDraft';
+import { SCORING_OPTIONS, valueTypeOf, withStat, type InputField, type InputForm, type StatOption } from './pathDraft';
 
 interface Props {
     input: InputForm;
@@ -10,6 +10,9 @@ interface Props {
     showWeight: boolean;
     onChange: (input: InputForm) => void;
     onRemove: () => void;
+    /** The message to show under a field, once it should show. */
+    errorFor?: (field: InputField) => string | undefined;
+    onTouch?: (field: InputField) => void;
 }
 
 const SOURCE_LABELS: Record<string, string> = { DURATION: 'Duration', NUMBER: 'Number', TIME: 'Time', RANGE: 'Range', BOOLEAN: 'Yes/no' };
@@ -23,13 +26,14 @@ function targetLabel(scoring: InputScoring, definition: StatDefinition | undefin
 }
 
 /** One stat feeding the signal and what doing well means for it. */
-export function SignalInputFields({ input, options, showWeight, onChange, onRemove }: Props) {
+export function SignalInputFields({ input, options, showWeight, onChange, onRemove, errorFor = () => undefined, onTouch = () => undefined }: Props) {
     const definition = options.find(option => option.definition.id === input.statDefinitionId)?.definition;
     const sources = definition?.additionalInputTypes ?? [];
     return (
         <Box sx={{ display: 'grid', gap: 1.25, p: 1.5, border: 1, borderColor: 'divider', borderRadius: 2 }}>
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-                <TextField select size="small" label="Stat" value={definition ? input.statDefinitionId : ''} sx={{ flex: 1 }}
+                <TextField select size="small" label="Stat" value={definition ? input.statDefinitionId : ''} sx={{ flex: 1 }} required
+                           error={Boolean(errorFor('stat'))} helperText={errorFor('stat')} onBlur={() => onTouch('stat')}
                            onChange={event => {
                                const next = options.find(option => option.definition.id === event.target.value)?.definition;
                                if (next) onChange(withStat(input, next));
@@ -54,10 +58,12 @@ export function SignalInputFields({ input, options, showWeight, onChange, onRemo
                     {SCORING_OPTIONS.map(option => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
                 </TextField>
                 <TextField size="small" label={targetLabel(input.scoring, definition, input.valueSource)} value={input.target}
-                           inputProps={{ inputMode: 'decimal' }} sx={{ flex: '1 1 150px' }}
+                           inputProps={{ inputMode: 'decimal' }} sx={{ flex: '1 1 150px' }} required
+                           error={Boolean(errorFor('target'))} helperText={errorFor('target')} onBlur={() => onTouch('target')}
                            onChange={event => onChange({ ...input, target: event.target.value })} />
                 {showWeight && (
-                    <TextField size="small" label="Weight" value={input.weight} inputProps={{ inputMode: 'decimal' }} sx={{ width: 90 }}
+                    <TextField size="small" label="Weight" value={input.weight} inputProps={{ inputMode: 'decimal' }} sx={{ width: 90 }} required
+                               error={Boolean(errorFor('weight'))} helperText={errorFor('weight')} onBlur={() => onTouch('weight')}
                                onChange={event => onChange({ ...input, weight: event.target.value })} />
                 )}
             </Box>

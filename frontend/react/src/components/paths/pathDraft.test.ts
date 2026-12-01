@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { StatDefinition } from '../../types/Stats';
 import type { Path } from '../../types/Path';
-import { emptyForm, formFromPath, newInput, statOptions, toSignalDraft, type PathForm } from './pathDraft';
+import { emptyForm, formFromPath, inputFieldErrors, newInput, statOptions, toSignalDraft, type PathForm } from './pathDraft';
 
 function stat(overrides: Partial<StatDefinition> & Pick<StatDefinition, 'id' | 'name'>): StatDefinition {
     return { type: 'NUMBER', displayOrder: 0, userId: 'user', ...overrides };
@@ -60,5 +60,14 @@ describe('turning the form into a signal', () => {
         expect(toSignalDraft(restored, [writing])).toEqual({ combineMethod: 'WEAKEST', inputs: [{
             statDefinitionId: 'writing', valueSource: 'DURATION', direction: 'MORE_IS_BETTER', scoring: 'TOTAL', target: 150, weight: 1,
         }] });
+    });
+});
+
+describe('signal input field errors', () => {
+    it('name each field that needs fixing', () => {
+        expect(inputFieldErrors({ ...newInput(gym), target: '', weight: '' }, [gym])).toEqual({ target: 'Required', weight: 'Required' });
+        expect(inputFieldErrors({ ...newInput(gym), statDefinitionId: 'gone' }, [gym])).toEqual({ stat: 'Choose a stat' });
+        expect(inputFieldErrors({ ...newInput(gym), target: '0' }, [gym])).toEqual({ target: 'Must be above zero' });
+        expect(inputFieldErrors(newInput(gym), [gym])).toEqual({});
     });
 });

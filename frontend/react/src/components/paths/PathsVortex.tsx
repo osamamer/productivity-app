@@ -1,8 +1,10 @@
 import { Box, Button } from '@mui/material';
-import { useLayoutEffect, useRef, useState, type DragEvent, type PointerEvent } from 'react';
+import { useLayoutEffect, useRef, type DragEvent } from 'react';
 import type { Milestone, Path, PathRoad, PathView } from '../../types/Path';
 import { PathColumnHeader, COLUMN_HEADER_HEIGHT } from './PathColumnHeader';
 import { PathRoadSvg } from './PathRoadSvg';
+import { RoadTooltip } from './RoadTooltip';
+import { useRoadTooltip } from './useRoadTooltip';
 import { moveBefore } from './pathsSummary';
 import { COLUMN_WIDTH, type TimeScale, TODAY_Y } from './roadLayout';
 import { AXIS_WIDTH, VortexAxis } from './VortexAxis';
@@ -17,11 +19,6 @@ interface Props {
     onReorder: (pathIds: string[]) => void;
 }
 
-interface Tip {
-    text: string;
-    x: number;
-    y: number;
-}
 
 const VOID = '#050507';
 
@@ -31,7 +28,7 @@ export function PathsVortex({ roads, scale, view, onOpenPath, onOpenMilestone, o
     const columnsRef = useRef<HTMLDivElement>(null);
     const positions = useRef(new Map<string, number>());
     const dragged = useRef<string | null>(null);
-    const [tip, setTip] = useState<Tip | null>(null);
+    const { tip, show: showTip, hide: hideTip } = useRoadTooltip();
     const order = roads.map(road => road.path.id).join(',');
     const custom = view.sort === 'CUSTOM';
 
@@ -66,12 +63,6 @@ export function PathsVortex({ roads, scale, view, onOpenPath, onOpenMilestone, o
         });
     }, [order]);
 
-    const showTip = (event: PointerEvent) => {
-        const marked = (event.target as Element).closest?.('[data-tip]');
-        const text = marked?.getAttribute('data-tip');
-        setTip(text ? { text, x: event.clientX, y: event.clientY } : null);
-    };
-
     const drop = (targetId: string) => (event: DragEvent) => {
         event.preventDefault();
         const movedId = dragged.current;
@@ -84,14 +75,14 @@ export function PathsVortex({ roads, scale, view, onOpenPath, onOpenMilestone, o
     return (
         <Box sx={{ position: 'relative', borderRadius: 4, overflow: 'hidden', background: VOID, color: '#F4F2FF', isolation: 'isolate', flex: 1, minHeight: 0 }}>
             <VortexBackground />
-            <Box ref={scrollerRef} data-testid="paths-vortex" onScroll={() => setTip(null)}
+            <Box ref={scrollerRef} data-testid="paths-vortex" onScroll={hideTip}
                  sx={{ height: { xs: 'calc(100vh - 220px)', md: 'max(560px, calc(100vh - 170px))' }, overflow: 'auto', overscrollBehavior: 'contain', scrollbarColor: 'rgba(255,255,255,.22) transparent' }}>
                 <Box sx={{ display: 'flex', width: 'max-content', minWidth: '100%' }}>
                     <Box sx={{ position: 'sticky', left: 0, zIndex: 4, flexShrink: 0, width: AXIS_WIDTH, background: 'linear-gradient(90deg, rgba(5,5,7,.92) 72%, transparent)' }}>
                         <Box sx={{ height: COLUMN_HEADER_HEIGHT, position: 'sticky', top: 0 }} />
                         <VortexAxis scale={scale} />
                     </Box>
-                    <Box ref={columnsRef} sx={{ display: 'flex', flex: 1 }} onPointerMove={showTip} onPointerLeave={() => setTip(null)}>
+                    <Box ref={columnsRef} sx={{ display: 'flex', flex: 1 }} onPointerMove={showTip} onPointerLeave={hideTip}>
                         {roads.map(road => (
                             <Box key={road.path.id} data-path-id={road.path.id}
                                  sx={{
@@ -130,15 +121,7 @@ export function PathsVortex({ roads, scale, view, onOpenPath, onOpenMilestone, o
                     }}>
                 Today
             </Button>
-            {tip && (
-                <Box role="tooltip" sx={{
-                    position: 'fixed', left: tip.x, top: tip.y, zIndex: 20, pointerEvents: 'none', fontSize: '0.75rem', fontWeight: 700,
-                    color: '#0b0c10', background: '#F4F2FF', px: 1.125, py: 0.5, borderRadius: '7px', whiteSpace: 'nowrap',
-                    transform: 'translate(14px, -50%)', boxShadow: '0 6px 18px rgba(0,0,0,.45)',
-                }}>
-                    {tip.text}
-                </Box>
-            )}
+            <RoadTooltip tip={tip} />
         </Box>
     );
 }

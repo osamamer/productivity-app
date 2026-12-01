@@ -1,7 +1,7 @@
 import { memo, useId } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { Milestone, PathEdges, PathRoad, PathShape } from '../../types/Path';
-import { brightUntilY, checkpointMarks, milestoneMarks, paceMarks, type MilestoneMark } from './milestoneLayout';
+import { brightUntilY, checkpointMarks, milestoneMarks, nearRingLabel, paceMarks, type MilestoneMark } from './milestoneLayout';
 import { checkpointLabel, milestoneSubtitle, shortDate } from './milestoneText';
 import { RoadBody } from './RoadBody';
 import { CENTER_X, COLUMN_WIDTH, roadGeometry, roadPhase, type RoadGeometry, type TimeScale } from './roadLayout';
@@ -85,7 +85,9 @@ export const PathRoadSvg = memo(function PathRoadSvg({ road, scale, shape, edges
 
             {paces.map(mark => {
                 const x = geometry.center(mark.y);
-                const left = x > CENTER_X + 4;
+                // Ring labels sit on the side the road curves away from; a pace label near a ring takes the other side.
+                const ringSide = x > CENTER_X + 4;
+                const left = nearRingLabel(mark.y, rings.map(ring => ring.y)) ? !ringSide : ringSide;
                 const textX = left ? x - 10 : x + 10;
                 return (
                     <g key={mark.key} className="path-pace" data-tip={`${mark.name} at recent pace · ${shortDate(mark.projectedOn)}`}>

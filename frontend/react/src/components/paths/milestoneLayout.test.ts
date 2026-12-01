@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Checkpoint, Milestone } from '../../types/Path';
-import { activeMilestone, brightUntilY, checkpointMarks, milestoneMarks, paceMarks, stepLabelPlaces } from './milestoneLayout';
+import { activeMilestone, brightUntilY, checkpointMarks, milestoneMarks, nearRingLabel, paceMarks, stepLabelPlaces } from './milestoneLayout';
 import { checkpointLabel, checkpointMetricText, milestoneSubtitle, stepSummary } from './milestoneText';
 import { SOMEDAY_Y, timeScale, TODAY_Y, WEEK_PX } from './roadLayout';
 
@@ -85,6 +85,14 @@ describe('pace markers', () => {
 
     it('leave out projections beyond the drawn future', () => {
         expect(paceMarks([milestone('far', { targetDate: '2027-01-01', projectedOn: '2031-01-01' })], scale)).toEqual([]);
+    });
+});
+
+describe('labels near rings', () => {
+    it('are close enough to clash within a ring label’s two lines', () => {
+        expect(nearRingLabel(520, [500])).toBe(true);
+        expect(nearRingLabel(540, [500])).toBe(false);
+        expect(nearRingLabel(100, [])).toBe(false);
     });
 });
 

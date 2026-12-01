@@ -3,7 +3,8 @@ import { useState, type KeyboardEvent } from 'react';
 import { AppDateField } from '../input/AppPickerFields';
 import type { StatDefinition } from '../../types/Stats';
 import type { CheckpointAggregation, CheckpointDraft } from '../../types/Path';
-import { AGGREGATION_OPTIONS, toCheckpointDraft, type CheckpointForm } from './checkpointDraft';
+import { useFieldErrors } from '../../hooks/useFieldErrors';
+import { AGGREGATION_OPTIONS, checkpointFieldErrors, toCheckpointDraft, type CheckpointField, type CheckpointForm } from './checkpointDraft';
 import { valueTypeOf, type StatOption } from './pathDraft';
 
 // A date with its calendar button needs this much room; below it the field moves to its own line.
@@ -29,7 +30,10 @@ export function CheckpointEditor({ initial, options, definitions, submitLabel, o
     const unit = valueTypeOf(definition, form.valueSource) === 'DURATION' ? 'hours' : definition?.unit;
     const update = (change: Partial<CheckpointForm>) => setForm(current => ({ ...current, ...change }));
 
+    const fields = useFieldErrors<CheckpointField>(checkpointFieldErrors(form, definitions));
+
     const submit = async () => {
+        if (!fields.touchAll()) return;
         const draft = toCheckpointDraft(form, definitions);
         if (typeof draft === 'string') return setError(draft);
         setSaving(true);
@@ -54,13 +58,15 @@ export function CheckpointEditor({ initial, options, definitions, submitLabel, o
     return (
         <Box onKeyDown={submitOnEnter} sx={{ display: 'grid', gap: 1.25, p: 1.5, border: 1, borderColor: 'divider', borderRadius: 2 }}>
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                <TextField size="small" label="Step" value={form.name} placeholder="Act II done" sx={{ flex: '2 1 200px' }}
+                <TextField size="small" label="Step" value={form.name} placeholder="Act II done" sx={{ flex: '2 1 200px' }} required
+                           error={Boolean(fields.errorFor('name'))} helperText={fields.errorFor('name')} onBlur={() => fields.touch('name')}
                            inputProps={{ maxLength: 120 }} onChange={event => update({ name: event.target.value })} />
                 <AppDateField label="Date" value={form.targetDate} sx={DATE_FIELD} fullWidth={false}
                               helperText="Optional" onChange={targetDate => update({ targetDate })} />
             </Box>
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                <TextField select size="small" label="Measured by" value={definition ? form.statDefinitionId : ''} sx={{ flex: '2 1 200px' }}
+                <TextField select size="small" label="Measured by" value={definition ? form.statDefinitionId : ''} sx={{ flex: '2 1 200px' }} required
+                           error={Boolean(fields.errorFor('stat'))} helperText={fields.errorFor('stat')} onBlur={() => fields.touch('stat')}
                            onChange={event => update({ statDefinitionId: event.target.value, valueSource: 'VALUE' })}>
                     {options.map(option => <MenuItem key={option.definition.id} value={option.definition.id}>{option.label}</MenuItem>)}
                 </TextField>
@@ -78,14 +84,17 @@ export function CheckpointEditor({ initial, options, definitions, submitLabel, o
                 </TextField>
             </Box>
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                <TextField size="small" label={unit ? `Reached at (${unit})` : 'Reached at'} value={form.target} sx={{ flex: '1 1 140px' }}
+                <TextField size="small" label={unit ? `Reached at (${unit})` : 'Reached at'} value={form.target} sx={{ flex: '1 1 140px' }} required
+                           error={Boolean(fields.errorFor('target'))} helperText={fields.errorFor('target')} onBlur={() => fields.touch('target')}
                            inputProps={{ inputMode: 'decimal' }} onChange={event => update({ target: event.target.value })} />
                 {form.aggregation !== 'LATEST' && (
                     <TextField size="small" label="Already done" value={form.baseline} sx={{ flex: '1 1 140px' }}
-                               helperText="Progress from before you logged it" inputProps={{ inputMode: 'decimal' }}
+                               error={Boolean(fields.errorFor('baseline'))} onBlur={() => fields.touch('baseline')}
+                               helperText={fields.errorFor('baseline') ?? 'Progress from before you logged it'} inputProps={{ inputMode: 'decimal' }}
                                onChange={event => update({ baseline: event.target.value })} />
                 )}
                 <AppDateField label="Counting from" value={form.countFrom} sx={DATE_FIELD} fullWidth={false}
+                              error={Boolean(fields.errorFor('countFrom'))} helperText={fields.errorFor('countFrom')} onBlur={() => fields.touch('countFrom')}
                               onChange={countFrom => update({ countFrom })} />
             </Box>
             {error && <Alert severity="error">{error}</Alert>}

@@ -107,6 +107,22 @@ export function formFromPath(path: Path): PathForm {
     };
 }
 
+export type InputField = 'stat' | 'target' | 'weight';
+
+/** What is wrong with each field of one signal input, for showing beside the field. */
+export function inputFieldErrors(input: InputForm, definitions: StatDefinition[]): Partial<Record<InputField, string>> {
+    const errors: Partial<Record<InputField, string>> = {};
+    if (!definitions.some(definition => definition.id === input.statDefinitionId)) errors.stat = 'Choose a stat';
+    const target = Number(input.target.replace(',', '.'));
+    if (input.target.trim() === '') errors.target = 'Required';
+    else if (!Number.isFinite(target) || target < 0) errors.target = 'Enter a number of zero or more';
+    else if (target === 0 && input.direction === 'MORE_IS_BETTER') errors.target = 'Must be above zero';
+    const weight = Number(input.weight.replace(',', '.'));
+    if (input.weight.trim() === '') errors.weight = 'Required';
+    else if (!Number.isFinite(weight) || weight <= 0) errors.weight = 'Above zero';
+    return errors;
+}
+
 /** The signal to send, or the first problem to show. No inputs is fine: a path can wait for its stats. */
 export function toSignalDraft(form: PathForm, definitions: StatDefinition[]): SignalDraft | string {
     const byId = new Map(definitions.map(definition => [definition.id, definition]));
@@ -114,11 +130,11 @@ export function toSignalDraft(form: PathForm, definitions: StatDefinition[]): Si
     for (const input of form.inputs) {
         const definition = byId.get(input.statDefinitionId);
         if (!definition) return 'One of the inputs uses a stat that no longer exists.';
+        const errors = inputFieldErrors(input, definitions);
+        if (errors.target) return errors.target === 'Required' ? `Set a target for ${definition.name}.` : `The target for ${definition.name}: ${errors.target.toLowerCase()}.`;
+        if (errors.weight) return `The weight for ${definition.name} must be above zero.`;
         const typed = Number(input.target.replace(',', '.'));
-        if (input.target.trim() === '' || !Number.isFinite(typed) || typed < 0) return `Set a target for ${definition.name}.`;
-        if (typed === 0 && input.direction === 'MORE_IS_BETTER') return `The target for ${definition.name} must be above zero.`;
         const weight = Number(input.weight.replace(',', '.'));
-        if (!Number.isFinite(weight) || weight <= 0) return `The weight for ${definition.name} must be above zero.`;
         const durationInput = valueTypeOf(definition, input.valueSource) === 'DURATION';
         inputs.push({
             statDefinitionId: input.statDefinitionId,

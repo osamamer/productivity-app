@@ -31,7 +31,8 @@ export function PathColumnHeader({ road, draggable, onOpen, onDragStart, onDrop 
                 alignSelf: 'stretch', position: 'sticky', top: 0, zIndex: 3, height: COLUMN_HEADER_HEIGHT,
                 boxSizing: 'border-box', px: 2, pt: 1.5, display: 'flex', justifyContent: 'space-between',
                 alignItems: 'flex-start', gap: 1, cursor: draggable ? 'grab' : 'default',
-                background: 'linear-gradient(rgba(5,5,7,.95) 55%, transparent)',
+                // Opaque enough that ring labels scrolling under the header do not show through it.
+                background: 'linear-gradient(rgba(5,5,7,.98) 78%, rgba(5,5,7,0))',
             }}
         >
             <ButtonBase onClick={onOpen} aria-label={`Open ${path.name}`}

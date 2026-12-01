@@ -1,5 +1,6 @@
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Typography } from '@mui/material';
 import { useState, type FormEvent } from 'react';
+import { useFieldErrors } from '../../../hooks/useFieldErrors';
 import { pathService } from '../../../services/api/pathService';
 import type { Path } from '../../../types/Path';
 import { PATH_COLORS } from '../pathIcons';
@@ -16,10 +17,11 @@ export function NewPathDialog({ existingPaths, onClose, onCreated }: Props) {
     const [color, setColor] = useState(PATH_COLORS[existingPaths % PATH_COLORS.length]);
     const [error, setError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
+    const fields = useFieldErrors<'name'>({ name: name.trim() ? undefined : 'Give the path a name' });
 
     const create = async (event: FormEvent) => {
         event.preventDefault();
-        if (!name.trim()) return setError('Give the path a name.');
+        if (!fields.touchAll()) return;
         setSaving(true);
         setError(null);
         try {
@@ -36,7 +38,8 @@ export function NewPathDialog({ existingPaths, onClose, onCreated }: Props) {
                 PaperProps={{ component: 'form', onSubmit: create }}>
             <DialogTitle id="new-path-title">New path</DialogTitle>
             <DialogContent sx={{ display: 'grid', gap: 2, pt: '8px !important' }}>
-                <TextField label="Name" value={name} autoFocus placeholder="Writer, Body, Money…" inputProps={{ maxLength: 60 }}
+                <TextField label="Name" value={name} autoFocus placeholder="Writer, Body, Money…" inputProps={{ maxLength: 60 }} required
+                           error={Boolean(fields.errorFor('name'))} helperText={fields.errorFor('name')} onBlur={() => fields.touch('name')}
                            onChange={event => setName(event.target.value)} />
                 <Box>
                     <Typography variant="caption" color="text.secondary">Colour</Typography>

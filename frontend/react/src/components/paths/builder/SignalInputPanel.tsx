@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { pathService } from '../../../services/api/pathService';
 import type { StatDefinition } from '../../../types/Stats';
 import type { Path, SignalCombine, WeekStrength } from '../../../types/Path';
-import { formFromPath, newInput, toSignalDraft, type InputForm, type StatOption } from '../pathDraft';
+import { useFieldErrors } from '../../../hooks/useFieldErrors';
+import { formFromPath, inputFieldErrors, newInput, toSignalDraft, type InputField, type InputForm, type StatOption } from '../pathDraft';
 import { SignalInputFields } from '../SignalInputFields';
 import { SignalPreviewBars } from '../SignalPreviewBars';
 
@@ -34,6 +35,7 @@ export function SignalInputPanel({ path, index, today, options, definitions, run
     const [combineMethod, setCombineMethod] = useState<SignalCombine>(saved.combineMethod);
     const [error, setError] = useState<string | null>(null);
     const [preview, setPreview] = useState<WeekStrength[] | null>(null);
+    const fields = useFieldErrors<InputField>(input ? inputFieldErrors(input, definitions) : {});
     const inputs = useMemo(() => {
         if (input === null) return saved.inputs;
         return index === null ? [...saved.inputs, input] : saved.inputs.map((item, at) => (at === index ? input : item));
@@ -56,6 +58,7 @@ export function SignalInputPanel({ path, index, today, options, definitions, run
     }
 
     const save = async () => {
+        if (!fields.touchAll()) return;
         if (typeof draft === 'string') return setError(draft);
         setError(null);
         await run(() => pathService.updatePath(path.id, { signal: draft }), 'Could not save the signal input');
@@ -82,6 +85,7 @@ export function SignalInputPanel({ path, index, today, options, definitions, run
                 <Typography variant="body2" color="text.secondary">A stat and what counts as a good week for it. Each week’s signal strength colours the road.</Typography>
             </Box>
             <SignalInputFields input={input} options={options} showWeight={inputs.length > 1 && combineMethod === 'AVERAGE'}
+                               errorFor={fields.errorFor} onTouch={fields.touch}
                                onChange={setInput} onRemove={index === null ? () => onClose(true) : remove} />
             {inputs.length > 1 && (
                 <TextField select size="small" label="With the other inputs, a week’s strength is" value={combineMethod}

@@ -184,7 +184,7 @@ describe('Paths', { timeout: 15_000 }, () => {
         expect(within(dialog).getAllByRole('textbox')).toHaveLength(1);
         expect(within(dialog).queryByRole('button', { name: /stat/i })).not.toBeInTheDocument();
         await user.click(within(dialog).getByRole('button', { name: 'Colour #F08E84' }));
-        await user.type(within(dialog).getByLabelText('Name'), 'Body{Enter}');
+        await user.type(within(dialog).getByLabelText(/^Name/), 'Body{Enter}');
 
         await waitFor(() => expect(api.created).toEqual([{ name: 'Body', color: '#F08E84' }]));
         expect(await screen.findByRole('textbox', { name: 'Path name' })).toHaveValue('Body');
@@ -200,20 +200,20 @@ describe('Paths', { timeout: 15_000 }, () => {
         await user.click(within(signal).getByRole('button', { name: 'Add a signal input' }));
         // The new input waits as a dashed stream; its editor opens on it (and hides the page behind it from assistive tech).
         expect(within(signal).getByRole('button', { name: 'Set up the new signal input', hidden: true })).toHaveAttribute('aria-pressed', 'true');
-        const target = await screen.findByLabelText('Target (times a week)');
+        const target = await screen.findByLabelText(/^Target \(times a week\)/);
         await user.clear(target);
         await user.type(target, '4{Enter}');
 
         await waitFor(() => expect(api.pathUpdates).toHaveLength(1));
         expect(api.pathUpdates[0].signal?.inputs).toEqual([expect.objectContaining({ statDefinitionId: 'gym', scoring: 'TIMES', target: 4 })]);
-        await waitFor(() => expect(screen.queryByLabelText('Target (times a week)')).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByLabelText(/^Target \(times a week\)/)).not.toBeInTheDocument());
         const source = await within(signal).findByRole('button', { name: 'Edit Gym' });
         expect(source).toHaveTextContent('4×/wk');
         expect(within(signal).queryByRole('button', { name: 'Set up the new signal input' })).not.toBeInTheDocument();
 
         // Clicking a stream's source opens its editor without resizing the source.
         await user.click(source);
-        expect(await screen.findByLabelText('Target (times a week)')).toHaveValue('4');
+        expect(await screen.findByLabelText(/^Target \(times a week\)/)).toHaveValue('4');
         expect(source).toHaveAttribute('aria-pressed', 'true');
         expect(source.querySelector('.signal-node')).toHaveAttribute('r', '13');
     });
@@ -224,13 +224,13 @@ describe('Paths', { timeout: 15_000 }, () => {
 
         const signal = await screen.findByRole('region', { name: 'Signal' });
         await user.click(within(signal).getByRole('button', { name: 'Add a signal input' }));
-        await screen.findByLabelText('Target (times a week)');
+        await screen.findByLabelText(/^Target \(times a week\)/);
         await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
         const placeholder = within(signal).getByRole('button', { name: 'Set up the new signal input' });
         expect(placeholder).toHaveTextContent('click to set up');
         await user.click(placeholder);
-        expect(await screen.findByLabelText('Target (times a week)')).toBeInTheDocument();
+        expect(await screen.findByLabelText(/^Target \(times a week\)/)).toBeInTheDocument();
     });
 
     it('draws milestones as rings ahead, done ones behind and undated ones in Someday', async () => {
@@ -267,10 +267,10 @@ describe('Paths', { timeout: 15_000 }, () => {
 
         await waitFor(() => expect(api.milestonesCreated).toEqual([{ name: 'New destination', targetDate: '2026-12-27' }]));
         const panel = await screen.findByRole('complementary', { name: 'Selected' });
-        expect(await within(panel).findByLabelText('Name')).toHaveValue('New destination');
+        expect(await within(panel).findByLabelText(/^Name/)).toHaveValue('New destination');
 
         await user.click(within(panel).getByRole('button', { name: 'Add a step' }));
-        await user.type(within(panel).getByLabelText('Step'), '14 km long run');
+        await user.type(within(panel).getByLabelText(/^Step/), '14 km long run');
         // Enter in a step field saves the step.
         await user.type(within(panel).getByLabelText(/Reached at/), '14{Enter}');
 
@@ -298,7 +298,7 @@ describe('Paths', { timeout: 15_000 }, () => {
         await user.click(await screen.findByRole('button', { name: 'Milestone Finish the rewrite' }));
 
         const panel = await screen.findByRole('complementary', { name: 'Selected' });
-        expect(await within(panel).findByLabelText('Name')).toHaveValue('Finish the rewrite');
+        expect(await within(panel).findByLabelText(/^Name/)).toHaveValue('Finish the rewrite');
         expect(within(panel).getByText('Heading here now')).toBeInTheDocument();
         expect(within(panel).getByText('At recent pace: Oct 22, 13 weeks after the target')).toBeInTheDocument();
         expect(within(panel).getByRole('button', { name: 'Open step Act II done' })).toHaveTextContent('72k of 99k words');
@@ -316,5 +316,32 @@ describe('Paths', { timeout: 15_000 }, () => {
         await renderPaths([{ path: gymPath(), weeks: weeks([3, 2], 4), milestones: [] }], '/paths/missing');
 
         expect(await screen.findByRole('img', { name: 'Body path' })).toBeInTheDocument();
+    });
+
+    it('turns a required field red when it is left empty or the form is submitted', async () => {
+        const user = userEvent.setup();
+        const api = await renderPaths([]);
+
+        await user.click(await screen.findByRole('button', { name: 'New path' }));
+        const dialog = await screen.findByRole('dialog', { name: 'New path' });
+        const name = within(dialog).getByRole('textbox', { name: /Name/ });
+        expect(name).not.toHaveAttribute('aria-invalid', 'true');
+
+        await user.click(within(dialog).getByRole('button', { name: 'Create path' }));
+
+        expect(name).toHaveAttribute('aria-invalid', 'true');
+        expect(within(dialog).getByText('Give the path a name')).toBeInTheDocument();
+        expect(api.created).toEqual([]);
+    });
+
+    it('labels weeks and steps on a path’s own road when hovered', async () => {
+        await renderPaths([{ path: gymPath(), weeks: weeks([3, 2], 4), milestones: [milestone({ checkpoints: [checkpoint()] })] }], '/paths/body');
+
+        const road = await screen.findByRole('img', { name: 'Body road' });
+        fireEvent.pointerMove(road.querySelector('[data-tip^="Week of Nov 15"] path') as Element, { clientX: 10, clientY: 10 });
+        expect(await screen.findByRole('tooltip')).toHaveTextContent('Week of Nov 15 · 3 of 4');
+
+        fireEvent.pointerMove(within(road).getByRole('button', { name: 'Step Act II done' }), { clientX: 10, clientY: 20 });
+        expect(screen.getByRole('tooltip')).toHaveTextContent('Act II done · Feb 25 · 72k of 99k words');
     });
 });

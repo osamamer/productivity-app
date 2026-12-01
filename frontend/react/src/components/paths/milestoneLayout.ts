@@ -134,3 +134,10 @@ export function stepLabelPlaces(ticks: { id: string; y: number }[], ringYs: numb
     });
     return places;
 }
+
+const LABEL_CLEARANCE = 28;
+
+/** Whether a label at this height would run into a ring's two-line label. */
+export function nearRingLabel(y: number, ringYs: number[]): boolean {
+    return ringYs.some(ringY => Math.abs(ringY - y) < LABEL_CLEARANCE);
+}

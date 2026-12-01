@@ -56,6 +56,21 @@ function parseNumber(text: string): number | null {
     return text.trim() === '' || !Number.isFinite(value) ? null : value;
 }
 
+export type CheckpointField = 'name' | 'stat' | 'target' | 'baseline' | 'countFrom';
+
+/** What is wrong with each field of a step, for showing beside the field. */
+export function checkpointFieldErrors(form: CheckpointForm, definitions: StatDefinition[]): Partial<Record<CheckpointField, string>> {
+    const errors: Partial<Record<CheckpointField, string>> = {};
+    if (!form.name.trim()) errors.name = 'Required';
+    if (!definitions.some(item => item.id === form.statDefinitionId)) errors.stat = 'Choose a stat';
+    if (form.target.trim() === '') errors.target = 'Required';
+    else if (parseNumber(form.target) === null) errors.target = 'Enter a number';
+    const baseline = parseNumber(form.baseline || '0');
+    if (form.aggregation !== 'LATEST' && (baseline === null || baseline < 0)) errors.baseline = 'Zero or more';
+    if (!form.countFrom) errors.countFrom = 'Required';
+    return errors;
+}
+
 /** The checkpoint to send, or the first problem to show. Every checkpoint needs a stat and a target. */
 export function toCheckpointDraft(form: CheckpointForm, definitions: StatDefinition[]): CheckpointDraft | string {
     if (!form.name.trim()) return 'Give the checkpoint a name.';
