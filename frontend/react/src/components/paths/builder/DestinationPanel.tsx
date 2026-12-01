@@ -64,7 +64,7 @@ export function DestinationPanel({ pathId, milestone, upNext, color, today, opti
                            onKeyDown={event => { if (event.key === 'Enter') (event.target as HTMLInputElement).blur(); }} />
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                <AppDateField label="Arrive by" value={milestone.targetDate ?? ''} fullWidth={false} sx={{ flex: '1 1 170px' }}
+                <AppDateField label="Arrive by" value={milestone.targetDate ?? ''} fullWidth={false} sx={{ flex: '1 1 190px', minWidth: 190 }}
                               onChange={date => { if (date !== (milestone.targetDate ?? '')) void save({ targetDate: date || null }); }} />
                 <Button sx={{ textTransform: 'none', fontWeight: 700 }}
                         onClick={() => save({ targetDate: milestone.targetDate ? null : format(addMonths(new Date(`${today}T12:00:00`), 6), 'yyyy-MM-dd') })}>

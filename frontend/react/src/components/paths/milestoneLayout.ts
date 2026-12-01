@@ -111,3 +111,26 @@ export function paceMarks(milestones: Milestone[], scale: TimeScale): PaceMark[]
     });
     return marks.filter(mark => inRange(scale, mark.y));
 }
+
+const RING_LABEL = { above: 16, below: 16 };
+const TICK_LABEL_HEIGHT = 14;
+const MAX_NUDGE = 18;
+
+/**
+ * Where each step label goes on the builder road, by checkpoint id: its tick's height, nudged
+ * down to clear the step label above it, or null when it would sit on a destination's two-line
+ * label (the destination already says where the road arrives) or would need a long nudge.
+ */
+export function stepLabelPlaces(ticks: { id: string; y: number }[], ringYs: number[]): Map<string, number | null> {
+    const places = new Map<string, number | null>();
+    let lastBottom = -Infinity;
+    [...ticks].sort((a, b) => a.y - b.y).forEach(tick => {
+        const onRing = ringYs.some(ringY => tick.y > ringY - RING_LABEL.above - TICK_LABEL_HEIGHT / 2 && tick.y < ringY + RING_LABEL.below + TICK_LABEL_HEIGHT / 2);
+        if (onRing) return places.set(tick.id, null);
+        const y = Math.max(tick.y, lastBottom + TICK_LABEL_HEIGHT);
+        if (y - tick.y > MAX_NUDGE) return places.set(tick.id, null);
+        places.set(tick.id, y);
+        lastBottom = y;
+    });
+    return places;
+}

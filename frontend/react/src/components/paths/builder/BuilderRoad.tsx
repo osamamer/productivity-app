@@ -1,7 +1,7 @@
 import { Box, Button } from '@mui/material';
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Milestone, PathRoad } from '../../../types/Path';
-import { brightUntilY, checkpointMarks, milestoneMarks, paceMarks, type MilestoneMark } from '../milestoneLayout';
+import { brightUntilY, checkpointMarks, milestoneMarks, paceMarks, stepLabelPlaces, type MilestoneMark } from '../milestoneLayout';
 import { milestoneSubtitle, shortDate } from '../milestoneText';
 import { RoadBody } from '../RoadBody';
 import {
@@ -65,6 +65,7 @@ export function BuilderRoad({ road, scale, selection, onSelect, onAddDestination
     const rings = milestoneMarks(milestones, scale);
     const ticks = checkpointMarks(milestones, scale);
     const paces = drag ? [] : paceMarks(milestones, scale);
+    const labelPlaces = stepLabelPlaces(ticks.map(tick => ({ id: tick.checkpoint.id, y: tick.y })), rings.map(ring => ring.y));
     const height = scale.height;
 
     useLayoutEffect(() => {
@@ -166,6 +167,8 @@ export function BuilderRoad({ road, scale, selection, onSelect, onAddDestination
                         const x = geometry.center(y);
                         const half = geometry.width(y) / 2;
                         const selected = selection.kind === 'step' && selection.id === checkpoint.id;
+                        // While dragging, its label follows the tick so the new date stays readable.
+                        const labelY = drag?.id === checkpoint.id ? y : labelPlaces.get(checkpoint.id) ?? null;
                         const next: BuilderSelection = { kind: 'step', id: checkpoint.id, destinationId: milestone.id };
                         return (
                             <g key={checkpoint.id} role="button" tabIndex={0} aria-label={`Step ${checkpoint.name}`} className="builder-step"
@@ -174,9 +177,12 @@ export function BuilderRoad({ road, scale, selection, onSelect, onAddDestination
                                 <line x1={x - half - 8} x2={x + half + 8} y1={y} y2={y} stroke="transparent" strokeWidth={14} />
                                 <line x1={x - half + 3} x2={x + half - 3} y1={y} y2={y} stroke={selected ? VOID_INK : mixHex(path.color, FUTURE_GREY, 0.55)}
                                       strokeWidth={selected ? 2.6 : 1.6} opacity={checkpoint.reachedOn ? 0.55 : 1} />
-                                <text x={x + half + 12} y={y + 4} fontSize={11} fontWeight={selected ? 700 : 500} fill={selected ? VOID_INK : VOID_MUTED}>
-                                    {checkpoint.reachedOn ? '✓ ' : ''}{checkpoint.name} · {drag?.id === checkpoint.id && checkpoint.targetDate ? longDate(checkpoint.targetDate) : checkpoint.targetDate ? shortDate(checkpoint.targetDate) : ''}
-                                </text>
+                                {labelY !== null && (
+                                    <text x={x + half + 12} y={labelY + 4} fontSize={11} fontWeight={selected ? 700 : 500} fill={selected ? VOID_INK : VOID_MUTED}>
+                                        {checkpoint.reachedOn ? '✓ ' : ''}{checkpoint.name} · {drag?.id === checkpoint.id && checkpoint.targetDate ? longDate(checkpoint.targetDate) : checkpoint.targetDate ? shortDate(checkpoint.targetDate) : ''}
+                                    </text>
+                                )}
+                                <title>{checkpoint.name}{checkpoint.targetDate ? ` · ${shortDate(checkpoint.targetDate)}` : ''}</title>
                             </g>
                         );
                     })}

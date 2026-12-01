@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Checkpoint, Milestone } from '../../types/Path';
-import { activeMilestone, brightUntilY, checkpointMarks, milestoneMarks, paceMarks } from './milestoneLayout';
+import { activeMilestone, brightUntilY, checkpointMarks, milestoneMarks, paceMarks, stepLabelPlaces } from './milestoneLayout';
 import { checkpointLabel, checkpointMetricText, milestoneSubtitle, stepSummary } from './milestoneText';
 import { SOMEDAY_Y, timeScale, TODAY_Y, WEEK_PX } from './roadLayout';
 
@@ -85,6 +85,21 @@ describe('pace markers', () => {
 
     it('leave out projections beyond the drawn future', () => {
         expect(paceMarks([milestone('far', { targetDate: '2027-01-01', projectedOn: '2031-01-01' })], scale)).toEqual([]);
+    });
+});
+
+describe('step labels on the builder road', () => {
+    it('hide a step label that would sit on a destination’s label', () => {
+        // The last step is often due the same day as its destination.
+        expect(stepLabelPlaces([{ id: 'last', y: 500 }], [500]).get('last')).toBeNull();
+        expect(stepLabelPlaces([{ id: 'clear', y: 540 }], [500]).get('clear')).toBe(540);
+    });
+
+    it('nudge step labels apart, and give up on a crowded one', () => {
+        const places = stepLabelPlaces([{ id: 'a', y: 300 }, { id: 'b', y: 306 }, { id: 'c', y: 309 }], []);
+        expect(places.get('a')).toBe(300);
+        expect(places.get('b')).toBe(314);
+        expect(places.get('c')).toBeNull();
     });
 });
 

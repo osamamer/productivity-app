@@ -6,6 +6,9 @@ import type { CheckpointAggregation, CheckpointDraft } from '../../types/Path';
 import { AGGREGATION_OPTIONS, toCheckpointDraft, type CheckpointForm } from './checkpointDraft';
 import { valueTypeOf, type StatOption } from './pathDraft';
 
+// A date with its calendar button needs this much room; below it the field moves to its own line.
+const DATE_FIELD = { flex: '1 1 190px', minWidth: 190 };
+
 interface Props {
     initial: CheckpointForm;
     options: StatOption[];
@@ -53,7 +56,7 @@ export function CheckpointEditor({ initial, options, definitions, submitLabel, o
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                 <TextField size="small" label="Step" value={form.name} placeholder="Act II done" sx={{ flex: '2 1 200px' }}
                            inputProps={{ maxLength: 120 }} onChange={event => update({ name: event.target.value })} />
-                <AppDateField label="Date" value={form.targetDate} sx={{ flex: '1 1 150px' }} fullWidth={false}
+                <AppDateField label="Date" value={form.targetDate} sx={DATE_FIELD} fullWidth={false}
                               helperText="Optional" onChange={targetDate => update({ targetDate })} />
             </Box>
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
@@ -82,7 +85,7 @@ export function CheckpointEditor({ initial, options, definitions, submitLabel, o
                                helperText="Progress from before you logged it" inputProps={{ inputMode: 'decimal' }}
                                onChange={event => update({ baseline: event.target.value })} />
                 )}
-                <AppDateField label="Counting from" value={form.countFrom} sx={{ flex: '1 1 150px' }} fullWidth={false}
+                <AppDateField label="Counting from" value={form.countFrom} sx={DATE_FIELD} fullWidth={false}
                               onChange={countFrom => update({ countFrom })} />
             </Box>
             {error && <Alert severity="error">{error}</Alert>}
