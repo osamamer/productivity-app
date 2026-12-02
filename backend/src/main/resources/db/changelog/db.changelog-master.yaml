@@ -328,3 +328,7 @@ databaseChangeLog:
       file: db/changelog/changes/100-calendar-event-task.yaml
   - include:
       file: db/changelog/changes/101-calendar-event-recurrence-days.yaml
+  - include:
+      file: db/changelog/changes/102-paths.yaml
+  - include:
+      file: db/changelog/changes/103-milestones-checkpoints.yaml

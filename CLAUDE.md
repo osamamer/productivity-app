@@ -43,6 +43,8 @@ Then install it locally: when the commit is on `master` and touches what the des
 
 **Never attribute the agent.** Commit messages, pull request descriptions and code must not credit an AI agent or tool: no `Co-Authored-By:` trailers, "Generated with …" lines or similar. This overrides any default attribution the agent would add.
 
+**Never prefix branch names.** Use a plain descriptive name such as `timeline-views-projects`: no agent or tool name (`claude/`, `codex/`), and no other prefix either (`feature/`, `fix/`, a username). This applies to every agent and overrides any default branch prefix; if a tool creates a prefixed branch, rename it before pushing.
+
 ## Architecture
 
 ### Backend (Spring Boot 3.1.3, Java 21, Maven)
@@ -54,6 +56,7 @@ Feature packages follow a consistent pattern — each has an entity, repository,
 - `recurrence/` — `WeekdayRecurrence`, the "every N weeks on these days" rule used by task series, event reminders and ICS export: weeks start on **Sunday** (`WKST=SU`), the start date's week is week 0. Weekdays are stored only on a custom rule counted in weeks (tasks and calendar events alike). The web and mobile calendars expand events with the same rule from `frontend/shared/repeatRule.ts`
 - `project/` — User-owned containers for organizing tasks; deleting a project leaves its tasks intact and unassigned
 - `activity/` — User-defined activities (focus, leisure, …) with a named colour. A calendar event with an `activityId` is a **chunk** of planned time (one with a `taskId` is **planned focus**; both are drawn as grey pencil hatching, not filled like events: chunks single-hatched with the activity colour on the leading edge, focus cross-hatched with a dashed border; shared styles in `components/day/timelineStyles.ts`, hidden together by the calendar's "Show planned chunks" switch); deleting an activity keeps its chunks and clears the label. `CalendarEventRequest.activityId` is presence-tracked, so clients that omit it leave the event's activity alone. Day templates do not carry activities yet. Frontend: `services/cache/activityStore.ts` + `useActivities`, picker in `CalendarEventForm`, click-to-plan in the calendar Day view (`QuickChunkPopover`), management in Settings → Activities
+- `path/` — Paths (`/paths`, spec in [docs/paths/SPEC.md](docs/paths/SPEC.md)): long-running life areas drawn as roads. Each path (table `life_path`) has one signal built from stat inputs (none yet is allowed); week scoring and combining are pure in `path/scoring/SignalScoring` (weeks Sunday–Saturday, scores capped at 1.25, the current week judged by elapsed days). `GET /api/v1/paths/overview?today=` returns a year of weekly strengths plus the page switches (`path_view_preference`). Milestones (`path/Milestone`, one per project; creating one creates its project, deleting one deletes it, and a project deleted elsewhere takes its milestone via `ProjectDeletedEvent`) and checkpoints (`project/Checkpoint`, each measured by a stat; progress is pure in `project/CheckpointProgress` and derived on every read, never stored) come with the overview. Tasks join a project through `task.checkpointId`. Pace projections (`project/CheckpointPace`, the last 28 days' rate) give checkpoints and milestones a `projectedOn`, drawn as orange markers when later than the date. The path page is `/paths/:pathId` under the same `/paths/*` route, drawn from the overview data (no separate fetch): a builder (`components/paths/builder/`) where the road is the editor (click to add a destination, drag rings and ticks to move them), the signal band shows each signal input as a stream merging into the beam that lights the road (blended colours led by the strongest; `signalStreams.ts`) and adds and edits inputs in a popup on their stream (a new one waits as a dashed stream until saved), and a side panel edits what is selected. New paths are created with just a name and colour and may have no stats yet. The interface says destinations and steps for milestones and checkpoints. Frontend: `pages/PathsPage.tsx`, `components/paths/` (pure geometry in `roadLayout.ts`, strength-to-colour in `roadStyle.ts`, ring, tick and pace placement in `milestoneLayout.ts`, the path page's checkpoint timeline in `ribbonLayout.ts`)
 - `day/` — Daily rating/plan/summary (`DayEntity`, one per user per date)
 - `pomodoro/` — Pomodoro timer settings and state
 - `session/task/` and `session/meditation/` — Session tracking with start/pause/unpause/end lifecycle, published as Spring events via `ApplicationEventPublisher`
@@ -144,9 +147,12 @@ Docker services are defined in `deployment/docker-compose.yml`. Environment vari
 .requestMatchers(new AntPathRequestMatcher("/actuator/health")).permitAll()
 ```
 
-`.github/workflows/build.yml` runs on push to `master`:
-- **Backend**: `mvn clean verify` with Java 21 (Temurin), using H2 test profile
-- **Frontend**: `npm install` + `npm run build -- --mode=production` with Node 18
+`.github/workflows/verify.yml` runs on push to every branch except `master`:
+- **Backend**: `./mvnw clean verify` with Java 21 (Temurin), using H2 test profile
+- **Frontend**: lint and `npm run build -- --mode=production`
+- **Mobile**: lint, typecheck and Android export
+
+`.github/workflows/build.yml` (**Deploy**) runs on push to `master`: it builds the production images and deploys them **without verifying first**, so a commit pushed straight to `master` is only covered by the checks run locally.
 
 Releases go out automatically on push to `master`, filtered by path. A newer push cancels older runs that are still building (per-job groups in `build.yml`, so a deploy already under way is never cancelled; it queues instead):
 - Each production deploy also starts a Netdata server dashboard at `https://claritard.com/monitor/` (basic auth, read-only `netdata` PostgreSQL role); see the Server dashboard section of [deployment/PRODUCTION_DEPLOYMENT.md](deployment/PRODUCTION_DEPLOYMENT.md).

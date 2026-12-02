@@ -25,7 +25,7 @@ Path ── Signal (exactly one) ── Inputs (one or more stats)
 | displayOrder | "My order" on the Paths page. |
 | paused | A paused road is drawn dimmed. Paths never end. |
 
-A path cannot exist without a signal. Creating a path means choosing at least one input.
+A path is created with just a name and a colour, and gets its stats on its own page; until then its signal has no inputs and every week scores 0.
 
 ### Signal and inputs
 
@@ -89,7 +89,7 @@ Existing entity, gaining:
 
 | Field | Notes |
 |---|---|
-| completedAt | Set when the user marks it done, or when its last checkpoint completes. |
+| completedAt | Set when the user marks it done. Being done because every checkpoint is reached is derived, not stored. |
 
 There are no existing projects to migrate. Every project belongs to exactly one milestone.
 
@@ -107,8 +107,8 @@ A dated step inside a project. Every checkpoint must have a target metric; that 
 | metric: aggregation | `SUM` (total since `countFrom`), `COUNT_DAYS` (logged days since `countFrom`), or `LATEST` (most recent value, for things like a savings balance). |
 | metric: countFrom | Date counting starts. Defaults to the project's creation date. |
 | metric: baseline | Added to `SUM` and `COUNT_DAYS`, for progress made before logging started: the 70.1k words already written. |
-| metric: targetValue | Reached when the metric gets there (or falls to it, for less-is-better stats). |
-| completedAt | Set automatically when the target is reached. |
+| metric: targetValue | Reached when the metric gets there. A `LATEST` metric on a less-is-better stat is reached when it falls to it; `SUM` and `COUNT_DAYS` only rise. |
+| reachedOn | Derived on every read, not stored: the first day the metric got to the target. Once reached it stays reached, even if a `LATEST` value later moves away. |
 
 ### Task
 
@@ -148,6 +148,8 @@ Reinforcement colours (green, yellow, orange) appear only in the header dots and
 
 ## The path page
 
+As built, the path page is a builder (sketch: [builder-sketch.html](builder-sketch.html)): a signal band of the path's signal inputs across the top, the road as the editor (click the open road to add a destination there, drag rings and step ticks to new dates) and a side panel for whatever is selected. The interface calls milestones *destinations* and checkpoints *steps*. Creating a path asks only for a name and a colour and then opens this page with a short guide. The original plan was:
+
 `/paths/:pathId`, in this order:
 
 1. **Signal:** each input with its target and its recent weeks, and the combined strength.
@@ -155,6 +157,8 @@ Reinforcement colours (green, yellow, orange) appear only in the header dots and
 3. **The active project:** a timeline of its checkpoints (the Ribbon from the project mockups) and progress against plan, with the pace projection.
 
 Creating and editing paths, signals, milestones and checkpoints happens from here and from the Paths page.
+
+As built: the page reads the same overview the Paths page loads, so moving between them needs no request. A column's name opens it; the path editor is reached from its "Edit path" button. **Progress against plan** compares the milestone's progress with the share of time gone from when its checkpoints started counting to its target date. **Pace** is the rate of the last 28 days (since the start, for a newer checkpoint): totals and day counts by what was gained, latest values by the trend between the window's first and last entries. A milestone's pace is its slowest open checkpoint's. There is no projection without recent progress, or when it would take more than ten years. The road shows pace markers for open milestones and for the active milestone's checkpoints.
 
 ## Backend
 
@@ -168,10 +172,15 @@ New package `org.osama.path`, following the usual entity / repository / service 
 | `POST/PATCH/DELETE /api/v1/projects/{id}/checkpoints` | Checkpoints. |
 | `GET /api/v1/paths/overview?from&to` | Everything the Paths page draws: per path, weekly strengths with per-input scores, the current week, milestones and checkpoints with progress, and pace projections. |
 | `GET /api/v1/paths/{id}` | The path page. |
+| `POST /api/v1/paths/signal-preview` | How an unsaved signal would have scored the last 8 weeks, for the editor. |
+| `PUT /api/v1/paths/order` | "My order": path ids in their new order. |
+| `PUT /api/v1/paths/view` | The page switches (sort, shape, edges), kept in their own `path_view_preference` table rather than the user preferences. |
+
+Read endpoints take `today`, the user's local date, so weeks follow their calendar. The path table is `life_path` (PostgreSQL has a built-in `path` type).
 
 Scoring is pure and unit-tested on its own: an input-scoring function (entries, input, week → score), a combining function (scores, method → strength) and a checkpoint-progress function. The overview service only loads entries and calls them.
 
-Liquibase changesets add `path`, `path_signal`, `path_signal_input`, `milestone` and `checkpoint`, plus `project.completed_at` and `task.checkpoint_id`. Indexes are named `idx_app_<table>_<column>` with `ifNotExists: true`.
+Liquibase changesets add `life_path`, `path_signal`, `path_signal_input`, `milestone` and `checkpoint`, plus `project.completed_at` and `task.checkpoint_id`. Indexes are named `idx_app_<table>_<column>` with `ifNotExists: true`.
 
 ## Frontend
 

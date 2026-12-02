@@ -1,0 +1,279 @@
+<title>Path signal sketch</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<!-- Design sketch: three ways to show a path's signal and add signal inputs. Example data; nothing is saved. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: a header with the variant switch, one dark instrument panel for the chosen variant, a control row (combine method, add an input) and a short note. */
+:root {
+  --bg: #F7F6FB; --surface: #FFFFFF; --ink: #1A1A2E; --muted: rgba(26,26,46,0.6); --line: rgba(26,26,46,0.12); --hover: rgba(26,26,46,0.05);
+  --accent: #946AF5; --accent-soft: rgba(148,106,245,0.14);
+  --good: #22C55E; --low: #F97316;
+  --void: #050507; --void-ink: #F4F2FF; --void-muted: rgba(244,242,255,0.55); --void-line: rgba(244,242,255,0.12);
+  --path: #A395F2;
+  --ui: Raleway, "Segoe UI", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #1e2124; --surface: #26292d; --ink: #FFFFFF; --muted: rgba(255,255,255,0.6); --line: rgba(255,255,255,0.12); --hover: rgba(255,255,255,0.06);
+  --accent: #A395F2; --accent-soft: rgba(163,149,242,0.16); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #1e2124; --surface: #26292d; --ink: #FFFFFF; --muted: rgba(255,255,255,0.6); --line: rgba(255,255,255,0.12); --hover: rgba(255,255,255,0.06);
+  --accent: #A395F2; --accent-soft: rgba(163,149,242,0.16); color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font-family: var(--ui); font-size: 14px; }
+* { box-sizing: border-box; font-feature-settings: "lnum", "tnum"; }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.page { max-width: 1080px; margin: 0 auto; display: grid; gap: 14px;
+  padding-block: 20px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.top { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: flex-end; justify-content: space-between; }
+h1 { margin: 0; font-size: 1.6rem; font-weight: 800; letter-spacing: -0.03em; }
+.sub { color: var(--muted); font-size: 0.8125rem; margin-top: 2px; }
+.seg { display: inline-flex; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); flex-wrap: wrap; }
+.seg button { all: unset; cursor: pointer; font-size: 0.8125rem; font-weight: 600; padding: 6px 12px; border-radius: 8px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.panel { position: relative; border-radius: 18px; overflow: hidden; background: radial-gradient(120% 90% at 50% 0%, #191530 0%, #0a0912 45%, #030304 100%); color: var(--void-ink); min-height: 440px; }
+.panel svg { display: block; width: 100%; height: auto; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.label { font-size: 0.75rem; color: var(--muted); margin-right: 6px; }
+.btn { all: unset; cursor: pointer; font-size: 0.8125rem; font-weight: 700; padding: 8px 14px; border-radius: 10px; background: var(--accent); color: #fff; }
+.btn.quiet { background: transparent; color: var(--accent); border: 1px dashed var(--line); }
+.note { color: var(--muted); font-size: 0.8125rem; line-height: 1.6; max-width: 72ch; margin: 0; }
+.note b { color: var(--ink); }
+/* shared instrument styles */
+.vlabel { font-size: 12px; font-weight: 700; fill: var(--void-ink); }
+.vmuted { font-size: 10.5px; fill: var(--void-muted); }
+.hit { cursor: pointer; }
+.draw { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: draw 1.1s ease-out forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.flow { animation: flow 1.6s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -28; } }
+.fadein { animation: fadein .6s ease-out both; }
+@keyframes fadein { from { opacity: 0; } }
+/* meter variant uses HTML cards */
+.meters { padding: 22px; display: grid; gap: 16px; }
+.meterrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.mcard { border: 1px solid var(--void-line); border-radius: 14px; padding: 14px; display: grid; gap: 10px; background: rgba(244,242,255,.03); cursor: pointer; text-align: left; color: inherit; font: inherit; }
+.mcard:hover { background: rgba(244,242,255,.06); }
+.mcard.sel { border-color: var(--path); }
+.mhead { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.mname { font-weight: 800; }
+.freq { font-size: 0.72rem; color: var(--void-muted); letter-spacing: 0.04em; }
+.bars { display: flex; gap: 4px; align-items: flex-end; height: 34px; }
+.bars i { width: 12px; border-radius: 3px; background: rgba(244,242,255,.12); }
+.bars i.on { background: var(--path); box-shadow: 0 0 10px color-mix(in srgb, var(--path) 60%, transparent); }
+.big { display: flex; gap: 18px; align-items: center; padding: 16px; border-radius: 16px; border: 1px solid var(--void-line); }
+.big .bars { height: 64px; } .big .bars i { width: 22px; }
+.bigtxt { display: grid; gap: 2px; }
+.bigtxt b { font-size: 1.4rem; }
+.tuner { border: 1px dashed var(--void-line); border-radius: 14px; padding: 14px; display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; }
+.tuner svg { width: 120px; height: 120px; }
+.tunerinfo { display: grid; gap: 8px; }
+.tunerinfo .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.vbtn { all: unset; cursor: pointer; font-size: 0.8125rem; font-weight: 700; padding: 6px 12px; border-radius: 9px; border: 1px solid var(--void-line); color: var(--void-ink); }
+.vbtn.primary { background: var(--path); color: #0b0c10; border-color: transparent; }
+@media (prefers-reduced-motion: reduce) { .draw, .flow, .fadein { animation: none; stroke-dashoffset: 0; } }
+</style>
+
+<div class="page">
+  <div class="top">
+    <div>
+      <h1>Writer · signal</h1>
+      <div class="sub">Three ways to show a path’s signal and add signal inputs. Example data; nothing is saved.</div>
+    </div>
+    <div class="seg" role="group" aria-label="Sketch variant">
+      <button data-variant="scope" aria-pressed="true">1 · Oscilloscope</button>
+      <button data-variant="meter" aria-pressed="false">2 · Signal meter</button>
+      <button data-variant="streams" aria-pressed="false">3 · Streams into the road</button>
+    </div>
+  </div>
+
+  <div class="panel" id="panel" aria-live="polite"></div>
+
+  <div class="controls">
+    <div><span class="label">Combine inputs</span>
+      <span class="seg" role="group" aria-label="Combine inputs">
+        <button data-combine="AVERAGE" aria-pressed="true">Average</button>
+        <button data-combine="WEAKEST" aria-pressed="false">Weakest</button>
+        <button data-combine="ALL_MET" aria-pressed="false">All met</button>
+      </span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn quiet" id="reset" type="button">Reset</button>
+      <button class="btn" id="add" type="button">Add a signal input</button>
+    </div>
+  </div>
+  <p class="note" id="note"></p>
+</div>
+
+<script>
+const WEEKS = 12;
+const CAP = 1.25;
+// Raw weekly amounts for each stat; a target turns them into scores (amount ÷ target, capped at 1.25).
+const CATALOG = {
+  Words:    { unit: 'words', per: 'a week', raw: [900, 1400, 2100, 2600, 1800, 2900, 3100, 2400, 2000, 2700, 2600, 1500], target: 2600, fmt: v => v >= 1000 ? (v / 1000).toFixed(1) + 'k' : v },
+  Writing:  { unit: 'days', per: 'a week', raw: [1, 2, 3, 4, 2, 4, 5, 3, 3, 4, 4, 2], target: 4, fmt: v => v },
+  Reading:  { unit: 'days', per: 'a week', raw: [2, 3, 1, 4, 4, 3, 2, 5, 4, 3, 4, 3], target: 3, fmt: v => v },
+  'Deep work': { unit: 'h', per: 'a week', raw: [4, 6, 8, 7, 9, 10, 6, 8, 11, 9, 10, 5], target: 10, fmt: v => v },
+};
+const SEEDED = ['Words', 'Writing'];
+const COLORS = { Words: '#A395F2', Writing: '#8DE2D6', Reading: '#E9B872', 'Deep work': '#7FB2F5' };
+let state = { variant: 'scope', combine: 'AVERAGE', inputs: SEEDED.map(name => ({ name, target: CATALOG[name].target })), adding: null, selected: null, fresh: null };
+
+const score = (input, w) => Math.min(CAP, CATALOG[input.name].raw[w] / input.target);
+function combine(scores) {
+  if (!scores.length) return 0;
+  if (state.combine === 'AVERAGE') return Math.min(CAP, scores.reduce((a, b) => a + b, 0) / scores.length);
+  if (state.combine === 'WEAKEST') return Math.min(...scores);
+  const met = scores.filter(s => s >= 1).length;
+  return met < scores.length ? met / scores.length : Math.min(CAP, 1 + scores.reduce((a, s) => a + s - 1, 0) / scores.length);
+}
+const strength = w => combine(state.inputs.map(i => score(i, w)));
+const recent = fn => { let t = 0; for (let w = WEEKS - 4; w < WEEKS; w++) t += Math.min(1, fn(w)); return t / 4; };
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const unused = () => Object.keys(CATALOG).filter(n => !state.inputs.some(i => i.name === n));
+const targetText = i => `${CATALOG[i.name].fmt(i.target)} ${CATALOG[i.name].unit} ${CATALOG[i.name].per}`;
+const pct = v => Math.round(v * 100) + '%';
+
+/* ---------- 1 · Oscilloscope ---------- */
+function scope() {
+  const W = 1000, H = 440, L = 190, R = 30, T = 36, B = 52, plotW = W - L - R, plotH = H - T - B;
+  const x = w => L + (w / (WEEKS - 1)) * plotW, y = s => T + plotH - (s / CAP) * plotH;
+  const path = fn => Array.from({ length: WEEKS }, (_, w) => `${w ? 'L' : 'M'}${x(w).toFixed(1)} ${y(fn(w)).toFixed(1)}`).join('');
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Signal as oscilloscope traces"><defs><filter id="sg" x="-5%" y="-30%" width="110%" height="160%"><feGaussianBlur stdDeviation="3.2"/></filter></defs>`;
+  for (let w = 0; w < WEEKS; w++) s += `<line x1="${x(w)}" x2="${x(w)}" y1="${T}" y2="${T + plotH}" stroke="var(--void-line)" stroke-width=".6"/>`;
+  [0, .25, .5, .75, 1, 1.25].forEach(v => s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--void-line)" stroke-width="${v === 1 ? 0 : .6}"/>`);
+  s += `<line x1="${L}" x2="${W - R}" y1="${y(1)}" y2="${y(1)}" stroke="rgba(244,242,255,.45)" stroke-dasharray="5 6"/><text x="${W - R}" y="${y(1) - 7}" text-anchor="end" class="vmuted">kept week</text>`;
+  s += `<text x="${L}" y="${H - 18}" class="vmuted">12 weeks ago</text><text x="${W - R}" y="${H - 18}" text-anchor="end" class="vmuted">this week</text>`;
+  // channels
+  state.inputs.forEach((inp, k) => {
+    const c = COLORS[inp.name], sel = state.selected === inp.name, fresh = state.fresh === inp.name;
+    s += `<path d="${path(w => score(inp, w))}" fill="none" stroke="${c}" stroke-width="${sel ? 2.4 : 1.4}" opacity="${sel || !state.selected ? .85 : .35}" ${fresh ? 'class="draw" style="--len:1400"' : ''}/>`;
+    const ly = T + 14 + k * 46;
+    s += `<g class="hit" data-select="${esc(inp.name)}"><rect x="14" y="${ly - 16}" width="160" height="40" rx="9" fill="${sel ? 'rgba(244,242,255,.08)' : 'transparent'}" stroke="${sel ? c : 'var(--void-line)'}"/>
+      <circle cx="30" cy="${ly + 4}" r="4.5" fill="${c}"/><text x="42" y="${ly}" class="vlabel">CH${k + 1} · ${esc(inp.name)}</text><text x="42" y="${ly + 14}" class="vmuted">${esc(targetText(inp))}</text></g>`;
+  });
+  // the signal: brighter trace on top
+  if (state.inputs.length) {
+    s += `<path d="${path(strength)}" fill="none" stroke="var(--path)" stroke-width="6" opacity=".35" filter="url(#sg)"/>`;
+    s += `<path d="${path(strength)}" fill="none" stroke="#fff" stroke-width="2.6"/>`;
+    const ly = T + 14 + state.inputs.length * 46 + 8;
+    s += `<text x="16" y="${ly + 6}" class="vlabel" fill="#fff">SIGNAL</text><text x="16" y="${ly + 22}" class="vmuted">last 4 weeks ${pct(recent(strength))}</text>`;
+  }
+  // adding: a new channel tunes in
+  if (state.adding) {
+    const inp = state.adding, c = COLORS[inp.name], ly = T + plotH - 30;
+    s += `<path d="${path(w => score(inp, w))}" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="3 5" class="fadein"/>`;
+    s += `<g class="fadein"><rect x="${L + 16}" y="${ly - 34}" width="380" height="58" rx="11" fill="rgba(5,5,7,.88)" stroke="${c}"/>
+      <text x="${L + 32}" y="${ly - 12}" class="vlabel">New channel: ${esc(inp.name)}</text>
+      <text x="${L + 32}" y="${ly + 6}" class="vmuted">Drag the trace up or down to set the target · ${esc(targetText(inp))}</text>
+      <g class="hit" data-act="nudge-" ><rect x="${L + 300}" y="${ly - 24}" width="34" height="34" rx="8" fill="rgba(244,242,255,.08)"/><text x="${L + 317}" y="${ly - 2}" text-anchor="middle" class="vlabel">▲</text></g>
+      <g class="hit" data-act="nudge+"><rect x="${L + 340}" y="${ly - 24}" width="34" height="34" rx="8" fill="rgba(244,242,255,.08)"/><text x="${L + 357}" y="${ly - 2}" text-anchor="middle" class="vlabel">▼</text></g></g>`;
+    s += `<g class="hit fadein" data-act="lock"><rect x="${L + 404}" y="${ly - 24}" width="112" height="34" rx="9" fill="${c}"/><text x="${L + 460}" y="${ly - 2}" text-anchor="middle" font-size="12" font-weight="800" fill="#0b0c10">Add channel</text></g>`;
+  }
+  return s + '</svg>';
+}
+
+/* ---------- 2 · Signal meter ---------- */
+const barsHtml = (v, n = 5) => Array.from({ length: n }, (_, i) => `<i class="${v >= (i + .5) / n ? 'on' : ''}" style="height:${30 + i * 17}%"></i>`).join('');
+function meter() {
+  const sig = recent(strength);
+  let h = `<div class="meters"><div class="big" style="--path:var(--path)"><div class="bars">${barsHtml(sig)}</div>
+    <div class="bigtxt"><span class="freq">SIGNAL · LAST 4 WEEKS</span><b>${pct(sig)}</b><span class="freq">${state.inputs.length} input${state.inputs.length === 1 ? '' : 's'} · ${{ AVERAGE: 'averaged', WEAKEST: 'weakest counts', ALL_MET: 'all must be met' }[state.combine]}</span></div></div>
+    <div class="meterrow">`;
+  state.inputs.forEach(inp => {
+    const r = recent(w => score(inp, w));
+    h += `<button type="button" class="mcard ${state.selected === inp.name ? 'sel' : ''} ${state.fresh === inp.name ? 'fadein' : ''}" data-select="${esc(inp.name)}" style="--path:${COLORS[inp.name]}">
+      <span class="mhead"><span class="mname">${esc(inp.name)}</span><span class="freq">${pct(r)}</span></span>
+      <span class="bars">${barsHtml(r)}</span><span class="freq">TUNED TO ${esc(targetText(inp)).toUpperCase()}</span></button>`;
+  });
+  h += `</div>`;
+  if (state.adding) {
+    const names = Object.keys(CATALOG), idx = names.indexOf(state.adding.name), c = COLORS[state.adding.name];
+    const ang = -120 + idx * (240 / (names.length - 1));
+    let dial = `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50" fill="rgba(244,242,255,.04)" stroke="var(--void-line)"/>`;
+    names.forEach((n, i) => { const a = (-120 + i * (240 / (names.length - 1)) - 90) * Math.PI / 180; dial += `<circle cx="${60 + 42 * Math.cos(a)}" cy="${60 + 42 * Math.sin(a)}" r="${i === idx ? 4 : 2.5}" fill="${i === idx ? c : 'rgba(244,242,255,.35)'}"/>`; });
+    dial += `<g style="transform:rotate(${ang}deg);transform-origin:60px 60px;transition:transform .35s cubic-bezier(.22,1,.36,1)"><circle cx="60" cy="60" r="26" fill="#14121f" stroke="${c}" stroke-width="2"/><line x1="60" y1="60" x2="60" y2="38" stroke="${c}" stroke-width="3" stroke-linecap="round"/></g></svg>`;
+    const used = state.inputs.some(i => i.name === state.adding.name);
+    h += `<div class="tuner fadein">${dial}<div class="tunerinfo"><span class="freq">TUNING A NEW INPUT</span>
+      <b style="font-size:1.1rem">${esc(state.adding.name)}</b><span class="freq">${used ? 'Already an input' : 'Signal found · ' + esc(targetText(state.adding))}</span>
+      <div class="row"><button type="button" class="vbtn" data-act="turn-">◀ Turn</button><button type="button" class="vbtn" data-act="turn+">Turn ▶</button>
+      <button type="button" class="vbtn primary" data-act="lock" ${used ? 'disabled' : ''} style="--path:${c}">Lock in</button></div></div></div>`;
+  }
+  return h + '</div>';
+}
+
+/* ---------- 3 · Streams into the road ---------- */
+function streams() {
+  const W = 1000, H = 470, mergeX = 500, mergeY = 300, roadTop = 330;
+  const n = state.inputs.length + (state.adding ? 1 : 0);
+  const srcX = k => n <= 1 ? mergeX : 140 + k * ((W - 280) / (n - 1));
+  const sig = recent(strength), lit = Math.min(1, sig);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Signal inputs as streams merging into the road"><defs>
+    <filter id="bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--path)" stop-opacity="${.35 + .65 * lit}"/><stop offset="1" stop-color="var(--path)" stop-opacity="${.15 + .5 * lit}"/></linearGradient></defs>`;
+  const all = state.inputs.map(i => ({ ...i, pending: false })).concat(state.adding ? [{ ...state.adding, pending: true }] : []);
+  all.forEach((inp, k) => {
+    const c = COLORS[inp.name], r = Math.min(1, recent(w => score(inp, w))), x0 = srcX(k), y0 = 84;
+    const d = `M${x0} ${y0} C ${x0} ${y0 + 120}, ${mergeX + (x0 - mergeX) * .18} ${mergeY - 90}, ${mergeX} ${mergeY}`;
+    const weakest = state.combine === 'WEAKEST' && !inp.pending && state.inputs.length > 1 && r === Math.min(...state.inputs.map(i => Math.min(1, recent(w => score(i, w)))));
+    const sel = state.selected === inp.name;
+    s += `<g class="${inp.pending || state.fresh === inp.name ? 'fadein' : ''}">
+      <path d="${d}" fill="none" stroke="${c}" stroke-width="${3 + 9 * r}" opacity="${inp.pending ? .25 : .18 + .25 * r}" filter="url(#bl)"/>
+      <path d="${d}" fill="none" stroke="${c}" stroke-width="${1.5 + 3 * r}" stroke-linecap="round" opacity="${inp.pending ? .5 : .5 + .5 * r}" stroke-dasharray="${inp.pending ? '4 8' : '12 16'}" class="${inp.pending ? '' : 'flow'}"/>
+      ${weakest ? `<text x="${(x0 + mergeX) / 2 + (x0 < mergeX ? -14 : 14)}" y="${(y0 + mergeY) / 2 + 30}" text-anchor="${x0 < mergeX ? 'end' : 'start'}" class="vmuted" fill="var(--low)" style="fill:var(--low)">limits the signal</text>` : ''}
+      <g class="hit" data-select="${esc(inp.name)}"><circle cx="${x0}" cy="${y0}" r="${sel ? 15 : 12}" fill="#0d0b16" stroke="${c}" stroke-width="${sel ? 3 : 2}"/>
+      <circle cx="${x0}" cy="${y0}" r="${3 + 4 * r}" fill="${c}" opacity="${inp.pending ? .5 : 1}"/>
+      <text x="${x0}" y="${y0 - 26}" text-anchor="middle" class="vlabel">${esc(inp.name)}</text>
+      <text x="${x0}" y="${y0 - 12}" text-anchor="middle" class="vmuted">${inp.pending ? 'joining…' : esc(targetText(inp)) + ' · ' + pct(r)}</text></g></g>`;
+  });
+  // the merged beam lights the road
+  s += `<circle cx="${mergeX}" cy="${mergeY}" r="${10 + 16 * lit}" fill="var(--path)" opacity="${.15 + .35 * lit}" filter="url(#bl)"/>`;
+  s += `<path d="M${mergeX - 6} ${mergeY} L${mergeX - 26} ${H} L${mergeX + 26} ${H} L${mergeX + 6} ${mergeY} Z" fill="url(#beam)" opacity="${state.inputs.length ? 1 : .15}"/>`;
+  [-1, 1].forEach(side => s += `<path d="M${mergeX + side * 60} ${roadTop} L${mergeX + side * 92} ${H}" stroke="var(--path)" stroke-width="2.2" stroke-dasharray="6 5" opacity="${.3 + .7 * lit}"/>`);
+  s += `<line x1="40" x2="${W - 40}" y1="${roadTop + 40}" y2="${roadTop + 40}" stroke="rgba(244,242,255,.25)" stroke-dasharray="2 5"/>`;
+  s += `<text x="44" y="${roadTop + 34}" class="vmuted">Today</text>`;
+  s += `<circle cx="${mergeX}" cy="${roadTop + 40}" r="8" fill="${state.inputs.length ? 'var(--path)' : 'rgba(244,242,255,.3)'}"/>`;
+  s += `<text x="${mergeX + 108}" y="${roadTop + 44}" class="vlabel">Signal · ${pct(sig)}</text><text x="${mergeX + 108}" y="${roadTop + 60}" class="vmuted">${{ AVERAGE: 'streams blend', WEAKEST: 'the dimmest stream sets the beam', ALL_MET: 'lights fully only when every stream is met' }[state.combine]}</text>`;
+  if (state.adding) {
+    const k = all.length - 1, x0 = srcX(k);
+    s += `<g class="fadein"><g class="hit" data-act="turn+"><rect x="${x0 - 70}" y="${150}" width="64" height="30" rx="8" fill="rgba(244,242,255,.08)"/><text x="${x0 - 38}" y="170" text-anchor="middle" class="vlabel">Other stat</text></g>
+      <g class="hit" data-act="lock"><rect x="${x0 + 4}" y="150" width="78" height="30" rx="8" fill="${COLORS[state.adding.name]}"/><text x="${x0 + 43}" y="170" text-anchor="middle" font-size="12" font-weight="800" fill="#0b0c10">Let it in</text></g></g>`;
+  }
+  return s + '</svg>';
+}
+
+const NOTES = {
+  scope: '<b>Oscilloscope.</b> Each signal input is a channel; its trace is its weekly score, the dashed line is a kept week, and the white trace on top is the signal. Adding an input brings a new channel onto the screen as a dashed trace; you set its target by moving the trace (here ▲ ▼), then add it. Click a channel to focus it.',
+  meter: '<b>Signal meter.</b> Each input is a channel with reception bars for its last four weeks, “tuned to” its target. Adding one is turning a dial through your stats until a signal is found, then locking it in. Quick to read, more instrument than picture.',
+  streams: '<b>Streams into the road.</b> Each input is a stream from the band down to today, as wide and bright as its last four weeks. The streams merge into the beam that lights the road: that beam is the signal. The combine switch changes how they merge (with Weakest, the dimmest stream is marked). Adding an input pulls in a new dashed stream that joins when you let it in.',
+};
+
+function render() {
+  const p = document.getElementById('panel');
+  p.innerHTML = state.variant === 'scope' ? scope() : state.variant === 'meter' ? meter() : streams();
+  document.getElementById('note').innerHTML = NOTES[state.variant];
+  document.querySelectorAll('[data-variant]').forEach(b => b.setAttribute('aria-pressed', b.dataset.variant === state.variant));
+  document.querySelectorAll('[data-combine]').forEach(b => b.setAttribute('aria-pressed', b.dataset.combine === state.combine));
+  const add = document.getElementById('add');
+  add.textContent = state.adding ? 'Cancel' : 'Add a signal input';
+  add.hidden = !state.adding && unused().length === 0;
+}
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-variant],[data-combine],[data-select],[data-act],#add,#reset');
+  if (!el) return;
+  if (el.dataset.variant) { state.variant = el.dataset.variant; state.fresh = null; }
+  else if (el.dataset.combine) state.combine = el.dataset.combine;
+  else if (el.dataset.select) state.selected = state.selected === el.dataset.select ? null : el.dataset.select;
+  else if (el.id === 'reset') state = { variant: state.variant, combine: 'AVERAGE', inputs: SEEDED.map(name => ({ name, target: CATALOG[name].target })), adding: null, selected: null, fresh: null };
+  else if (el.id === 'add') { const name = unused()[0]; state.adding = state.adding ? null : { name, target: CATALOG[name].target }; state.fresh = null; }
+  else if (el.dataset.act) {
+    const a = el.dataset.act;
+    if (a === 'nudge-' || a === 'nudge+') { const t = state.adding.target; state.adding.target = Math.max(1, Math.round(t * (a === 'nudge-' ? .85 : 1.18))); }
+    if (a === 'turn-' || a === 'turn+') { const names = state.variant === 'meter' ? Object.keys(CATALOG) : unused(); let i = names.indexOf(state.adding.name); i = (i + (a === 'turn+' ? 1 : names.length - 1)) % names.length; state.adding = { name: names[i], target: CATALOG[names[i]].target }; }
+    if (a === 'lock' && !state.inputs.some(i => i.name === state.adding.name)) { state.inputs.push(state.adding); state.fresh = state.adding.name; state.adding = null; }
+  }
+  render();
+});
+render();
+</script>

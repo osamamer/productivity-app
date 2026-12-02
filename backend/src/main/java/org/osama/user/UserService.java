@@ -32,7 +32,8 @@ public class UserService {
             "day_entity", "day_template", "pomodoro", "pomodoro_sound", "project", "reminder",
             "scheduled_job", "meditation_session", "stat_definition", "stat_entry", "note",
             "note_category", "task", "task_series", "task_group", "stat_group", "mental_thread", "app_calendar",
-            "mental_capacity_check_in", "mental_state_check_in", "calendar_event", "mobile_push_token");
+            "mental_capacity_check_in", "mental_state_check_in", "calendar_event", "mobile_push_token",
+            "life_path", "checkpoint");
 
     private final UserRepository userRepository;
     private final KeycloakAccountService keycloakAccountService;
