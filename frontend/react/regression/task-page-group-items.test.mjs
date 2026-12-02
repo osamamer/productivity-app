@@ -20,7 +20,7 @@ after(async () => {
   await viteServer?.close();
 });
 
-test('shows the only visible open task on its own after the rest of its group is completed', () => {
+test('keeps the only visible open task in its group after the rest of the group is completed', () => {
   const tasks = [{ taskId: 'remaining-task' }];
   const groups = [{
     groupId: 'group-1',
@@ -29,7 +29,7 @@ test('shows the only visible open task on its own after the rest of its group is
     displayOrder: 0,
   }];
 
-  assert.deepEqual(buildTaskListItems(tasks, groups), [{ kind: 'task', task: tasks[0] }]);
+  assert.deepEqual(buildTaskListItems(tasks, groups), [{ kind: 'group', group: groups[0], tasks }]);
 });
 
 test('keeps a group together while more than one of its tasks is visible', () => {

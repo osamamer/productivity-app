@@ -1,4 +1,4 @@
-import { dateKey, taskDateKey } from './taskDate';
+import { dateKey, taskDateKey } from './taskDate.ts';
 
 function normalizeHomeDayEndHour(hour: number): number {
     return Number.isInteger(hour) ? Math.min(5, Math.max(0, hour)) : 0;
