@@ -1,6 +1,6 @@
 # Regression testing
 
-The standalone `Regression` GitHub Actions workflow runs on every push and can also be started manually. Its backend, web, and mobile jobs are independent of the `Verify and deploy` workflow; the regression results do not gate its build or deployment jobs.
+The standalone `Regression` GitHub Actions workflow runs on every push and can also be started manually. Its backend, web, and mobile jobs are independent of the `Verify` and `Deploy` workflows; the regression results do not gate build or deployment jobs.
 
 Run the client regression suites locally:
 

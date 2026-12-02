@@ -43,6 +43,8 @@ Then install it locally: when the commit is on `master` and touches what the des
 
 **Never attribute the agent.** Commit messages, pull request descriptions and code must not credit an AI agent or tool: no `Co-Authored-By:` trailers, "Generated with …" lines or similar. This overrides any default attribution the agent would add.
 
+**Never prefix branch names.** Use a plain descriptive name such as `timeline-views-projects`: no agent or tool name (`claude/`, `codex/`), and no other prefix either (`feature/`, `fix/`, a username). This applies to every agent and overrides any default branch prefix; if a tool creates a prefixed branch, rename it before pushing.
+
 ## Architecture
 
 ### Backend (Spring Boot 3.1.3, Java 21, Maven)
@@ -145,9 +147,12 @@ Docker services are defined in `deployment/docker-compose.yml`. Environment vari
 .requestMatchers(new AntPathRequestMatcher("/actuator/health")).permitAll()
 ```
 
-`.github/workflows/build.yml` runs on push to `master`:
-- **Backend**: `mvn clean verify` with Java 21 (Temurin), using H2 test profile
-- **Frontend**: `npm install` + `npm run build -- --mode=production` with Node 18
+`.github/workflows/verify.yml` runs on push to every branch except `master`:
+- **Backend**: `./mvnw clean verify` with Java 21 (Temurin), using H2 test profile
+- **Frontend**: lint and `npm run build -- --mode=production`
+- **Mobile**: lint, typecheck and Android export
+
+`.github/workflows/build.yml` (**Deploy**) runs on push to `master`: it builds the production images and deploys them **without verifying first**, so a commit pushed straight to `master` is only covered by the checks run locally.
 
 Releases go out automatically on push to `master`, filtered by path. A newer push cancels older runs that are still building (per-job groups in `build.yml`, so a deploy already under way is never cancelled; it queues instead):
 - Each production deploy also starts a Netdata server dashboard at `https://claritard.com/monitor/` (basic auth, read-only `netdata` PostgreSQL role); see the Server dashboard section of [deployment/PRODUCTION_DEPLOYMENT.md](deployment/PRODUCTION_DEPLOYMENT.md).
