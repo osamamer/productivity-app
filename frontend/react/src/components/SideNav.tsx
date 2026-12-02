@@ -568,14 +568,6 @@ export function SideNav() {
                                 onNavigate={navigateFromDrawer}
                             />
                             <SideMenuButton
-                                Icon={AltRouteRoundedIcon}
-                                text="Paths"
-                                targetPage="/paths"
-                                activePaths={location.pathname.startsWith('/paths') ? [location.pathname] : ['/paths']}
-                                expanded={open}
-                                onNavigate={navigateFromDrawer}
-                            />
-                            <SideMenuButton
                                 Icon={PsychologyIcon}
                                 text="Mental"
                                 targetPage="/mental"
@@ -641,16 +633,14 @@ export function SideNav() {
                                 expanded={open}
                                 onNavigate={navigateFromDrawer}
                             />
-                            {hasWellbeing && (
-                                <SideMenuButton
-                                    Icon={SpaRoundedIcon}
-                                    text="Digital wellbeing"
-                                    targetPage="/wellbeing"
-                                    activePaths={['/wellbeing', ...WELLBEING_TABS.map(tab => tab.path)]}
-                                    expanded={open}
-                                    onNavigate={navigateFromDrawer}
-                                />
-                            )}
+                            <SideMenuButton
+                                Icon={AltRouteRoundedIcon}
+                                text="Paths"
+                                targetPage="/paths"
+                                activePaths={location.pathname.startsWith('/paths') ? [location.pathname] : ['/paths']}
+                                expanded={open}
+                                onNavigate={navigateFromDrawer}
+                            />
                         </List>
                     </Box>
 
@@ -662,6 +652,15 @@ export function SideNav() {
                             expanded={open}
                             onClick={toggleTheme}
                         />
+                        {hasWellbeing && (
+                            <SideNavAction
+                                Icon={SpaRoundedIcon}
+                                text="Digital wellbeing"
+                                expanded={open}
+                                selected={['/wellbeing', ...WELLBEING_TABS.map(tab => tab.path)].includes(location.pathname)}
+                                onClick={() => navigateFromDrawer('/wellbeing')}
+                            />
+                        )}
                         <SideNavAction
                             Icon={SettingsIcon}
                             text="Settings"
