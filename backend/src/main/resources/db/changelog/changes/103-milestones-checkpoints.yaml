@@ -1,6 +1,6 @@
 databaseChangeLog:
   - changeSet:
-      id: 102-milestones-checkpoints
+      id: 103-milestones-checkpoints
       author: claude
       changes:
         - addColumn:

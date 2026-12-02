@@ -27,7 +27,7 @@ class PathMigrationTest {
             execute(connection, "CREATE TABLE app_user (id VARCHAR(255) PRIMARY KEY)");
             execute(connection, "INSERT INTO app_user (id) VALUES ('user-1')");
 
-            applyChangeLog(connection, "db/changelog/changes/101-paths.yaml");
+            applyChangeLog(connection, "db/changelog/changes/102-paths.yaml");
             execute(connection, """
                     INSERT INTO life_path (path_id, user_id, name, color, icon, created_at, updated_at)
                     VALUES ('path-1', 'user-1', 'Body', '#F08E84', 'body', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
@@ -57,8 +57,8 @@ class PathMigrationTest {
             execute(connection, "INSERT INTO app_user (id) VALUES ('user-1')");
             execute(connection, "INSERT INTO project (project_id) VALUES ('project-1')");
 
-            applyChangeLog(connection, "db/changelog/changes/101-paths.yaml");
-            applyChangeLog(connection, "db/changelog/changes/102-milestones-checkpoints.yaml");
+            applyChangeLog(connection, "db/changelog/changes/102-paths.yaml");
+            applyChangeLog(connection, "db/changelog/changes/103-milestones-checkpoints.yaml");
             execute(connection, """
                     INSERT INTO life_path (path_id, user_id, name, color, icon, created_at, updated_at)
                     VALUES ('path-1', 'user-1', 'Writer', '#A395F2', 'writer', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)

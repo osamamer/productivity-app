@@ -1,6 +1,6 @@
 databaseChangeLog:
   - changeSet:
-      id: 101-paths
+      id: 102-paths
       author: claude
       changes:
         - createTable:
