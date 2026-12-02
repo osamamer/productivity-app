@@ -147,12 +147,12 @@ Docker services are defined in `deployment/docker-compose.yml`. Environment vari
 .requestMatchers(new AntPathRequestMatcher("/actuator/health")).permitAll()
 ```
 
-`.github/workflows/verify.yml` runs on push to every branch except `master`:
+`.github/workflows/verify.yml` (**Verify**) runs on push to every branch:
 - **Backend**: `./mvnw clean verify` with Java 21 (Temurin), using H2 test profile
 - **Frontend**: lint and `npm run build -- --mode=production`
 - **Mobile**: lint, typecheck and Android export
 
-`.github/workflows/build.yml` (**Deploy**) runs on push to `master`: it builds the production images and deploys them **without verifying first**, so a commit pushed straight to `master` is only covered by the checks run locally.
+`.github/workflows/build.yml` (**Deploy**) runs on push to `master`: it calls `verify.yml` first, and only if that passes builds the production images and deploys them. Other branches run Verify only.
 
 Releases go out automatically on push to `master`, filtered by path. A newer push cancels older runs that are still building (per-job groups in `build.yml`, so a deploy already under way is never cancelled; it queues instead):
 - Each production deploy also starts a Netdata server dashboard at `https://claritard.com/monitor/` (basic auth, read-only `netdata` PostgreSQL role); see the Server dashboard section of [deployment/PRODUCTION_DEPLOYMENT.md](deployment/PRODUCTION_DEPLOYMENT.md).

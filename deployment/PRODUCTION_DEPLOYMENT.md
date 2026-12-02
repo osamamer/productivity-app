@@ -127,10 +127,10 @@ docker compose \
 
 ## 4. Configure GitHub deployment
 
-The workflow in `.github/workflows/verify.yml` verifies every push to a branch other than
-`master`. The one in `.github/workflows/build.yml` runs on every push to `master`, without
-verifying again: it builds both production images, publishes them to GHCR under the commit SHA, and deploys that exact SHA over SSH. The server
-fetches the same commit before running the deployment script, so deployment files and
+The workflow in `.github/workflows/verify.yml` verifies every push to any branch. On `master`,
+`.github/workflows/build.yml` calls it and continues only if it passes: it builds both
+production images, publishes them to GHCR under the commit SHA, and deploys that exact SHA
+over SSH. The server fetches the same commit before running the deployment script, so deployment files and
 images cannot silently come from different revisions.
 
 Create a GitHub repository environment named `production` for the deployment secrets.

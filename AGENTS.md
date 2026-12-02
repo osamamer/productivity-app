@@ -190,12 +190,12 @@ Docker services are defined in `deployment/docker-compose.yml`. Environment vari
 .requestMatchers(new AntPathRequestMatcher("/actuator/health")).permitAll()
 ```
 
-`.github/workflows/verify.yml` runs on push to every branch except `master`:
+`.github/workflows/verify.yml` (**Verify**) runs on push to every branch:
 - **Backend**: `./mvnw clean verify` with Java 21 (Temurin), using H2 test profile
 - **Frontend**: lint and `npm run build -- --mode=production`
 - **Mobile**: lint, typecheck and Android export
 
-`.github/workflows/build.yml` (**Deploy**) runs on push to `master`: it builds the production images and deploys them **without verifying first**, so a commit pushed straight to `master` is only covered by the checks run locally.
+`.github/workflows/build.yml` (**Deploy**) runs on push to `master`: it calls `verify.yml` first, and only if that passes builds the production images and deploys them. Other branches run Verify only.
 
 ## Coding Style
 

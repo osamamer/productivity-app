@@ -5,8 +5,9 @@ on:
     branches-ignore:
       - master
   workflow_dispatch:
+  workflow_call:
 
-# Branches only: master is deployed by build.yml without repeating these checks.
+# Other branches run this on push; on master, build.yml calls it and deploys only if it passes.
 # A newer push to the same branch cancels the older run's jobs.
 permissions:
   contents: read
@@ -17,7 +18,6 @@ jobs:
       group: ${{ github.workflow }}-verify_backend-${{ github.ref }}
       cancel-in-progress: true
     name: Verify Backend
-    if: github.ref != 'refs/heads/master'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,7 +37,6 @@ jobs:
       group: ${{ github.workflow }}-verify_frontend-${{ github.ref }}
       cancel-in-progress: true
     name: Verify Frontend
-    if: github.ref != 'refs/heads/master'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -62,7 +61,6 @@ jobs:
       group: ${{ github.workflow }}-verify_mobile-${{ github.ref }}
       cancel-in-progress: true
     name: Verify Mobile
-    if: github.ref != 'refs/heads/master'
     runs-on: ubuntu-latest
     defaults:
       run:

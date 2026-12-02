@@ -6,21 +6,26 @@ on:
       - master
   workflow_dispatch:
 
-# A newer push cancels this run's image and mobile jobs (each in its own per-ref
+# A newer push cancels this run's verification, image and mobile jobs (each in its own per-ref
 # group), but never a deploy already under way: deploy_production has its own group that queues.
 # A run-wide group would cancel the deploy too, since cancelling a run cancels all its jobs.
 # Only master runs this workflow: every job carries the master guard, so dispatching it on another
-# branch does nothing. It does not verify: verify.yml checks branches before they are merged, so a
-# commit pushed straight to master is deployed unverified.
+# branch does nothing. Other branches run verify.yml on its own.
 permissions:
   contents: read
 
 jobs:
+  verify:
+    name: Verify
+    if: github.ref == 'refs/heads/master'
+    uses: ./.github/workflows/verify.yml
+
   build_images:
     concurrency:
       group: ${{ github.workflow }}-build_images-${{ github.ref }}
       cancel-in-progress: true
     name: Build and publish production images
+    needs: verify
     if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
