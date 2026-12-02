@@ -19,6 +19,8 @@ type PickerFieldProps = {
     onFocus?: FocusEventHandler<HTMLInputElement | HTMLTextAreaElement>;
     onBlur?: FocusEventHandler<HTMLInputElement | HTMLTextAreaElement>;
     onKeyDown?: KeyboardEventHandler<HTMLDivElement>;
+    /** Shows a clear button; leave it off in narrow places, where it squeezes the value out of view. */
+    clearable?: boolean;
 };
 
 export type AppDateFieldProps = PickerFieldProps & {
@@ -79,6 +81,17 @@ function pickerPopperSx(theme: Theme) {
     };
 }
 
+// The Cancel/OK bar is wider than the two clock columns, and MUI's grid gives the spare width to an empty
+// toolbar column on the left; stack the clock above the bar so its columns share the whole width.
+function timePopperSx(theme: Theme) {
+    return {
+        ...pickerPopperSx(theme),
+        '& .MuiPickersLayout-root': { display: 'flex', flexDirection: 'column' },
+        '& .MuiMultiSectionDigitalClockSection-root': { flex: 1 },
+        '& .MuiMultiSectionDigitalClockSection-item': { width: 'auto' },
+    };
+}
+
 function pickerTextFieldProps({
     helperText,
     error,
@@ -91,7 +104,7 @@ function pickerTextFieldProps({
     inputProps,
     onFocus,
     onBlur,
-}: Omit<PickerFieldProps, 'label'>) {
+}: Omit<PickerFieldProps, 'label' | 'clearable'>) {
     return {
         fullWidth,
         size,
@@ -109,7 +122,7 @@ function pickerTextFieldProps({
     };
 }
 
-export function AppDateField({ label, value, onChange, minDate, format = 'MMM d, yyyy', ...props }: AppDateFieldProps) {
+export function AppDateField({ label, value, onChange, minDate, format = 'MMM d, yyyy', clearable = true, ...props }: AppDateFieldProps) {
     return (
         <LocalizationProvider dateAdapter={AdapterDateFns}>
             <DatePicker
@@ -119,7 +132,7 @@ export function AppDateField({ label, value, onChange, minDate, format = 'MMM d,
                 minDate={minDate ? parseDateOnly(minDate) ?? undefined : undefined}
                 format={format}
                 slotProps={{
-                    field: { clearable: true },
+                    field: { clearable },
                     textField: pickerTextFieldProps(props),
                     popper: { sx: pickerPopperSx },
                 }}
@@ -128,7 +141,7 @@ export function AppDateField({ label, value, onChange, minDate, format = 'MMM d,
     );
 }
 
-export function AppTimeField({ label, value, onChange, minutesStep = 1, onOpen, onClose, ...props }: AppTimeFieldProps) {
+export function AppTimeField({ label, value, onChange, minutesStep = 1, onOpen, onClose, clearable = true, ...props }: AppTimeFieldProps) {
     const handleKeyDown: KeyboardEventHandler<HTMLDivElement> = event => {
         props.onKeyDown?.(event);
         if (event.defaultPrevented || event.key !== 'Tab') return;
@@ -160,9 +173,9 @@ export function AppTimeField({ label, value, onChange, minutesStep = 1, onOpen, 
                 onOpen={onOpen}
                 onClose={onClose}
                 slotProps={{
-                    field: { clearable: true, onKeyDown: handleKeyDown },
+                    field: { clearable, onKeyDown: handleKeyDown },
                     textField: pickerTextFieldProps(props),
-                    popper: { sx: pickerPopperSx },
+                    popper: { sx: timePopperSx },
                 }}
             />
         </LocalizationProvider>

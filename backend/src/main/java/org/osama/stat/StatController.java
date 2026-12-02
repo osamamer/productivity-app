@@ -314,6 +314,18 @@ public class StatController {
         return statService.getEntries(statDefinitionId, from, to, userId);
     }
 
+    /** The days a task linked to the stat was scheduled; a yes on any other day was not planned. */
+    @GetMapping("/definitions/{id}/scheduled-dates")
+    public List<LocalDate> getScheduledDates(
+            @PathVariable String id,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestHeader(value = "X-Secret-Stats-Access", required = false) String accessToken) {
+        String userId = currentUserService.getCurrentUserId();
+        secretStatsAccessService.requireDefinitionAccess(id, userId, accessToken);
+        return statService.getScheduledDates(id, from, to, userId);
+    }
+
     @GetMapping("/definitions/{id}/focus-time")
     public List<StatFocusTimeEntryResponse> getFocusTime(
             @PathVariable String id,

@@ -1543,6 +1543,13 @@ public class StatService {
     }
 
     @Transactional(readOnly = true)
+    public List<LocalDate> getScheduledDates(String definitionId, LocalDate from, LocalDate to, String userId) {
+        StatDefinition definition = definitionRepository.findByIdAndUserId(definitionId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("No such stat exists."));
+        validatePeriod(from, to);
+        return statTaskLinkService.scheduledDates(definition, from, to, userId);
+    }
+
     public List<StatFocusTimeEntryResponse> getFocusTime(String definitionId, LocalDate from,
                                                          LocalDate to, String userId) {
         StatDefinition definition = definitionRepository.findByIdAndUserId(definitionId, userId)

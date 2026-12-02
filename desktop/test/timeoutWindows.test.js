@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { timeoutPaths } = require('../src/timeouts/core/paths');
 const { appSettings, countdownDisplay, saveConfig, emptyConfig } = require('../src/timeouts/core/config');
-const { programWindows, isShowing, countsNow } = require('../src/timeouts/core/windows');
+const { programWindows, isShowing, countsNow, showsCountdown } = require('../src/timeouts/core/windows');
 const { addDailyUsage } = require('../src/timeouts/core/dailyUsage');
 const { appUsageToday, entryProgram, limitedApps } = require('../src/timeouts/core/appDailyLimits');
 const { runningProcesses } = require('../src/timeouts/core/processes');
@@ -139,6 +139,12 @@ test('minimized time is left out only when the rule says so and the app is known
     assert.equal(countsNow({ countMinimized: false }, false), false);
     assert.equal(countsNow({ countMinimized: false }, true), true);
     assert.equal(countsNow({ countMinimized: false }, null), true, 'unknown windows count, as before');
+});
+
+test('a countdown shows only while the app is on screen, or when its windows are unknown', () => {
+    assert.equal(showsCountdown(true), true);
+    assert.equal(showsCountdown(false), false, 'minimized or hidden to the tray');
+    assert.equal(showsCountdown(null), true, 'no window list on this desktop');
 });
 
 // ---- Countdown display ----

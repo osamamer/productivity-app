@@ -26,4 +26,12 @@ function countsNow(rule, showing) {
     return rule.countMinimized !== false || showing !== false;
 }
 
-module.exports = { programWindows, isShowing, countsNow };
+/**
+ * Whether a countdown for the program may show, as a window or a notification: not while it is
+ * known to be out of sight (minimized or hidden to the tray). Unknown windows still show it.
+ */
+function showsCountdown(showing) {
+    return showing !== false;
+}
+
+module.exports = { programWindows, isShowing, countsNow, showsCountdown };

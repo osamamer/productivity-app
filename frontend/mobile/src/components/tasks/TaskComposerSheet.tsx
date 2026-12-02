@@ -18,19 +18,24 @@ import { TaskReminderField } from './TaskReminderField';
 
 type Schedule = 'none' | 'today' | 'tomorrow' | 'custom';
 
-// Today is the calendar date even before the day-end hour; a 09:00 task made after midnight shows
-// in Today only once the previous day has ended.
+// New tasks take the current time of day, as on the web. Today is the calendar date even before the
+// day-end hour; such a task shows in Today only if it falls before that hour.
+function atCurrentTime(date: Date): string {
+  const now = new Date();
+  date.setHours(now.getHours(), now.getMinutes(), 0, 0);
+  return localDateTime(date);
+}
+
 function scheduledDate(choice: Exclude<Schedule, 'custom'>): string {
   const date = new Date();
   if (choice === 'tomorrow') date.setDate(date.getDate() + 1);
-  date.setHours(9, 0, 0, 0);
-  return localDateTime(date);
+  return atCurrentTime(date);
 }
 
 function customDateTime(initialDate?: string): string {
   if (!initialDate) return '';
   const date = new Date(`${initialDate}T12:00:00`);
-  return Number.isNaN(date.getTime()) ? '' : localDateTime(date);
+  return Number.isNaN(date.getTime()) ? '' : atCurrentTime(date);
 }
 
 export function TaskComposerSheet({ visible, onClose, onCreated, initialDate, defaultSchedule = 'none', calendarOptions = [], initialCalendarId }: {

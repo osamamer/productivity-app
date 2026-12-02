@@ -9,6 +9,11 @@ import { boundaryStatusRows, type BoundaryStatusRow } from './boundaryStatus';
 import { formatDuration } from './boundaryText';
 
 const TICK_MS = 1000;
+// Rows share the list's columns (subgrid), so each column lines up whatever its text says.
+const STATUS_COLUMNS = {
+    xs: '36px minmax(0, 1fr)',
+    md: '36px minmax(140px, 1fr) minmax(220px, 1.4fr) minmax(160px, 1.2fr) minmax(130px, 1fr)',
+};
 
 /** Where every limited app and site stands today: time left, the running session, opens. */
 export function BoundaryStatusSection({ state }: { state: TimeoutState }) {
@@ -27,7 +32,11 @@ export function BoundaryStatusSection({ state }: { state: TimeoutState }) {
                 title="Today"
                 description="Time left today, the session running now and how many sessions started, for every app and site with a limit."
             />
-            <Box component="ul" aria-label="Boundary status" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 1 }}>
+            <Box
+                component="ul"
+                aria-label="Boundary status"
+                sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gridTemplateColumns: STATUS_COLUMNS, rowGap: 1, columnGap: 1.5 }}
+            >
                 {rows.map(row => <StatusRow key={row.key} row={row} />)}
             </Box>
         </Paper>
@@ -41,9 +50,9 @@ function StatusRow({ row }: { row: BoundaryStatusRow }) {
             aria-label={row.name}
             sx={{
                 display: 'grid',
-                gridTemplateColumns: { xs: '36px 1fr', md: '36px minmax(140px, 1fr) minmax(180px, 1.4fr) minmax(160px, 1.2fr) auto' },
+                gridColumn: '1 / -1',
+                gridTemplateColumns: 'subgrid',
                 alignItems: 'center',
-                columnGap: 1.5,
                 rowGap: 0.5,
                 p: 1.25,
                 border: 1,
@@ -55,7 +64,7 @@ function StatusRow({ row }: { row: BoundaryStatusRow }) {
                 {row.key.startsWith('site:') ? <LanguageRoundedIcon fontSize="small" /> : row.name.slice(0, 1)}
             </Avatar>
             <Typography fontWeight={600} noWrap>{row.name}</Typography>
-            <Box sx={{ gridColumn: { xs: '2', md: 'auto' }, minWidth: 0, mr: { md: 2 } }}>
+            <Box sx={{ gridColumn: { xs: '2', md: 'auto' }, minWidth: 0, textAlign: { md: 'center' } }}>
                 {row.daily ? (
                     <>
                         <Typography variant="body2" color="text.secondary" noWrap>
@@ -78,11 +87,11 @@ function StatusRow({ row }: { row: BoundaryStatusRow }) {
                 variant="body2"
                 noWrap
                 color={row.live ? 'primary.main' : 'text.secondary'}
-                sx={{ gridColumn: { xs: '2', md: 'auto' }, fontVariantNumeric: 'tabular-nums', fontWeight: row.live ? 600 : 400 }}
+                sx={{ gridColumn: { xs: '2', md: 'auto' }, textAlign: { md: 'center' }, fontVariantNumeric: 'tabular-nums', fontWeight: row.live ? 600 : 400 }}
             >
                 {row.session ?? 'No session timer'}
             </Typography>
-            <Typography variant="body2" color="text.secondary" noWrap sx={{ gridColumn: { xs: '2', md: 'auto' } }}>
+            <Typography variant="body2" color="text.secondary" noWrap sx={{ gridColumn: { xs: '2', md: 'auto' }, textAlign: { md: 'center' } }}>
                 {row.opensLabel} today
             </Typography>
         </Box>

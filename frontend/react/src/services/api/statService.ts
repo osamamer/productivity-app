@@ -27,6 +27,7 @@ const entryCache = new TtlCache<StatEntry[]>({ ttlMs: HISTORICAL_STAT_ENTRIES_TT
 const entryRequests = new Map<string, Promise<StatEntry[]>>();
 const focusTimeCache = new TtlCache<StatFocusTimeEntry[]>({ ttlMs: DERIVED_STAT_DATA_TTL_MS, maxEntries: STAT_CACHE_MAX_ENTRIES });
 const focusTimeRequests = new Map<string, Promise<StatFocusTimeEntry[]>>();
+const scheduledDatesCache = new CachedResource<string[]>({ ttlMs: DERIVED_STAT_DATA_TTL_MS, maxEntries: STAT_CACHE_MAX_ENTRIES });
 const summaryCache = new TtlCache<StatSummary>({ ttlMs: DERIVED_STAT_DATA_TTL_MS, maxEntries: STAT_CACHE_MAX_ENTRIES });
 const summaryRequests = new Map<string, Promise<StatSummary>>();
 const insightsCache = new TtlCache<StatInsights>({ ttlMs: DERIVED_STAT_DATA_TTL_MS, maxEntries: STAT_CACHE_MAX_ENTRIES });
@@ -91,6 +92,10 @@ function summaryCacheKey(definitionId: string, from: string, to: string): string
 
 function focusTimeCacheKey(definitionId: string, from: string, to: string): string {
     return `${getAuthCacheScope()}:focus-time:${definitionId}:${from}:${to}`;
+}
+
+function scheduledDatesCacheKey(definitionId: string, from: string, to: string): string {
+    return `${getAuthCacheScope()}:scheduled-dates:${definitionId}:${from}:${to}`;
 }
 
 function insightsCacheKey(definitionId: string, from: string, to: string): string {
@@ -286,6 +291,7 @@ function invalidateDefinitionsCache(): void {
     definitionsCache.delete(definitionsCacheKey());
     focusTimeCache.clear();
     focusTimeRequests.clear();
+    scheduledDatesCache.clear();
     insightsCache.clear();
 }
 
@@ -307,6 +313,7 @@ function clearDataCaches(): void {
     insightsCache.clear();
     entryRequests.clear();
     focusTimeRequests.clear();
+    scheduledDatesCache.clear();
     summaryRequests.clear();
     insightsRequests.clear();
     dailyEntriesCache.clear();
@@ -823,6 +830,23 @@ export const statService = {
         } finally {
             if (focusTimeRequests.get(key) === request) focusTimeRequests.delete(key);
         }
+    },
+
+    /** Days (YYYY-MM-DD) in [from, to] on which a task linked to the stat was scheduled. */
+    async getScheduledDates(definitionId: string, from: string, to: string): Promise<string[]> {
+        refreshSecretStatsAccess();
+        return scheduledDatesCache.get(scheduledDatesCacheKey(definitionId, from, to), async () => {
+            const params = new URLSearchParams({ from, to });
+            const response = await apiFetch(`${STATS_URL}/definitions/${definitionId}/scheduled-dates?${params}`, {
+                headers: getStatAuthHeaders(),
+            });
+            if (!response.ok) throw new Error('Failed to fetch scheduled stat days');
+            return response.json() as Promise<string[]>;
+        });
+    },
+
+    getCachedScheduledDates(definitionId: string, from: string, to: string): string[] | undefined {
+        return scheduledDatesCache.getStale(scheduledDatesCacheKey(definitionId, from, to));
     },
 
     getCachedFocusTime(definitionId: string, from: string, to: string): StatFocusTimeEntry[] | undefined {

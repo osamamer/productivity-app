@@ -1,6 +1,13 @@
-import { Task } from '../../types/Task';
+/**
+ * How Home orders today's tasks, shared by web and mobile so both list them the same way.
+ */
+export type HomeOrderedTask = {
+    completed: boolean;
+    importance: number;
+    scheduledPerformDateTime?: string | null;
+};
 
-export function compareHomeTasks(first: Task, second: Task): number {
+export function compareHomeTasks(first: HomeOrderedTask, second: HomeOrderedTask): number {
     if (first.completed !== second.completed) return first.completed ? 1 : -1;
 
     // The task snapshot already follows the user's saved order. Returning a tie
@@ -11,14 +18,14 @@ export function compareHomeTasks(first: Task, second: Task): number {
 
 const PRIORITY_WINDOW_MS = 2 * 60 * 60 * 1000;
 
-function orderScheduledTasks(tasks: Task[]): Task[] {
+function orderScheduledTasks<T extends HomeOrderedTask>(tasks: T[]): T[] {
     const chronological = tasks.map(task => ({
         task,
         time: task.scheduledPerformDateTime ? Date.parse(task.scheduledPerformDateTime) : Number.NaN,
     })).sort((first, second) => (Number.isFinite(first.time) ? first.time : Infinity)
         - (Number.isFinite(second.time) ? second.time : Infinity));
 
-    const ordered: Task[] = [];
+    const ordered: T[] = [];
     // Anchor each window to its earliest task so priority comparisons cannot form a cycle.
     for (let start = 0; start < chronological.length;) {
         let end = start + 1;
@@ -34,7 +41,11 @@ function orderScheduledTasks(tasks: Task[]): Task[] {
     return ordered;
 }
 
-export function orderHomeSchedule(tasks: Task[]): Task[] {
+/**
+ * Unfinished tasks before done ones; each part by time, with tasks within two hours of the earliest one in their
+ * window ordered by importance. Undated tasks come last and keep the order they were given in (the saved order).
+ */
+export function orderHomeSchedule<T extends HomeOrderedTask>(tasks: T[]): T[] {
     return [
         ...orderScheduledTasks(tasks.filter(task => !task.completed)),
         ...orderScheduledTasks(tasks.filter(task => task.completed)),
@@ -42,8 +53,8 @@ export function orderHomeSchedule(tasks: Task[]): Task[] {
 }
 
 type HomeTaskListItem =
-    | { kind: 'task'; task: Pick<Task, 'completed'> }
-    | { kind: 'group'; tasks: Pick<Task, 'completed'>[] };
+    | { kind: 'task'; task: Pick<HomeOrderedTask, 'completed'> }
+    | { kind: 'group'; tasks: Pick<HomeOrderedTask, 'completed'>[] };
 
 function isHomeTaskListItemCompleted(item: HomeTaskListItem): boolean {
     return item.kind === 'task'
@@ -51,12 +62,14 @@ function isHomeTaskListItemCompleted(item: HomeTaskListItem): boolean {
         : item.tasks.length > 0 && item.tasks.every(task => task.completed);
 }
 
-type PositionedHomeTaskListItem = {
-    item: HomeTaskListItem;
+export type PositionedHomeTaskListItem<I extends HomeTaskListItem = HomeTaskListItem> = {
+    item: I;
+    /** Position of the item's earliest task in the ordered Home schedule. */
     anchorIndex: number;
     index: number;
 };
 
+/** Unfinished rows first, then by where their earliest task sits in the schedule. */
 export function compareHomeTaskListItems(first: PositionedHomeTaskListItem, second: PositionedHomeTaskListItem): number {
     return Number(isHomeTaskListItemCompleted(first.item)) - Number(isHomeTaskListItemCompleted(second.item))
         || first.anchorIndex - second.anchorIndex

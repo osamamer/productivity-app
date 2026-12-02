@@ -1,7 +1,7 @@
 import { Task } from '../../types/Task';
 import { TaskGroup } from '../../types/TaskGroup';
 import { shouldRenderTaskGroup } from '../../components/task-page/taskPageSectionUtils';
-import { compareHomeTaskListItems } from '../../services/utils/homeTaskOrdering';
+import { compareHomeTaskListItems } from '../../../../shared/homeTaskOrdering';
 import { groupExpansionId } from './homeGroupExpansion';
 import type { HomeTaskListScope, TaskListItem } from './homeTypes';
 
