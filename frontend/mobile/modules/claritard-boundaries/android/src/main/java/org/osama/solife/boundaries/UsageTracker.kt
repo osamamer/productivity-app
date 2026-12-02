@@ -124,9 +124,12 @@ object UsageTracker {
     private fun sessionLeftMs(u: AppUsage, rule: AppRule, now: Long): Long =
         if (rule.sessionMin == 0) Long.MAX_VALUE else rule.sessionMin * 60_000L - (now - u.sessionStartedAt)
 
+    /** When an app's time runs out, and the whole limit that time is part of. */
+    data class Countdown(val deadline: Long, val totalMs: Long)
+
     /** Wall-clock deadlines keep counting in the background; daily budgets count only in front. */
     @Synchronized
-    fun countdowns(context: Context, now: Long, foreground: String?, rules: Map<String, AppRule>): Map<String, Long> {
+    fun countdowns(context: Context, now: Long, foreground: String?, rules: Map<String, AppRule>): Map<String, Countdown> {
         ensureLoaded(context, now)
         val calendar = Calendar.getInstance().apply { timeInMillis = now }
         return buildMap {
@@ -135,8 +138,10 @@ object UsageTracker {
                 if (!usage.sessionActive || !rule.limitsInForceAt(calendar)) continue
                 val dailyLeft = if (pkg == foreground && rule.dailyLimitMin > 0)
                     rule.dailyLimitMin * 60_000L - usage.usedMs else Long.MAX_VALUE
-                val left = minOf(sessionLeftMs(usage, rule, now), dailyLeft)
-                if (left > 0 && left < Long.MAX_VALUE) put(pkg, now + left)
+                val sessionLeft = sessionLeftMs(usage, rule, now)
+                val left = minOf(sessionLeft, dailyLeft)
+                val limitMin = if (sessionLeft <= dailyLeft) rule.sessionMin else rule.dailyLimitMin
+                if (left > 0 && left < Long.MAX_VALUE) put(pkg, Countdown(now + left, limitMin * 60_000L))
             }
         }
     }

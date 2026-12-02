@@ -11,6 +11,7 @@ import { repeatSummary } from '../../../../../shared/repeatRule.ts';
 import { RepeatEditor } from './RepeatEditor';
 import { ReminderChoice } from './ReminderChoice';
 import { ScopeChoice } from './ScopeChoice';
+import { useWhenRowFit } from './useWhenRowFit';
 import {
     describeChange,
     reminderLabel,
@@ -33,15 +34,16 @@ type Props = {
     onSave: (change: WhenChange) => void | Promise<void>;
 };
 
+// Sized in em so that the whole row shrinks with its font (see useWhenRowFit).
 const SEGMENT_SX = {
     position: 'relative',
     display: 'flex',
     alignItems: 'center',
-    gap: 1,
-    px: 2,
-    minWidth: 0,
+    gap: '0.5em',
+    px: '1em',
+    flexShrink: 0,
     whiteSpace: 'nowrap',
-    '& svg': { fontSize: 18, color: 'text.secondary', flexShrink: 0 },
+    '& svg': { fontSize: '1.18em', color: 'text.secondary', flexShrink: 0 },
 } as const;
 
 // A short centred line between segments, rather than a full-height border.
@@ -74,6 +76,11 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
     const [scheduleScope, setScheduleScope] = useState<ChangeScope>('occurrence');
     const [reminderScope, setReminderScope] = useState<ChangeScope>('occurrence');
     const [saving, setSaving] = useState(false);
+
+    const schedule = scheduleLabel(value);
+    const repeat = repeatSummary(value.repeat);
+    const reminder = reminderLabel(value.reminderMinutesBefore, canRepeat && value.repeat.kind !== 'NONE');
+    useWhenRowFit(anchorRef, `${schedule}|${canRepeat ? repeat : ''}|${reminder}`);
 
     const openPopup = (nextTab: 'when' | 'repeat') => {
         setDraft(value);
@@ -116,8 +123,9 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
                 ref={anchorRef}
                 disabled={disabled}
                 onClick={() => openPopup('when')}
-                aria-label={`When: ${scheduleLabel(value)}, ${repeatSummary(value.repeat)}, ${reminderLabel(value.reminderMinutesBefore)}`}
+                aria-label={`When: ${schedule}, ${repeat}, ${reminderLabel(value.reminderMinutesBefore)}`}
                 sx={theme => ({
+                    // The row fits itself to its parent, so its content must never widen the parent.
                     containerType: 'inline-size',
                     display: 'flex',
                     alignItems: 'center',
@@ -138,40 +146,38 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
                     '&:hover': disabled ? undefined : { borderColor: theme.palette.text.primary },
                     '&:focus-visible': { outline: 'none', borderColor: theme.palette.primary.main, boxShadow: `inset 0 0 0 1px ${theme.palette.primary.main}` },
                     '& .when-short': { display: 'none' },
-                    '@container (max-width: 400px)': {
+                    '&[data-detail="short"], &[data-detail="compact"]': {
                         '& .when-full': { display: 'none' },
                         '& .when-short': { display: 'inline' },
                     },
-                    '@container (max-width: 300px)': {
-                        '& .when-reminder-text': { display: 'none' },
+                    '&[data-detail="compact"]': {
+                        '& .when-segment': { px: '0.6em' },
+                        '& .when-no-reminder': { display: 'none' },
                     },
                 })}
             >
-                <Box sx={{ ...SEGMENT_SX, flexShrink: 0 }}>
+                <Box className="when-segment" sx={SEGMENT_SX}>
                     <CalendarTodayRoundedIcon />
                     <Box component="span" sx={{ color: value.date ? 'text.primary' : 'text.disabled' }}>
-                        {scheduleLabel(value)}
+                        {schedule}
                     </Box>
                 </Box>
                 {canRepeat && (
-                    <Box sx={{ ...SEGMENT_SX, ...SEPARATED_SX, flex: 1 }}>
+                    <Box className="when-segment" sx={{ ...SEGMENT_SX, ...SEPARATED_SX, flexGrow: 1 }}>
                         <RepeatRoundedIcon />
-                        <Box
-                            component="span"
-                            sx={{ overflow: 'hidden', textOverflow: 'ellipsis', color: value.repeat.kind === 'NONE' ? 'text.disabled' : 'text.primary' }}
-                        >
-                            <span className="when-full">{repeatSummary(value.repeat)}</span>
+                        <Box component="span" sx={{ color: value.repeat.kind === 'NONE' ? 'text.disabled' : 'text.primary' }}>
+                            <span className="when-full">{repeat}</span>
                             <span className="when-short">{repeatSummary(value.repeat, true)}</span>
                         </Box>
                     </Box>
                 )}
                 <Box
+                    className="when-segment"
                     sx={{
                         ...SEGMENT_SX,
                         ...SEPARATED_SX,
-                        flexShrink: 0,
-                        ...(canRepeat ? {} : { flex: 1 }),
-                        ...(value.reminderMinutesBefore !== null ? { '& svg': { fontSize: 18, flexShrink: 0, color: 'primary.main' } } : {}),
+                        ...(canRepeat ? {} : { flexGrow: 1 }),
+                        ...(value.reminderMinutesBefore !== null ? { '& svg': { ...SEGMENT_SX['& svg'], color: 'primary.main' } } : {}),
                     }}
                 >
                     {value.reminderMinutesBefore === null
@@ -179,10 +185,10 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
                         : <NotificationsActiveOutlinedIcon />}
                     <Box
                         component="span"
-                        className="when-reminder-text"
+                        className={value.reminderMinutesBefore === null ? 'when-no-reminder' : undefined}
                         sx={{ color: value.reminderMinutesBefore === null ? 'text.disabled' : 'text.primary' }}
                     >
-                        {reminderLabel(value.reminderMinutesBefore, canRepeat && value.repeat.kind !== 'NONE')}
+                        {reminder}
                     </Box>
                 </Box>
             </Box>

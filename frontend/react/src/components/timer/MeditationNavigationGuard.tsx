@@ -15,13 +15,18 @@ interface MeditationNavigationGuardProps {
     onError: (message: string) => void;
 }
 
+/**
+ * Asks before leaving while a meditation runs, since leaving ends it. A paused one can be left: it
+ * waits on the server and is restored on return (until its hour is up, when the server ends it).
+ */
 export function MeditationNavigationGuard({
     session,
     onSessionEnded,
     onError,
 }: MeditationNavigationGuardProps) {
     const navigation = useNavigationVisibility();
-    const blocker = useBlocker(Boolean(session) && !navigation?.focusLocked);
+    const running = session?.running ?? false;
+    const blocker = useBlocker(running && !navigation?.focusLocked);
     const [isEnding, setIsEnding] = useState(false);
     const [isCheckingSession, setIsCheckingSession] = useState(false);
     const blockerState = blocker.state;
@@ -56,7 +61,7 @@ export function MeditationNavigationGuard({
     }, [blockerState]);
 
     useEffect(() => {
-        if (!session) return;
+        if (!session?.running) return;
 
         const handleBeforeUnload = (event: BeforeUnloadEvent) => {
             event.preventDefault();

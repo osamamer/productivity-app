@@ -11,7 +11,6 @@ import { BuilderHeader } from './BuilderHeader';
 import { BuilderRoad } from './BuilderRoad';
 import type { BuilderSelection } from './builderSelection';
 import { DestinationPanel } from './DestinationPanel';
-import { SignalBand } from './SignalBand';
 import { StartGuide } from './StartGuide';
 import { positionUnder, type PopupPosition } from './popupPosition';
 import { SignalInputPopover } from './SignalInputPopover';
@@ -27,7 +26,7 @@ interface Props {
 }
 
 /**
- * A path's own page, where it is set up and kept: its signal across the top, the road as the
+ * A path's own page, where it is set up and kept: its signal running into the road, which is the
  * editor (click to add destinations, drag to move them), and a side panel for what is selected.
  */
 export function PathBuilder({ road, today, initialSelection, onChanged, onDeleted }: Props) {
@@ -35,7 +34,7 @@ export function PathBuilder({ road, today, initialSelection, onChanged, onDelete
     const [pendingInput, setPendingInput] = useState(false);
     const [inputEditor, setInputEditor] = useState<{ index: number | null; position: PopupPosition } | null>(null);
     const [openPendingEditor, setOpenPendingEditor] = useState(false);
-    const signalRef = useRef<HTMLDivElement>(null);
+    const roadRef = useRef<HTMLDivElement>(null);
     const [definitions, setDefinitions] = useState<StatDefinition[]>(() => statService.getCachedDefinitions() ?? []);
     const [error, setError] = useState<string | null>(null);
     const options = useMemo(() => statOptions(definitions, statService.hasSecretStatsAccess()), [definitions]);
@@ -48,7 +47,9 @@ export function PathBuilder({ road, today, initialSelection, onChanged, onDelete
     // A new input's editor opens on its placeholder stream once that is drawn.
     useEffect(() => {
         if (!openPendingEditor) return;
-        const anchor = signalRef.current?.querySelector('[data-signal-source="new"]');
+        const anchor = roadRef.current?.querySelector('[data-signal-source="new"]');
+        // The road may be scrolled away from the signal when an input is added from the side panel.
+        anchor?.scrollIntoView({ block: 'center' });
         if (anchor) setInputEditor({ index: null, position: positionUnder(anchor) });
         setOpenPendingEditor(false);
     }, [openPendingEditor, pendingInput]);
@@ -101,18 +102,21 @@ export function PathBuilder({ road, today, initialSelection, onChanged, onDelete
     return (
         <Box sx={{ display: 'grid', gap: 1.75, width: '100%', maxWidth: 1240, mx: 'auto' }}>
             <BuilderHeader path={path} run={run} onDeleted={onDeleted} />
-            <Box ref={signalRef}>
-                <SignalBand road={road} pending={pendingInput} editing={inputEditor ? inputEditor.index ?? 'new' : null}
-                            onAdd={addInput} onOpen={(index, anchor) => setInputEditor({ index, position: positionUnder(anchor) })} />
-            </Box>
             {inputEditor && (
                 <SignalInputPopover key={inputEditor.index ?? 'new'} position={inputEditor.position} path={path} index={inputEditor.index}
                                     today={today} options={options} definitions={definitions} run={run} onClose={closeInputEditor} />
             )}
             {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(300px, 400px)' }, gap: 1.75, alignItems: 'start' }}>
+            <Box ref={roadRef} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(300px, 400px)' }, gap: 1.75, alignItems: 'start' }}>
                 {scale && (
-                    <BuilderRoad road={road} scale={scale} selection={selection} onSelect={setSelection} onAddDestination={addDestination}
+                    <BuilderRoad road={road} scale={scale}
+                                 signal={{
+                                     pending: pendingInput,
+                                     editing: inputEditor ? inputEditor.index ?? 'new' : null,
+                                     onAdd: addInput,
+                                     onOpen: (index, anchor) => setInputEditor({ index, position: positionUnder(anchor) }),
+                                 }}
+                                 selection={selection} onSelect={setSelection} onAddDestination={addDestination}
                                  onMoveDestination={(milestone, date) => run(() => pathService.updateMilestone(path.id, milestone.id, { targetDate: date }, today), 'Could not move the destination')}
                                  onMoveStep={(projectId, checkpointId, date) => run(() => pathService.updateCheckpoint(projectId, checkpointId, { targetDate: date }, today), 'Could not move the step')} />
                 )}

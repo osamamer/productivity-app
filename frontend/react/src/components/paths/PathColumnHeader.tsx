@@ -16,7 +16,7 @@ interface Props {
     onDrop: (event: DragEvent) => void;
 }
 
-/** A road's name, icon, signal and 4-week strength chip, pinned at the top of its column. */
+/** A road's name, icon and signal with its 4-week strength chip beside them, pinned above the road. */
 export function PathColumnHeader({ road, draggable, onOpen, onDragStart, onDrop }: Props) {
     const { path } = road;
     const Icon = PATH_ICON_COMPONENTS[path.icon] ?? PATH_ICON_COMPONENTS.mind;
@@ -29,8 +29,8 @@ export function PathColumnHeader({ road, draggable, onOpen, onDragStart, onDrop 
             onDrop={onDrop}
             sx={{
                 alignSelf: 'stretch', position: 'sticky', top: 0, zIndex: 3, height: COLUMN_HEADER_HEIGHT,
-                boxSizing: 'border-box', px: 2, pt: 1.5, display: 'flex', justifyContent: 'space-between',
-                alignItems: 'flex-start', gap: 1, cursor: draggable ? 'grab' : 'default',
+                boxSizing: 'border-box', px: 2, pt: 1.5, display: 'flex', justifyContent: 'center',
+                alignItems: 'flex-start', gap: 1.25, cursor: draggable ? 'grab' : 'default',
                 // Opaque enough that ring labels scrolling under the header do not show through it.
                 background: 'linear-gradient(rgba(5,5,7,.98) 78%, rgba(5,5,7,0))',
             }}

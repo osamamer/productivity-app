@@ -404,7 +404,8 @@ export function MeditationTimer({ onSessionCompleted }: MeditationTimerProps) {
             soundStartedByUserRef.current = false;
             return;
         }
-        if (!soundMuted && !soundStartedByUserRef.current) {
+        // A session restored while paused stays silent until it is resumed.
+        if (session.running && !soundMuted && !soundStartedByUserRef.current) {
             void meditationSoundscape.start(selectedSound);
         }
     }, [selectedSound, session, soundMuted]);

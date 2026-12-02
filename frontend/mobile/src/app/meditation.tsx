@@ -622,7 +622,8 @@ export default function MeditationScreen() {
   }
 
   useEffect(() => {
-    if (!session || startPending) return;
+    // A paused session can be left: it waits on the server and is restored on return.
+    if (!session?.running || startPending) return;
 
     const unsubscribe = navigation.addListener('beforeRemove', event => {
       if (leavingRef.current) return;

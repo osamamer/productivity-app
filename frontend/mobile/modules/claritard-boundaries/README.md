@@ -41,8 +41,8 @@ Autolinked as a local Expo module; there is no iOS or web implementation (`Bound
   sideloaded apps. Shizuku's server must be restarted after every reboot on unrooted phones.
 - `BoundariesAdminReceiver` (device admin) and the service's uninstall guard add friction to
   uninstalling Claritard. Neither is a guarantee: ADB, safe mode or a factory reset still work.
-- The accessibility service posts countdown notifications for apps with an active limit. Android
-  renders the countdown in the notification shade. Per-open limits continue in the background,
+- The accessibility service posts a countdown notification for each app with an active limit: a bar
+  that empties as the time runs out, with the time left, which Android renders, above it. Per-open limits continue in the background,
   while daily usage only counts in the foreground. Boot and resume receivers restore the alarms
   independently of notification permission.
 

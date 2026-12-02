@@ -69,7 +69,6 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
 
   const change = describeChange(value, draft, { scheduleScope, reminderScope });
   const askScope = repeating && value.repeat.kind !== 'NONE';
-  const repeats = canRepeat && value.repeat.kind !== 'NONE';
   const update = (changes: Partial<WhenDraft>) => setDraft(previous => {
     const next = { ...previous, ...changes };
     return next.date ? next : { ...next, reminderMinutesBefore: null };
@@ -97,7 +96,6 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
     }
   }
 
-  const muted = colors.textMuted;
   return (
     <>
       <SilentPressable
@@ -105,24 +103,7 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
         accessibilityLabel={`When: ${scheduleLabel(value)}, ${repeatSummary(value.repeat)}, ${reminderLabel(value.reminderMinutesBefore)}`}
         onPress={openSheet}
         style={({ pressed }) => [styles.row, { borderColor: colors.border, backgroundColor: colors.background }, pressed && styles.pressed]}>
-        <View style={styles.segment}>
-          <Ionicons name="calendar-outline" size={17} color={muted} />
-          <AppText variant="label" numberOfLines={1} color={value.date ? 'default' : 'muted'}>{scheduleLabel(value)}</AppText>
-        </View>
-        {canRepeat && (
-          <View style={[styles.segment, styles.growSegment, { borderLeftColor: colors.border }]}>
-            <Ionicons name="repeat" size={17} color={muted} />
-            <AppText variant="label" numberOfLines={1} style={styles.shrink} color={repeats ? 'default' : 'muted'}>
-              {repeats ? repeatSummary(value.repeat, true) : 'No repeat'}
-            </AppText>
-          </View>
-        )}
-        <View style={[styles.segment, { borderLeftColor: colors.border }, !canRepeat && styles.growSegment]}>
-          <Ionicons name="notifications-outline" size={17} color={value.reminderMinutesBefore === null ? muted : colors.accent} />
-          {!repeats && value.reminderMinutesBefore !== null && (
-            <AppText variant="label" numberOfLines={1}>{reminderLabel(value.reminderMinutesBefore, true)}</AppText>
-          )}
-        </View>
+        <FittedWhenSummary value={value} canRepeat={canRepeat} />
       </SilentPressable>
 
       <ModalSheet
@@ -194,6 +175,56 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
   );
 }
 
+/**
+ * The row's three fields, shrunk together just enough that none is ever cut off. A hidden copy at
+ * normal size gives their natural width, which also covers the phone's own font size setting.
+ */
+function FittedWhenSummary({ value, canRepeat }: { value: WhenDraft; canRepeat: boolean }) {
+  const [available, setAvailable] = useState(0);
+  const [natural, setNatural] = useState(0);
+  const scale = available > 0 && natural > available ? available / natural : 1;
+  return (
+    <View style={styles.summary} onLayout={event => setAvailable(event.nativeEvent.layout.width)}>
+      <View style={styles.measure} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <View style={styles.measured} onLayout={event => setNatural(Math.ceil(event.nativeEvent.layout.width) + 2)}>
+          <WhenSummary value={value} canRepeat={canRepeat} scale={1} />
+        </View>
+      </View>
+      <WhenSummary value={value} canRepeat={canRepeat} scale={scale} grow />
+    </View>
+  );
+}
+
+function WhenSummary({ value, canRepeat, scale, grow = false }: { value: WhenDraft; canRepeat: boolean; scale: number; grow?: boolean }) {
+  const { colors } = useAppTheme();
+  const repeats = canRepeat && value.repeat.kind !== 'NONE';
+  const muted = colors.textMuted;
+  const segment = [styles.segment, { gap: 6 * scale, paddingHorizontal: 10 * scale }];
+  const text = { fontSize: 14 * scale };
+  return (
+    <>
+      <View style={segment}>
+        <Ionicons name="calendar-outline" size={17 * scale} color={muted} />
+        <AppText variant="label" numberOfLines={1} style={text} color={value.date ? 'default' : 'muted'}>{scheduleLabel(value)}</AppText>
+      </View>
+      {canRepeat && (
+        <View style={[segment, grow && styles.growSegment, { borderLeftColor: colors.border }]}>
+          <Ionicons name="repeat" size={17 * scale} color={muted} />
+          <AppText variant="label" numberOfLines={1} style={text} color={repeats ? 'default' : 'muted'}>
+            {repeatSummary(value.repeat, true)}
+          </AppText>
+        </View>
+      )}
+      <View style={[segment, { borderLeftColor: colors.border }, grow && !canRepeat && styles.growSegment]}>
+        <Ionicons name="notifications-outline" size={17 * scale} color={value.reminderMinutesBefore === null ? muted : colors.accent} />
+        {!repeats && value.reminderMinutesBefore !== null && (
+          <AppText variant="label" numberOfLines={1} style={text}>{reminderLabel(value.reminderMinutesBefore, true)}</AppText>
+        )}
+      </View>
+    </>
+  );
+}
+
 function ScopeChoice({ label, value, onChange }: { label: string; value: ChangeScope; onChange: (value: ChangeScope) => void }) {
   return (
     <View style={styles.scope}>
@@ -205,8 +236,12 @@ function ScopeChoice({ label, value, onChange }: { label: string; value: ChangeS
 
 const styles = StyleSheet.create({
   row: { height: 44, borderWidth: 1, borderRadius: 12, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
-  segment: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: '100%', borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: 'transparent' },
-  growSegment: { flex: 1, minWidth: 0 },
+  segment: { flexDirection: 'row', alignItems: 'center', height: '100%', borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: 'transparent' },
+  growSegment: { flexGrow: 1 },
+  summary: { flex: 1, height: '100%', flexDirection: 'row', alignItems: 'center' },
+  // Wider than any content, so the copy inside is never squeezed.
+  measure: { position: 'absolute', left: 0, top: 0, width: 2000, height: '100%', opacity: 0, flexDirection: 'row' },
+  measured: { flexDirection: 'row' },
   shrink: { flexShrink: 1 },
   pressed: { opacity: 0.7 },
   tabs: { flexDirection: 'row', gap: 6, borderBottomWidth: StyleSheet.hairlineWidth },

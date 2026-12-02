@@ -218,6 +218,15 @@ describe('Paths', { timeout: 15_000 }, () => {
         expect(source.querySelector('.signal-node')).toHaveAttribute('r', '13');
     });
 
+    it('draws the signal and the road in one box, the streams above the road’s far end', async () => {
+        await renderPaths([{ path: gymPath(), weeks: weeks([3, 2], 4), milestones: [] }], '/paths/body');
+
+        const box = await screen.findByTestId('builder-road');
+        const signal = within(box).getByRole('region', { name: 'Signal' });
+        const road = within(box).getByRole('img', { name: 'Body road' });
+        expect(signal.compareDocumentPosition(road) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
     it('keeps a new input’s stream when its popup is closed without saving', async () => {
         const user = userEvent.setup();
         await renderPaths([{ path: gymPath({ signal: { combineMethod: 'AVERAGE', inputs: [] } }), weeks: weeks([0, 0], 4), milestones: [] }], '/paths/body');
@@ -339,7 +348,10 @@ describe('Paths', { timeout: 15_000 }, () => {
 
         const road = await screen.findByRole('img', { name: 'Body road' });
         fireEvent.pointerMove(road.querySelector('[data-tip^="Week of Nov 15"] path') as Element, { clientX: 10, clientY: 10 });
-        expect(await screen.findByRole('tooltip')).toHaveTextContent('Week of Nov 15 · 3 of 4');
+        const tooltip = await screen.findByRole('tooltip');
+        expect(tooltip).toHaveTextContent('Week of Nov 15 · 3 of 4');
+        // Outside the page, whose entrance animation would otherwise offset the fixed position.
+        expect(tooltip.parentElement).toBe(document.body);
 
         fireEvent.pointerMove(within(road).getByRole('button', { name: 'Step Act II done' }), { clientX: 10, clientY: 20 });
         expect(screen.getByRole('tooltip')).toHaveTextContent('Act II done · Feb 25 · 72k of 99k words');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PathRoad } from '../../types/Path';
-import { blendColors, inputColors, MERGE, recentInputScores, sourceXs, STREAMS_WIDTH } from './signalStreams';
+import { blendColors, inputColors, recentInputScores, signalBeam, sourceXs } from './signalStreams';
 
 describe('signal stream colours', () => {
     it('give each input its own colour, starting after the path’s', () => {
@@ -22,12 +22,9 @@ describe('signal stream colours', () => {
 
 describe('stream sources', () => {
     it('spread across the band, or sit above the merge when there is one', () => {
-        expect(sourceXs(0)).toEqual([]);
-        expect(sourceXs(1)).toEqual([MERGE.x]);
-        const three = sourceXs(3);
-        expect(three[1]).toBe(MERGE.x);
-        expect(three[0]).toBeGreaterThan(0);
-        expect(three[2]).toBeLessThan(STREAMS_WIDTH);
+        expect(sourceXs(0, 800, 360)).toEqual([]);
+        expect(sourceXs(1, 800, 360)).toEqual([360]);
+        expect(sourceXs(3, 800, 360)).toEqual([90, 400, 710]);
     });
 });
 
@@ -40,5 +37,21 @@ describe('stream strength', () => {
             milestones: [],
         } as unknown as PathRoad;
         expect(recentInputScores(road)).toEqual([0.75, 0.5]);
+    });
+});
+
+describe('the beam into the road', () => {
+    const road = (inputs: object[], strength: number) => ({
+        path: { color: '#A395F2', signal: { inputs } },
+        weeks: [{ weekStart: '2026-11-01', elapsedDays: 7, strength, inputs: inputs.map(() => ({ score: strength, achieved: 0 })) }],
+        milestones: [],
+    }) as unknown as PathRoad;
+
+    it('is as bright as the signal, at most fully lit', () => {
+        expect(signalBeam(road([{}], 1.2))).toEqual({ color: '#7fb2f5', lit: 1 });
+    });
+
+    it('is unlit without inputs', () => {
+        expect(signalBeam(road([], 0))).toEqual({ color: '#8C8C99', lit: 0 });
     });
 });

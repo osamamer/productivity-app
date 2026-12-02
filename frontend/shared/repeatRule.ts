@@ -95,7 +95,7 @@ function unitWord(kind: RepeatKind, every: number): string {
 
 /** "Every 2 weeks on Mon, Thu"; with `short`, "2 wk · Mon, Thu" for narrow places. */
 export function repeatSummary(rule: RepeatRule, short = false): string {
-    if (rule.kind === 'NONE') return "Doesn't repeat";
+    if (rule.kind === 'NONE') return 'No repeat';
     const days = rule.kind === 'WEEKLY' && rule.days.length > 0
         ? sortWeekdays(rule.days).map(weekdayShortName).join(', ')
         : '';

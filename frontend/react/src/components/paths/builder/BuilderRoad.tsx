@@ -1,5 +1,5 @@
 import { Box, Button } from '@mui/material';
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
 import type { Milestone, PathRoad } from '../../../types/Path';
 import { brightUntilY, checkpointMarks, milestoneMarks, nearRingLabel, paceMarks, stepLabelPlaces, type MilestoneMark } from '../milestoneLayout';
 import { checkpointLabel, milestoneSubtitle, shortDate } from '../milestoneText';
@@ -7,15 +7,18 @@ import { RoadTooltip } from '../RoadTooltip';
 import { useRoadTooltip } from '../useRoadTooltip';
 import { RoadBody } from '../RoadBody';
 import {
-    BOTTOM_PAD, dateAtY, monthTicks, roadGeometry, roadPhase, SOMEDAY_Y, type TimeScale, TODAY_Y,
+    BOTTOM_PAD, COLUMN_WIDTH, dateAtY, edgePath, monthTicks, roadGeometry, roadPhase, SOMEDAY_Y, type TimeScale, TODAY_Y,
 } from '../roadLayout';
 import { FUTURE_GREY, mixHex, REINFORCE_LOW } from '../roadStyle';
+import { signalBeam } from '../signalStreams';
 import { VortexBackground } from '../VortexBackground';
 import type { BuilderSelection } from './builderSelection';
+import { SignalBand, type SignalBandProps } from './SignalBand';
 
 interface Props {
     road: PathRoad;
     scale: TimeScale;
+    signal: Pick<SignalBandProps, 'pending' | 'editing' | 'onAdd' | 'onOpen'>;
     selection: BuilderSelection;
     onSelect: (selection: BuilderSelection) => void;
     /** A click on the open road: a new destination on that day, or in Someday (null). */
@@ -24,8 +27,11 @@ interface Props {
     onMoveStep: (projectId: string, checkpointId: string, date: string) => void;
 }
 
-const WIDTH = 600;
-const ROAD_X = 150;
+const MIN_WIDTH = 600;
+// The road sits a little left of the middle: its labels are on its right.
+const LABEL_SHIFT = 40;
+/** How far down the road the signal's beam fades out. */
+const BEAM_LENGTH = 420;
 const HIT_MARGIN = 28;
 const VOID_INK = '#F4F2FF';
 const VOID_MUTED = 'rgba(244,242,255,0.55)';
@@ -38,20 +44,25 @@ function longDate(date: string): string {
 }
 
 /**
- * The path builder's road: the same road as the Paths page, made editable. Clicking the open
+ * The path builder's box: the signal's streams running into the far end of the road, in one scroll.
+ * It opens there; Today is further down. The road is the Paths page's, made editable. Clicking the open
  * future road adds a destination there; rings and step ticks can be dragged to new dates.
  */
-export function BuilderRoad({ road, scale, selection, onSelect, onAddDestination, onMoveDestination, onMoveStep }: Props) {
+export function BuilderRoad({ road, scale, signal, selection, onSelect, onAddDestination, onMoveDestination, onMoveStep }: Props) {
     const svgRef = useRef<SVGSVGElement>(null);
     const scrollerRef = useRef<HTMLDivElement>(null);
     const [ghostY, setGhostY] = useState<number | null>(null);
     const [drag, setDrag] = useState<Drag | null>(null);
     const tooltip = useRoadTooltip();
     const { path } = road;
+    const width = useContentWidth(scrollerRef);
     const geometry = useMemo(() => {
         const base = roadGeometry(roadPhase(path.id), true);
-        return { width: base.width, center: (y: number) => base.center(y) + ROAD_X };
-    }, [path.id]);
+        const roadX = (width - COLUMN_WIDTH) / 2 - LABEL_SHIFT;
+        return { width: base.width, center: (y: number) => base.center(y) + roadX };
+    }, [path.id, width]);
+    const beam = signalBeam(road);
+    const beamShape = useMemo(() => `${edgePath(geometry, -1, 0, BEAM_LENGTH)}L${edgePath(geometry, 1, 0, BEAM_LENGTH).slice(1).split('L').reverse().join('L')}Z`, [geometry]);
 
     // While dragging, lay the road out as if the dragged item already had its new date.
     const milestones = useMemo(() => {
@@ -71,10 +82,19 @@ export function BuilderRoad({ road, scale, selection, onSelect, onAddDestination
     const labelPlaces = stepLabelPlaces(ticks.map(tick => ({ id: tick.checkpoint.id, y: tick.y })), rings.map(ring => ring.y));
     const height = scale.height;
 
-    useLayoutEffect(() => {
+    const scrollToRoad = useCallback((y: number, behavior: ScrollBehavior) => {
         const scroller = scrollerRef.current;
-        if (scroller) scroller.scrollTop = TODAY_Y - scroller.clientHeight * 0.72;
+        const svg = svgRef.current;
+        if (!scroller || !svg) return;
+        const roadTop = svg.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+        scroller.scrollTo?.({ top: roadTop + y - scroller.clientHeight * 0.6, behavior });
     }, []);
+
+    // Opened on a destination (from its ring on the Paths page), start there instead of at the signal.
+    const openedOn = useRef(selection.kind === 'destination' ? rings.find(ring => ring.milestone.id === selection.id)?.y : undefined);
+    useLayoutEffect(() => {
+        if (openedOn.current !== undefined) scrollToRoad(openedOn.current, 'auto');
+    }, [scrollToRoad]);
 
     const pointY = (event: PointerEvent | React.MouseEvent) => {
         const box = svgRef.current?.getBoundingClientRect();
@@ -144,9 +164,10 @@ export function BuilderRoad({ road, scale, selection, onSelect, onAddDestination
         <Box sx={{ position: 'relative', borderRadius: 4, overflow: 'hidden', background: '#050507', color: VOID_INK, isolation: 'isolate' }}>
             <VortexBackground />
             <Box ref={scrollerRef} data-testid="builder-road" onScroll={tooltip.hide}
-                 sx={{ height: { xs: 520, md: 'min(760px, calc(100vh - 250px))' }, minHeight: 460, overflow: 'auto', overscrollBehavior: 'contain', scrollbarColor: 'rgba(255,255,255,.22) transparent' }}>
-                <svg ref={svgRef} width={WIDTH} height={height} viewBox={`0 0 ${WIDTH} ${height}`} role="img" aria-label={`${path.name} road`}
-                     style={{ display: 'block', margin: '0 auto', touchAction: drag ? 'none' : 'auto' }}
+                 sx={{ willChange: 'scroll-position', height: { xs: 560, md: 'calc(100vh - 170px)' }, minHeight: 520, overflow: 'auto', overscrollBehavior: 'contain', scrollbarColor: 'rgba(255,255,255,.22) transparent' }}>
+                <SignalBand road={road} width={width} mergeX={geometry.center(0)} {...signal} />
+                <svg ref={svgRef} width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${path.name} road`}
+                     style={{ display: 'block', touchAction: drag ? 'none' : 'auto' }}
                      onPointerMove={moveDrag} onPointerUp={endDrag} onPointerLeave={() => { setGhostY(null); tooltip.hide(); }}>
                     {monthTicks(scale).map(tick => (
                         <g key={tick.y} pointerEvents="none">
@@ -158,6 +179,19 @@ export function BuilderRoad({ road, scale, selection, onSelect, onAddDestination
                     <rect x={6} y={TODAY_Y - 11} width={54} height={22} rx={11} fill="rgba(244,242,255,.1)" pointerEvents="none" />
                     <text x={33} y={TODAY_Y + 4} fontSize={11} fontWeight={800} textAnchor="middle" fill={VOID_INK} pointerEvents="none">Today</text>
 
+                    {path.signal.inputs.length > 0 && (
+                        <>
+                            <defs>
+                                <linearGradient id={`beam-${path.id}`} x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0" stopColor={beam.color} stopOpacity={0.35 + 0.65 * beam.lit} />
+                                    <stop offset="0.35" stopColor={beam.color} stopOpacity={0.1 + 0.3 * beam.lit} />
+                                    <stop offset="1" stopColor={beam.color} stopOpacity={0} />
+                                </linearGradient>
+                            </defs>
+                            <path d={beamShape} fill={`url(#beam-${path.id})`} pointerEvents="none" />
+                        </>
+                    )}
+
                     <path d={hitArea} fill="transparent" data-road-hit="true" style={{ cursor: 'pointer' }}
                           onClick={event => onAddDestination(dateAtY(scale, pointY(event)))}>
                         <title>Add a destination here</title>
@@ -165,8 +199,8 @@ export function BuilderRoad({ road, scale, selection, onSelect, onAddDestination
 
                     {/* Week dashes carry their hover labels; the walls and today line ignore the pointer. */}
                     <g>
-                        <RoadBody road={{ ...road, milestones }} scale={scale} geometry={geometry} edges="FOLLOW_WEEKS"
-                                  brightUntil={brightUntilY(rings)} width={WIDTH} id={`builder-${path.id}`} />
+                        <RoadBody road={road} scale={scale} geometry={geometry} edges="FOLLOW_WEEKS"
+                                  brightUntil={brightUntilY(rings)} width={width} id={`builder-${path.id}`} />
                     </g>
 
                     {ticks.map(({ checkpoint, milestone, y }) => {
@@ -243,12 +277,27 @@ export function BuilderRoad({ road, scale, selection, onSelect, onAddDestination
                 border: '1px solid rgba(244,242,255,0.14)', px: 1.25, py: 0.6, borderRadius: 999, pointerEvents: 'none' }}>
                 Click the road to add a destination · drag rings and ticks to move them
             </Box>
-            <RoadTooltip tip={tooltip.tip} />
-            <Button size="small" onClick={() => scrollerRef.current?.scrollTo?.({ top: TODAY_Y - (scrollerRef.current?.clientHeight ?? 0) * 0.72, behavior: 'smooth' })}
+            <RoadTooltip control={tooltip} />
+            <Button size="small" onClick={() => scrollToRoad(TODAY_Y, 'smooth')}
                     sx={{ position: 'absolute', right: 14, bottom: 14, color: VOID_INK, fontWeight: 700, borderRadius: 999, textTransform: 'none', px: 1.5,
                         background: 'rgba(244,242,255,.1)', border: '1px solid rgba(244,242,255,0.14)', '&:hover': { background: 'rgba(244,242,255,.18)' } }}>
                 Today
             </Button>
         </Box>
     );
+}
+
+/** The scroller's inner width, never below what the road and its labels need (it scrolls sideways then). */
+function useContentWidth(scrollerRef: RefObject<HTMLElement>): number {
+    const [width, setWidth] = useState(MIN_WIDTH);
+    useLayoutEffect(() => {
+        const scroller = scrollerRef.current;
+        if (!scroller) return undefined;
+        const measure = () => setWidth(Math.max(MIN_WIDTH, scroller.clientWidth));
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(scroller);
+        return () => observer.disconnect();
+    }, [scrollerRef]);
+    return width;
 }

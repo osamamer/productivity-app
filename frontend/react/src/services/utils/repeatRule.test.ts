@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    NO_REPEAT,
     fieldsFromRepeatRule,
     isWeekdayOccurrence,
     repeatRuleFromFields,
@@ -38,6 +39,10 @@ describe('repeat rules and API fields', () => {
 });
 
 describe('repeatSummary', () => {
+    it('says when a task does not repeat', () => {
+        expect(repeatSummary(NO_REPEAT)).toBe('No repeat');
+    });
+
     it('says how often and on which days', () => {
         expect(repeatSummary({ kind: 'WEEKLY', every: 2, days: ['MONDAY', 'THURSDAY'], until: null }))
             .toBe('Every 2 weeks on Mon, Thu');

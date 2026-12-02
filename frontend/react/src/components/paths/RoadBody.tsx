@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { PathEdges, PathRoad } from '../../types/Path';
 import { currentWeek } from './pathsSummary';
 import { edgePath, SOMEDAY_Y, type RoadGeometry, type TimeScale, TODAY_Y, weekRow, BOTTOM_PAD } from './roadLayout';
@@ -18,13 +19,15 @@ interface Props {
 }
 
 const VOID_INK_FAINT = 'rgba(244,242,255,.3)';
+// Wide faint strokes standing in for a blur: an SVG blur filter over a year of road is slow to paint while scrolling.
+const GLOW_STROKES = [{ width: 12, opacity: 0.18 }, { width: 8, opacity: 0.25 }, { width: 4.5, opacity: 0.35 }];
 
 /**
  * The road itself, shared by the Paths overview and the path builder: two dashed walls whose
  * colour follows each past week's strength, a white centre dash per week (hovering shows its
  * `data-tip`), and today's dot. The future stays muted, brighter up to `brightUntil`.
  */
-export function RoadBody({ road, scale, geometry, edges, brightUntil, width, id }: Props) {
+export const RoadBody = memo(function RoadBody({ road, scale, geometry, edges, brightUntil, width, id }: Props) {
     const { path, weeks } = road;
     const height = scale.height;
     const offset = (y: number) => Math.max(0, Math.min(1, y / height)).toFixed(5);
@@ -37,7 +40,8 @@ export function RoadBody({ road, scale, geometry, edges, brightUntil, width, id 
         const row = weekRow(weeks.length - 1 - index);
         const style = wallStyle(week.strength, path.color, edges);
         wallStops.push([row.top, style.color, style.opacity], [row.bottom, style.color, style.opacity]);
-        glowStops.push([row.top, style.color, style.glow], [row.bottom, style.color, style.glow]);
+        // One stop mid-week, so the glow fades between weeks instead of ending in a hard edge.
+        glowStops.push([(row.top + row.bottom) / 2, style.color, style.glow]);
     });
     wallStops.sort((a, b) => a[0] - b[0]);
     glowStops.sort((a, b) => a[0] - b[0]);
@@ -55,8 +59,10 @@ export function RoadBody({ road, scale, geometry, edges, brightUntil, width, id 
                 <linearGradient id={`glow-${id}`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2={height}>
                     {glowStops.map(([y, color, opacity], index) => <stop key={index} offset={offset(y)} stopColor={color} stopOpacity={opacity} />)}
                 </linearGradient>
-                <filter id={`soft-${id}`} x="-50%" y="-5%" width="200%" height="110%"><feGaussianBlur stdDeviation="3" /></filter>
-                <filter id={`dot-${id}`} x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="6" /></filter>
+                <radialGradient id={`dot-${id}`}>
+                    <stop offset="0.3" stopColor={todayColor} stopOpacity={0.3} />
+                    <stop offset="1" stopColor={todayColor} stopOpacity={0} />
+                </radialGradient>
             </defs>
 
             {weeks.map((week, index) => {
@@ -75,18 +81,20 @@ export function RoadBody({ road, scale, geometry, edges, brightUntil, width, id 
                 const wall = edgePath(geometry, side, 0, height - BOTTOM_PAD);
                 return (
                     <g key={side} pointerEvents="none">
-                        <path d={wall} fill="none" stroke={`url(#glow-${id})`} strokeWidth={4} filter={`url(#soft-${id})`} />
+                        {GLOW_STROKES.map(glow => (
+                            <path key={glow.width} d={wall} fill="none" stroke={`url(#glow-${id})`} strokeWidth={glow.width} opacity={glow.opacity} />
+                        ))}
                         <path d={wall} fill="none" stroke={`url(#wall-${id})`} strokeWidth={2.2} strokeDasharray="6 5" />
                     </g>
                 );
             })}
 
             <line x1={0} x2={width} y1={TODAY_Y} y2={TODAY_Y} stroke={VOID_INK_FAINT} strokeDasharray="2 5" pointerEvents="none" />
-            {strengthNow >= 1 && <circle cx={todayX} cy={TODAY_Y} r={12} fill={todayColor} opacity={0.25} filter={`url(#dot-${id})`} />}
+            {strengthNow >= 1 && <circle cx={todayX} cy={TODAY_Y} r={22} fill={`url(#dot-${id})`} />}
             <circle cx={todayX} cy={TODAY_Y} r={7} fill={todayColor} />
             <text x={todayX + geometry.width(TODAY_Y) / 2 + 6} y={TODAY_Y + 4} fontSize={11.5} fontWeight={800} fill={todayColor}>
                 {todayText(path, now)}
             </text>
         </>
     );
-}
+});

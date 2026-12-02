@@ -148,7 +148,7 @@ Reinforcement colours (green, yellow, orange) appear only in the header dots and
 
 ## The path page
 
-As built, the path page is a builder (sketch: [builder-sketch.html](builder-sketch.html)): a signal band of the path's signal inputs across the top, the road as the editor (click the open road to add a destination there, drag rings and step ticks to new dates) and a side panel for whatever is selected. The interface calls milestones *destinations* and checkpoints *steps*. Creating a path asks only for a name and a colour and then opens this page with a short guide. The original plan was:
+As built, the path page is a builder (sketch: [builder-sketch.html](builder-sketch.html)): the path’s signal inputs as streams running into the far end of the road in one box, the road as the editor (click the open road to add a destination there, drag rings and step ticks to new dates) and a side panel for whatever is selected. The interface calls milestones *destinations* and checkpoints *steps*. Creating a path asks only for a name and a colour and then opens this page with a short guide. The original plan was:
 
 `/paths/:pathId`, in this order:
 
