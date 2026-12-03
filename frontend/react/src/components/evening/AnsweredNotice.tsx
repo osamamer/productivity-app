@@ -9,7 +9,7 @@ const SUMMARY: Record<EveningAnswer, string> = {
     OUT: 'You’re out tonight, so the evening stays quiet.',
 };
 
-/** On Home between answering the day-end question and the start of the evening. */
+/** On the labor side of Home once the day-end question is answered, so the answer can be changed. */
 export function AnsweredNotice({ answer }: { answer: EveningAnswer }) {
     return (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 1, mb: 2 }}>

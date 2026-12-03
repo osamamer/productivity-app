@@ -44,7 +44,8 @@ import { PageWrapper } from '../components/PageWrapper';
 import { useGlobalTasks } from '../hooks/useGlobalTasks';
 import { useUser } from '../hooks/useUser';
 import { LeisureHome } from '../components/leisure/LeisureHome';
-import { ProtectedEvening } from '../components/evening/ProtectedEvening';
+import { EveningWelcome } from '../components/evening/EveningWelcome';
+import { eveningHomeChoice, saveEveningHomeChoice } from '../components/evening/eveningHomeChoice';
 import { AnsweredNotice } from '../components/evening/AnsweredNotice';
 import { MorningFollowUp } from '../components/evening/MorningFollowUp';
 import { wasLate } from '../components/evening/eveningClock';
@@ -59,7 +60,7 @@ import { TotalFocusToggle } from '../components/focus/TotalFocusToggle';
 import { TotalFocusStage } from '../components/focus/TotalFocusStage';
 import { rememberFocusOrigin } from '../components/focus/focusOrigin';
 import { useNavigationVisibility } from '../components/appShellNavigation';
-import { useHomeMode } from './home/homeMode';
+import { HomeMode, useHomeMode } from './home/homeMode';
 import { SmartTaskInput } from '../components/input/SmartTaskInput';
 import { GroupTaskInputRow } from '../components/task/GroupTaskInputRow';
 import { StatGroupTaskComposer } from '../components/task/StatGroupTaskComposer';
@@ -4024,7 +4025,11 @@ function LaborHome({ modeSwitch, notice }: { modeSwitch: ReactNode; notice?: Rea
 const MORNING_ENDS_HOUR = 14;
 
 function HomeContent() {
-    const [mode, setMode] = useHomeMode();
+    const { date, phase, preference, evening, previous } = useEvening();
+    const eveningStarted = phase === 'evening' || phase === 'landing';
+    const [choice, setChoice] = useState(() => eveningHomeChoice(date));
+    useEffect(() => setChoice(eveningHomeChoice(date)), [date]);
+    const [mode, setMode] = useHomeMode(eveningStarted ? choice?.mode : undefined);
     const navigation = useNavigationVisibility();
     const focusLocked = navigation?.focusLocked ?? false;
     const setTotalFocus = navigation?.setTotalFocus;
@@ -4037,36 +4042,40 @@ function HomeContent() {
     const focusToggle = mode === 'labor' && navigation?.totalFocusAvailable
         ? <TotalFocusToggle active={totalFocus} onChange={on => setTotalFocus?.(on)} />
         : null;
+    const changeMode = (next: HomeMode) => {
+        // During the evening the switch also changes what Home opens with until morning.
+        if (eveningStarted) setChoice(saveEveningHomeChoice(date, { mode: next }));
+        setMode(next);
+    };
     const modeSwitch = focusLocked || totalFocus
         ? (focusToggle ? <HomeModeSwitch leading={focusToggle} /> : null)
-        : <HomeModeSwitch mode={mode} onChange={setMode} leading={focusToggle} />;
-    const { date, phase, preference, evening, previous } = useEvening();
+        : <HomeModeSwitch mode={mode} onChange={changeMode} leading={focusToggle} />;
     const nudges = useNudges(date);
-    const [tasksShownOn, setTasksShownOn] = useState<string | null>(null);
+
+    // The evening's welcome shows once, and the bedtime question once; a running focus comes first.
+    const out = evening?.answer === 'OUT';
+    const askLanding = phase === 'landing' && !out && !evening?.landing && !choice?.landingSeen;
+    if (eveningStarted && preference && !navigation?.totalFocusAvailable && (!choice || askLanding)) {
+        return <EveningWelcome date={date} phase={phase} preference={preference} evening={evening}
+                               landing={Boolean(choice)} onChoose={changeMode}
+                               onLandingDone={() => setChoice(saveEveningHomeChoice(date, { landingSeen: true }))} />;
+    }
     if (mode === 'leisure') return <LeisureHome modeSwitch={modeSwitch} />;
 
-    const eveningStarted = phase === 'evening' || phase === 'landing';
-    // A running focus lives on the task list, so it stays until the focus is over.
-    if (eveningStarted && preference && tasksShownOn !== date && !navigation?.totalFocusAvailable) {
-        return <ProtectedEvening modeSwitch={modeSwitch} date={date} phase={phase} preference={preference}
-                                 evening={evening} onShowTasks={() => setTasksShownOn(date)} />;
-    }
     const followUp = preference?.enabled && !eveningStarted && previous && !previous.followedUp
         && (previous.parkedNote || wasLate(previous));
-    const notice = eveningStarted && tasksShownOn === date
-        ? <Button onClick={() => setTasksShownOn(null)} sx={{ mb: 2, textTransform: 'none' }}>Back to my evening</Button>
-        : (
-            <>
-                {preference?.enabled && !eveningStarted && evening?.answer && <AnsweredNotice answer={evening.answer} />}
-                {followUp && <MorningFollowUp date={date} previous={previous} />}
-                {nudges?.preference.enabled && !eveningStarted && (
-                    <>
-                        {(nudges.morning || new Date().getHours() < MORNING_ENDS_HOUR) && <MorningPick state={nudges} />}
-                        <NudgeCard state={nudges} />
-                    </>
-                )}
-            </>
-        );
+    const notice = (
+        <>
+            {preference?.enabled && evening?.answer && <AnsweredNotice answer={evening.answer} />}
+            {followUp && <MorningFollowUp date={date} previous={previous} />}
+            {nudges?.preference.enabled && !eveningStarted && (
+                <>
+                    {(nudges.morning || new Date().getHours() < MORNING_ENDS_HOUR) && <MorningPick state={nudges} />}
+                    <NudgeCard state={nudges} />
+                </>
+            )}
+        </>
+    );
     return <LaborHome modeSwitch={modeSwitch} notice={notice} />;
 }
 

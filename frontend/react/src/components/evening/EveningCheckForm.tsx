@@ -1,4 +1,4 @@
-import { FormEvent, useRef, useState } from 'react';
+import { FormEvent, useState, useSyncExternalStore } from 'react';
 import { Alert, Box, Button, Chip, Stack, TextField, Typography } from '@mui/material';
 import { addDays, format, parseISO } from 'date-fns';
 import { useGlobalTasks } from '../../hooks/useGlobalTasks';
@@ -22,7 +22,7 @@ const SMALL_WIN_MINUTES = 20;
 
 type Save = (updates: Partial<EveningEntry>, before?: () => Promise<void>) => Promise<void>;
 
-function StressfulStep({ evening, saving, save }: { evening: EveningEntry | null; saving: boolean; save: Save }) {
+function StressfulStep({ evening, save }: { evening: EveningEntry | null; save: Save }) {
     const [note, setNote] = useState(evening?.parkedNote ?? '');
     const [unwind, setUnwind] = useState(evening?.unwind ?? null);
     const submit = (event: FormEvent) => {
@@ -54,12 +54,12 @@ function StressfulStep({ evening, saving, save }: { evening: EveningEntry | null
                     ))}
                 </Box>
             </Box>
-            <Button type="submit" variant="contained" disabled={saving} sx={{ alignSelf: 'flex-end' }}>Close the day</Button>
+            <Button type="submit" variant="contained" sx={{ alignSelf: 'flex-end' }}>Close the day</Button>
         </Stack>
     );
 }
 
-function MissedStep({ date, saving, save }: { date: string; saving: boolean; save: Save }) {
+function MissedStep({ date, save }: { date: string; save: Save }) {
     const [thing, setThing] = useState('');
     const defaultTaskTime = useDefaultTaskTime();
     const [time, setTime] = useState(defaultTaskTime);
@@ -67,14 +67,11 @@ function MissedStep({ date, saving, save }: { date: string; saving: boolean; sav
         thing: thing.trim() ? '' : 'Write the one thing first',
         time: time ? '' : 'Pick a time',
     });
-    const { addTaskToState } = useGlobalTasks();
-    // Kept so that retrying a failed save does not plan the thing twice.
-    const planned = useRef<string | null>(null);
+    // Home's task set is enough to add one task; asking for every task would load them all.
+    const { addTaskToState } = useGlobalTasks({ homeMode: true });
 
     const plan = async (choice: OneThingPlan) => {
         const name = thing.trim();
-        const key = `${choice}:${name}:${time}`;
-        if (planned.current === key) return;
         if (choice === 'NOW') {
             const targetEndAt = new Date(Date.now() + SMALL_WIN_MINUTES * 60_000).toISOString();
             await activityTimerStore.start({ title: name, targetEndAt });
@@ -84,7 +81,6 @@ function MissedStep({ date, saving, save }: { date: string; saving: boolean; sav
             addTaskToState(await taskService.createTask({ name, description: '', tag: '', importance: 0, scheduledPerformDateTime }));
             plannedNotice.show(plannedForTomorrowText(name, scheduledPerformDateTime));
         }
-        planned.current = key;
     };
     const choose = (choice: OneThingPlan) => {
         if (!touchAll()) return;
@@ -106,8 +102,8 @@ function MissedStep({ date, saving, save }: { date: string; saving: boolean; sav
             <AppTimeField label="Tomorrow at" value={time} onChange={setTime} clearable={false}
                           error={Boolean(errorFor('time'))} helperText={errorFor('time')} />
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 1 }}>
-                <Button onClick={() => choose('NOW')} disabled={saving}>{SMALL_WIN_MINUTES} minutes now</Button>
-                <Button type="submit" variant="contained" disabled={saving}>Plan it for tomorrow</Button>
+                <Button onClick={() => choose('NOW')}>{SMALL_WIN_MINUTES} minutes now</Button>
+                <Button type="submit" variant="contained">Plan it for tomorrow</Button>
             </Box>
         </Stack>
     );
@@ -120,22 +116,19 @@ export function EveningCheckForm({ date, evening, onDone }: {
     onDone: () => void;
 }) {
     const [step, setStep] = useState<EveningAnswer | null>(null);
-    const [saving, setSaving] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const failure = useSyncExternalStore(eveningStore.subscribe, () => eveningStore.snapshot().checkFailure);
 
+    // Closes at once and saves behind it, so the next thing never waits on the network; a failure
+    // brings the question back saying so.
     const save = async (updates: Partial<EveningEntry>, before?: () => Promise<void>) => {
-        setSaving(true);
-        setError(null);
+        onDone();
         try {
             await before?.();
             // A parked note outlives a changed answer; only the stressful step edits it.
             await eveningStore.save(date, { unwind: null, oneThing: null, oneThingPlan: null, ...updates });
-            onDone();
         } catch (saveError) {
             console.error('Could not close the day:', saveError);
-            setError('Could not save this right now. Try again.');
-        } finally {
-            setSaving(false);
+            eveningStore.reportCheckFailure('Could not save this right now. Try again.');
         }
     };
     const choose = (answer: EveningAnswer) => {
@@ -145,20 +138,20 @@ export function EveningCheckForm({ date, evening, onDone }: {
 
     return (
         <Stack spacing={2} sx={{ pt: 0.5 }}>
-            {error && <Alert severity="warning">{error}</Alert>}
+            {failure && <Alert severity="warning">{failure}</Alert>}
             {evening?.oneThingPlan === 'TOMORROW' && (
                 <Typography variant="body2" color="text.secondary">
                     “{evening.oneThing}” stays planned for tomorrow, whatever you pick.
                 </Typography>
             )}
             {step === null && ANSWERS.map(({ answer, label }, index) => (
-                <Button key={answer} variant="outlined" autoFocus={index === 0} disabled={saving}
+                <Button key={answer} variant="outlined" autoFocus={index === 0}
                         onClick={() => choose(answer)} sx={{ py: 1.25, textTransform: 'none' }}>
                     {label}
                 </Button>
             ))}
-            {step === 'STRESSFUL' && <StressfulStep evening={evening} saving={saving} save={save} />}
-            {step === 'MISSED' && <MissedStep date={date} saving={saving} save={save} />}
+            {step === 'STRESSFUL' && <StressfulStep evening={evening} save={save} />}
+            {step === 'MISSED' && <MissedStep date={date} save={save} />}
         </Stack>
     );
 }

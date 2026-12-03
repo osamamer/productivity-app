@@ -1,10 +1,10 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeEvent, makeTask } from '../../test/fakeBackend';
 import { renderPage } from '../../test/renderPage';
-import { API } from '../../test/server';
+import { API, server } from '../../test/server';
 import type { CalendarEvent } from '../../types/CalendarEvent';
 import { EMPTY_EVENING, type EveningEntry } from '../../types/Evening';
 
@@ -14,6 +14,11 @@ const TODAY = '2026-11-26';
 const OPENS_BY_ITSELF = { timeout: 10_000 };
 
 beforeEach(() => window.localStorage.clear());
+
+/** As if Leisure or Labor had already been picked on this evening's welcome. */
+function chooseForTheEvening(mode: 'leisure' | 'labor') {
+    window.localStorage.setItem('claritard:evening-home', JSON.stringify({ date: TODAY, mode, landingSeen: false }));
+}
 afterEach(() => vi.useRealTimers());
 
 /** Home with the day-end question beside it, as in the app, and an evening from 20:30 to midnight. */
@@ -78,26 +83,38 @@ describe('Evening', () => {
         expect(await screen.findByText('“Guitar” is planned for tomorrow at 10:00.')).toBeInTheDocument();
     });
 
-    it('puts tasks away in the evening and brings them back on request', async () => {
+    it('asks once, when the evening starts, whether to go to leisure or labor, and keeps the choice', async () => {
         const user = userEvent.setup();
         await renderEvening('21:00');
 
         await screen.findByText('This time is yours');
         expect(screen.queryByText('Write report')).not.toBeInTheDocument();
 
-        await user.click(screen.getByRole('button', { name: 'Show my tasks' }));
+        await user.click(screen.getByRole('button', { name: 'Labor' }));
         expect(await screen.findByText('Write report')).toBeInTheDocument();
+        expect(screen.queryByText('This time is yours')).not.toBeInTheDocument();
+        expect(JSON.parse(window.localStorage.getItem('claritard:evening-home') ?? '{}')).toMatchObject({ date: TODAY, mode: 'labor' });
     });
 
-    it('offers a soft landing before bedtime', async () => {
+    it('opens on the side picked earlier in the evening, without asking again', async () => {
+        chooseForTheEvening('leisure');
+        await renderEvening('21:30');
+
+        expect(await screen.findByLabelText('Add an activity')).toBeInTheDocument();
+        expect(screen.queryByText('This time is yours')).not.toBeInTheDocument();
+        expect(screen.queryByText('Write report')).not.toBeInTheDocument();
+    });
+
+    it('asks once about bedtime, then goes back to the side picked', async () => {
         const user = userEvent.setup();
+        chooseForTheEvening('labor');
         const { saved } = await renderEvening('23:15');
 
         await screen.findByText('You’ve had 2 h 45 min to yourself');
         await user.click(screen.getByRole('button', { name: 'A little longer' }));
 
-        expect(await screen.findByText('Enjoy it')).toBeInTheDocument();
-        expect(saved[TODAY].landing).toBe('LONGER');
+        expect(await screen.findByText('Write report')).toBeInTheDocument();
+        await waitFor(() => expect(saved[TODAY].landing).toBe('LONGER'));
     });
 
     it('lets an answer be changed before the evening starts and keeps the parked note', async () => {
@@ -115,6 +132,7 @@ describe('Evening', () => {
 
     it('lets an answer be changed during the evening, saying what stays planned', async () => {
         const user = userEvent.setup();
+        chooseForTheEvening('labor');
         const { saved } = await renderEvening('21:00', {
             evening: { ...EMPTY_EVENING, answer: 'MISSED', oneThing: 'Guitar', oneThingPlan: 'TOMORROW' },
         });
@@ -123,8 +141,24 @@ describe('Evening', () => {
         expect(await screen.findByText('“Guitar” stays planned for tomorrow, whatever you pick.')).toBeInTheDocument();
         await user.click(screen.getByRole('button', { name: 'I’m out tonight' }));
 
-        expect(await screen.findByText('Out tonight')).toBeInTheDocument();
-        expect(saved[TODAY].answer).toBe('OUT');
+        expect(await screen.findByText('You’re out tonight, so the evening stays quiet.')).toBeInTheDocument();
+        await waitFor(() => expect(saved[TODAY].answer).toBe('OUT'));
+    });
+
+    it('closes the question at once and brings it back if the answer could not be saved', async () => {
+        const user = userEvent.setup();
+        await renderEvening('20:05');
+        // A slow server that then fails: the question must not wait for it.
+        server.use(http.put(`${API}/api/v1/evenings/:date`, async () => {
+            await delay(2000);
+            return new HttpResponse(null, { status: 500 });
+        }));
+
+        await user.click(await screen.findByRole('button', { name: 'Good' }, OPENS_BY_ITSELF));
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Good' })).not.toBeInTheDocument(), { timeout: 1500 });
+
+        expect(await screen.findByText('Could not save this right now. Try again.', {}, { timeout: 5000 })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Good' })).toBeInTheDocument();
     });
 
     it('turns "out tonight" on by itself when the calendar runs past bedtime', async () => {
