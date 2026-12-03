@@ -166,7 +166,8 @@ keep_as_update_base() {
 
 main() {
     local commit
-    commit="$(git_ rev-parse --verify "${1:-HEAD}^{commit}")"
+    # Plain git, not git_: in a worktree, the shared git directory's HEAD is the main checkout's.
+    commit="$(git rev-parse --verify "${1:-HEAD}^{commit}")"
     if ! on_master "$commit"; then
         echo "$commit is not on master; only master commits are released with this version." >&2
         exit 1
