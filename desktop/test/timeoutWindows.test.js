@@ -252,7 +252,7 @@ test('the compositor pauses and resumes an auto-close session with the same rema
         windows.showing = true;
         timing.windowsChanged();
         await waitFor(() => timing.status(session.identity).state === 'running');
-        assert.ok(timing.status(session.identity).deadline - Date.now() > paused.remainingMs - 100);
+        assert.equal(readAppSession(paths, session.id).remainingMs, paused.remainingMs);
     } finally {
         if (session) timing.forget(session.identity);
         cleanup();

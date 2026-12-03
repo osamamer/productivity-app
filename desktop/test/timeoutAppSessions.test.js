@@ -106,8 +106,9 @@ test('closing freezes a timed app past its original deadline and reopening conti
 
         const second = open();
         await waitFor(() => shown.has(session.id));
-        assert.deepEqual(readAppSession(paths, session.id).processes.map(proc => proc.pid), [second.pid]);
-        assert.ok(timing.status(identity).deadline - Date.now() > 1500, 'the reopened app gets its saved budget');
+        const reopened = readAppSession(paths, session.id);
+        assert.deepEqual(reopened.processes.map(proc => proc.pid), [second.pid]);
+        assert.equal(reopened.remainingMs, closed.remainingMs, 'the reopened app gets its saved budget');
         await exited(second);
         assert.equal(readAppSession(paths, session.id), null, 'the resumed session ends once its budget is used');
     } finally {
