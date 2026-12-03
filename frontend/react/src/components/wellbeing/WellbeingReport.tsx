@@ -4,7 +4,7 @@ import { desktopUsage } from '../../services/desktop';
 import { useScreenTime } from '../day/useScreenTime';
 import { PlanVsTimedReport } from './PlanVsTimedReport';
 import { ScreenTimeReport } from './ScreenTimeReport';
-import { REPORT_PERIODS, type ReportPeriod } from './screenTimeReport';
+import { REPORT_PERIODS, type ReportPeriod } from './screenTimeReportData';
 
 /** The report tab: one period for planned-and-timed and, on the desktop, screen time. */
 export function WellbeingReport() {

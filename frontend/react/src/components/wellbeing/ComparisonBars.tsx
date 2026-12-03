@@ -2,7 +2,7 @@ import { Box, Stack, Tooltip, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { formatScreenDuration } from '../day/screenTimeText';
 import { ComparisonBucket } from './planVsTimed';
-import { bucketLabel, bucketTitle } from './screenTimeReport';
+import { bucketLabel, bucketTitle } from './screenTimeReportData';
 
 const CHART_HEIGHT = 160;
 const MAX_X_LABELS = 12;

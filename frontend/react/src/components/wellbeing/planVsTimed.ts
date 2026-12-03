@@ -1,7 +1,7 @@
 // Pure rules for "planned and timed": how much time chunks set aside for each activity, and how
 // much was actually timed, over a report window. Times are epoch milliseconds.
 import { type ActivitySession, sessionElapsedMs } from '../../types/ActivitySession.ts';
-import { reportBuckets, type ReportBucket, type ReportPeriod, type ReportWindow } from './screenTimeReport.ts';
+import { reportBuckets, type ReportBucket, type ReportPeriod, type ReportWindow } from './screenTimeReportData.ts';
 
 export interface Span {
     // Null for a timer that was not for any activity; planned spans always have one.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bucketDays, reportAppTimes, reportSummary, reportWindow } from '../src/components/wellbeing/screenTimeReport.ts';
+import { bucketDays, reportAppTimes, reportSummary, reportWindow } from '../src/components/wellbeing/screenTimeReportData.ts';
 
 const HOUR = 3_600_000;
 const now = new Date(2026, 10, 18, 15, 30);

@@ -1,6 +1,6 @@
 import { Box, Stack, Tooltip, Typography } from '@mui/material';
 import { formatScreenDuration } from '../day/screenTimeText';
-import { bucketLabel, bucketTitle, type ReportBucket } from './screenTimeReport';
+import { bucketLabel, bucketTitle, type ReportBucket } from './screenTimeReportData';
 
 const CHART_HEIGHT = 180;
 const MAX_X_LABELS = 12;

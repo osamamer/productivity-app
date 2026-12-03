@@ -3,7 +3,7 @@ import { Avatar, Box, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import LanguageRoundedIcon from '@mui/icons-material/LanguageRounded';
 import { desktopTimeouts, type BoundaryCountdown, type DesktopTimeouts, type TimedApp } from '../../services/desktop';
-import { countdownClock, countdownIcon, fractionLeft, secondsLeft, URGENT_SECONDS } from './boundaryCountdowns';
+import { countdownClock, countdownIcon, fractionLeft, secondsLeft, URGENT_SECONDS } from './countdownFormatting';
 
 const RING_SIZE = 34;
 const RING_STROKE = 2.5;
