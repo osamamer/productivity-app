@@ -79,7 +79,7 @@ export function boundaryStatusRows(state: Pick<TimeoutState, 'apps' | 'urls' | '
         return {
             key: `site:${site.url}`,
             name: displayUrl(site.url),
-            icon: null,
+            icon: site.icon ?? null,
             daily: daily(site.dailyLimitSeconds, site.usedTodaySeconds),
             session: open ? 'Firefox closes in' : 'Not open',
             clock: open ? formatClock((deadline - now) / 1000) : null,

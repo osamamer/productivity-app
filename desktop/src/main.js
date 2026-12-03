@@ -128,6 +128,7 @@ function startApp() {
         onIdleChange: () => {
             if (!startingTimeouts) quitIfOnlyTimeoutsAreIdle();
         },
+        mayFetchIcons: () => runtime?.mode === 'cloud',
         onStatusChange: () => {
             const sender = appWindow?.content.webContents;
             if (sender && !sender.isDestroyed() && isMainAppPage(sender)) sender.send('timeouts:status-changed');

@@ -7,6 +7,8 @@ const { normalizeUrl } = require('./core/urls');
 const { Launchers, OWN_DESKTOP_IDS } = require('./core/launchers');
 const { installedLaunchers } = require('./core/installedApps');
 const { iconDataUrl } = require('./core/icons');
+const { shrinkIcon } = require('./shrinkIcon');
+const { SiteIcons } = require('./siteIcons');
 const { launchOriginal, spawnDetached } = require('./core/launchOriginal');
 const { activeSession, expireBrowser, readSession, urlSecondsToday } = require('./core/browserSession');
 const { appUsageToday, entryProgram } = require('./core/appDailyLimits');
@@ -42,7 +44,7 @@ function sanitizeAppearance(input) {
  * this computer.
  */
 class TimeoutService {
-    constructor({ command, extensionDir, notify, onIdleChange, onStatusChange }) {
+    constructor({ command, extensionDir, notify, onIdleChange, onStatusChange, mayFetchIcons }) {
         this.paths = timeoutPaths();
         this.command = command;
         this.extensionDir = extensionDir;
@@ -51,6 +53,7 @@ class TimeoutService {
         this.launchers = new Launchers({ paths: this.paths, selfCommand: command });
         this.countdowns = new Map();
         this.iconCache = new Map();
+        this.siteIcons = new SiteIcons({ file: this.paths.siteIconsFile, mayFetch: mayFetchIcons, onChange: onStatusChange });
         this.popups = new ClosingPopups();
         this.countdownDisplay = new CountdownDisplay({ popups: this.popups, notify, mode: () => this.countdownDisplayMode() });
         this.windows = new WindowControl({
@@ -237,7 +240,7 @@ class TimeoutService {
     // ---- What the Boundaries page asks for ----
 
     icon(name) {
-        if (!this.iconCache.has(name)) this.iconCache.set(name, iconDataUrl(name));
+        if (!this.iconCache.has(name)) this.iconCache.set(name, iconDataUrl(name, { shrink: shrinkIcon }));
         return this.iconCache.get(name);
     }
 
@@ -273,11 +276,13 @@ class TimeoutService {
             };
         });
         const current = readSession(this.paths);
+        this.siteIcons.keepOnly(Object.keys(config.urls));
         const urls = Object.entries(config.urls)
             .sort(([a], [b]) => a.localeCompare(b))
             .map(([url, rule]) => ({
                 url,
                 ...rule,
+                icon: this.siteIcons.get(url),
                 dailyLimitSeconds: rule.dailyLimitSeconds ?? 0,
                 usedTodaySeconds: Math.round(urlSecondsToday(this.paths, url, current)),
                 opensToday: opens.urls[url] ?? 0,

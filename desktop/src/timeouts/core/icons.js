@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { themedIconFile } = require('./iconThemes');
 
 const SIZES = ['48x48', '64x64', '96x96', '128x128', '256x256', 'scalable', '32x32', '512x512'];
 const EXTENSIONS = ['.png', '.svg'];
@@ -14,8 +15,8 @@ function iconRoots(env = process.env) {
 }
 
 /**
- * A file for a launcher's `Icon=` value, looked up in the hicolor theme and pixmaps only.
- * Limitation: themed icons that exist only in the user's icon theme are not found.
+ * A file for a launcher's `Icon=` value: the hicolor theme and pixmaps first, where apps install
+ * their own icon, then the desktop's icon themes for generic names like `utilities-terminal`.
  */
 function findIconFile(icon, env = process.env) {
     if (!icon) return null;
@@ -32,20 +33,24 @@ function findIconFile(icon, env = process.env) {
             if (fs.existsSync(candidate)) return candidate;
         }
     }
-    return null;
+    return themedIconFile(icon, iconRoots(env), env);
 }
 
-/** A `data:` URL the settings page can show, or null when there is no usable icon. */
-function iconDataUrl(icon, env = process.env) {
+/**
+ * A `data:` URL the settings page can show, or null when there is no usable icon. `shrink` turns a
+ * PNG file over the size limit into a smaller data URL; without it such icons are left out.
+ */
+function iconDataUrl(icon, { env = process.env, shrink = () => null } = {}) {
     const file = findIconFile(icon, env);
     if (!file) return null;
     const extension = path.extname(file).toLowerCase();
     if (!EXTENSIONS.includes(extension)) return null;
     try {
-        if (fs.statSync(file).size > MAX_ICON_BYTES) return null;
+        if (fs.statSync(file).size > MAX_ICON_BYTES) return extension === '.png' ? shrink(file) : null;
         const type = extension === '.svg' ? 'image/svg+xml' : 'image/png';
         return `data:${type};base64,${fs.readFileSync(file).toString('base64')}`;
-    } catch {
+    } catch (error) {
+        console.error(`Could not read the icon ${file}:`, error);
         return null;
     }
 }

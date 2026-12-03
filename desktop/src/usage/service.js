@@ -8,6 +8,7 @@ const { describeApp } = require('./core/apps');
 const { mergeIntervals, dropBriefVisits, dailyAppTotals } = require('./core/segments');
 const { installedLaunchers } = require('../timeouts/core/installedApps');
 const { iconDataUrl } = require('../timeouts/core/icons');
+const { shrinkIcon } = require('../timeouts/shrinkIcon');
 const { UNSUPPORTED_DESKTOP } = require('./core/desktop');
 const { createFocusWatcher, startIdleMonitor } = require('./desktopBackends');
 const { WaylandDisplayMonitor } = require('./waylandDisplays');
@@ -297,7 +298,7 @@ class UsageService {
             this.launchersLoadedAt = Date.now();
         }
         const iconFor = name => {
-            if (!this.iconCache.has(name)) this.iconCache.set(name, iconDataUrl(name));
+            if (!this.iconCache.has(name)) this.iconCache.set(name, iconDataUrl(name, { shrink: shrinkIcon }));
             return this.iconCache.get(name);
         };
         return Object.fromEntries([...appIds].map(id => [id, describeApp(id, this.launchers, iconFor)]));

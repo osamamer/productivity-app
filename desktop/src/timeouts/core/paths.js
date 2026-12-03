@@ -23,6 +23,7 @@ function timeoutPaths(env = process.env) {
         browserLockFile: path.join(stateDir, 'browser-session.lock'),
         dailyUsageFile: path.join(stateDir, 'daily-usage.json'),
         dailyUsageLockFile: path.join(stateDir, 'daily-usage.lock'),
+        siteIconsFile: path.join(stateDir, 'site-icons.json'),
         passwordFile: path.join(stateDir, 'password.json'),
         browserHostDir: path.join(stateDir, 'browser-host'),
         launchCommandFile: path.join(stateDir, 'browser-host', 'launch.json'),

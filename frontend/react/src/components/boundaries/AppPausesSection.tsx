@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import {
-    Avatar, Box, InputAdornment, List, ListItemAvatar, ListItemButton, ListItemText, Paper, TextField, Typography,
+    Box, InputAdornment, List, ListItemAvatar, ListItemButton, ListItemText, Paper, TextField, Typography,
 } from '@mui/material';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import HourglassTopRoundedIcon from '@mui/icons-material/HourglassTopRounded';
 import type { DesktopTimeouts, TimedApp } from '../../services/desktop';
 import { AppPauseEditor } from './AppPauseEditor';
 import { describeAppPause } from './boundaryText';
+import { BoundaryIcon } from './BoundaryIcon';
 import { BoundarySectionHeader } from './BoundarySection';
 import { sectionPaperSx } from './boundaryStyles';
 
@@ -63,9 +64,7 @@ export function AppPausesSection({ apps, timeouts, locked, windowControl, onChan
                                 sx={{ borderRadius: 1.5, mx: 0.5, '&.Mui-selected': { bgcolor: 'action.selected' } }}
                             >
                                 <ListItemAvatar sx={{ minWidth: 44 }}>
-                                    <Avatar variant="rounded" src={app.icon ?? undefined} alt="" sx={{ width: 30, height: 30, bgcolor: 'action.hover', color: 'text.secondary', fontSize: 14, borderRadius: 1.5 }}>
-                                        {app.name.slice(0, 1)}
-                                    </Avatar>
+                                    <BoundaryIcon kind="app" name={app.name} icon={app.icon} />
                                 </ListItemAvatar>
                                 <ListItemText
                                     primary={app.name}

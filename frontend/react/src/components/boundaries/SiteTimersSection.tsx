@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import {
-    Box, Button, Chip, IconButton, List, ListItem, ListItemButton, ListItemText, Paper, TextField, Typography,
+    Box, Button, Chip, IconButton, List, ListItem, ListItemAvatar, ListItemButton, ListItemText, Paper, TextField, Typography,
 } from '@mui/material';
 import PublicRoundedIcon from '@mui/icons-material/PublicRounded';
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import { AppNumberField } from '../input/AppNumberField';
 import type { DesktopTimeouts, SiteTimer, TimeoutState } from '../../services/desktop';
 import { DEFAULT_PAUSE_MESSAGE, describeSiteTimer, displayUrl, parseWholeNumber } from './boundaryText';
+import { BoundaryIcon } from './BoundaryIcon';
 import { BoundarySectionHeader } from './BoundarySection';
 import { sectionPaperSx } from './boundaryStyles';
 import { FirefoxSetup } from './FirefoxSetup';
@@ -124,6 +125,9 @@ export function SiteTimersSection({ urls, browser, timeouts, locked, onChanged, 
                                     onClick={() => setDraft(draftFor(timer))}
                                     sx={{ borderRadius: 1.5, mx: 0.5, '&.Mui-selected': { bgcolor: 'action.selected' } }}
                                 >
+                                    <ListItemAvatar sx={{ minWidth: 44 }}>
+                                        <BoundaryIcon kind="site" name={displayUrl(timer.url)} icon={timer.icon} />
+                                    </ListItemAvatar>
                                     <ListItemText
                                         primary={displayUrl(timer.url)}
                                         secondary={browser.unlockedUrls.includes(timer.url) ? 'Open in this Firefox session' : describeSiteTimer(timer)}

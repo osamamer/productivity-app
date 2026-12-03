@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Avatar, Box, LinearProgress, Paper, Typography } from '@mui/material';
+import { Box, LinearProgress, Paper, Typography } from '@mui/material';
 import InsightsRoundedIcon from '@mui/icons-material/InsightsRounded';
-import LanguageRoundedIcon from '@mui/icons-material/LanguageRounded';
 import type { TimeoutState } from '../../services/desktop';
+import { BOUNDARY_ICON_SIZE, BoundaryIcon } from './BoundaryIcon';
 import { BoundarySectionHeader } from './BoundarySection';
 import { sectionPaperSx } from './boundaryStyles';
 import { boundaryStatusRows, type BoundaryStatusRow } from './boundaryStatus';
@@ -13,10 +13,9 @@ const TICK_MS = 1000;
 const WIDE = '@container (min-width: 760px)';
 // Rows share the list's columns (subgrid), so each column lines up whatever its text says.
 const STATUS_COLUMNS = 'minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(180px, 1fr) minmax(80px, max-content)';
-const ICON_SIZE = 30;
 const ICON_GAP = 12;
 // Narrow rows stack under the name instead of under the icon.
-const cellSx = { minWidth: 0, pl: `${ICON_SIZE + ICON_GAP}px`, [WIDE]: { pl: 0 } } as const;
+const cellSx = { minWidth: 0, pl: `${BOUNDARY_ICON_SIZE + ICON_GAP}px`, [WIDE]: { pl: 0 } } as const;
 
 /** Where every limited app and site stands today: time left, the running session, opens. */
 export function BoundaryStatusSection({ state }: { state: TimeoutState }) {
@@ -78,9 +77,7 @@ function StatusRow({ row }: { row: BoundaryStatusRow }) {
             }}
         >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: `${ICON_GAP}px`, minWidth: 0 }}>
-                <Avatar variant="rounded" src={row.icon ?? undefined} alt="" sx={{ width: ICON_SIZE, height: ICON_SIZE, bgcolor: 'action.hover', color: 'text.secondary', fontSize: 14, borderRadius: 1.5 }}>
-                    {row.key.startsWith('site:') ? <LanguageRoundedIcon fontSize="small" /> : row.name.slice(0, 1)}
-                </Avatar>
+                <BoundaryIcon kind={row.key.startsWith('site:') ? 'site' : 'app'} name={row.name} icon={row.icon} />
                 <Typography fontWeight={600} noWrap title={row.name}>{row.name}</Typography>
             </Box>
             <Box sx={cellSx}>

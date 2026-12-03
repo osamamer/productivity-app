@@ -156,6 +156,10 @@ computer, in local and cloud mode alike. It replaces the separate App Timeout to
   (`src/timeouts/kwin/claritard-windows.js`) reports which windows are minimized to the
   `app.claritard.Windows` D-Bus service, and one-off scripts do the minimizing
   (`src/timeouts/windowControl.js`). On GNOME and X11 desktops all time counts and apps are quit.
+- **Icons.** App icons come from the launcher's `Icon=` (hicolor, pixmaps, then the desktop's icon
+  themes, `core/iconThemes.js`). Site icons are fetched from each timed site itself, without cookies
+  or an icon service, and kept in `site-icons.json` (`siteIcons.js`). Only cloud mode fetches them;
+  local mode makes no internet requests, so it shows a globe for sites it has no icon for yet.
 - **Time left: window or notifications.** A Boundaries setting (no password, `countdownDisplay` in
   `timeouts.json`) chooses the small "closes in" window or one system notification saying when the
   app closes, sent again only if the deadline moves (`src/timeouts/countdownDisplay.js`). The one

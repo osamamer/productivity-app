@@ -65,6 +65,8 @@ export interface SiteTimer {
     usedTodaySeconds?: number;
     // Firefox sessions the site was opened in today. Absent in older desktop builds.
     opensToday?: number;
+    // Null until the site's own icon was fetched (cloud mode only). Absent in older desktop builds.
+    icon?: string | null;
 }
 
 // Boundaries change only after the password and a short wait. Times are epoch ms; 0 while locked.
@@ -113,7 +115,7 @@ export interface DesktopTimeouts {
     saveApp: (appId: string, settings: AppPauseSettings) => Promise<void>;
     removeApp: (appId: string) => Promise<void>;
     // Returns the normalized URL the timer was saved under.
-    saveUrl: (previousUrl: string | null, url: string, settings: Omit<SiteTimer, 'url' | 'usedTodaySeconds' | 'opensToday'>) => Promise<string>;
+    saveUrl: (previousUrl: string | null, url: string, settings: Omit<SiteTimer, 'url' | 'usedTodaySeconds' | 'opensToday' | 'icon'>) => Promise<string>;
     removeUrl: (url: string) => Promise<void>;
     // Absent in desktop builds that predate the Boundaries password. unlockEditing rejects a wrong password.
     editStatus?: () => Promise<BoundaryEditStatus>;
