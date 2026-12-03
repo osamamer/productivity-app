@@ -388,7 +388,7 @@ export default function TodayScreen() {
   const [selected, setSelected] = useState<Task | null>(null);
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
-  const { collapsedGroupIds, groupMoving, toggleGroup } = useTaskGroupCollapse();
+  const { collapsedGroupIds, movingGroups, toggleGroup } = useTaskGroupCollapse();
   const [groupComposerOpen, setGroupComposerOpen] = useState(false);
   const [editingGroup, setEditingGroup] = useState<TaskGroup | null>(null);
   const [groupTaskComposer, setGroupTaskComposer] = useState<TaskGroup | null>(null);
@@ -846,7 +846,7 @@ export default function TodayScreen() {
   }
 
   return (
-    <GroupCollapseContext.Provider value={groupMoving}>
+    <GroupCollapseContext.Provider value={movingGroups}>
     <Screen
       contentStyle={{ paddingTop: 12 }}
       refreshing={pullRefreshing}
@@ -895,7 +895,7 @@ export default function TodayScreen() {
                 ? draggedTaskId === item.task.taskId
                 : draggedGroupId === item.group.groupId;
               return (
-              <RowMotion key={itemKey} leaving={isLeaving(itemKey)} style={rowDragged && styles.draggedRow}>
+              <RowMotion key={itemKey} groupId={item.kind === 'group' ? item.group.groupId : undefined} leaving={isLeaving(itemKey)} style={rowDragged && styles.draggedRow}>
               {item.kind === 'task' ? (
               <TaskRow
                 task={item.task}
@@ -1001,7 +1001,7 @@ export default function TodayScreen() {
                   </SilentPressable>
                 )}
               >
-                <Collapsible expanded={!collapsedGroupIds.has(item.group.groupId)}>
+                <Collapsible groupId={item.group.groupId} expanded={!collapsedGroupIds.has(item.group.groupId)}>
                   <View
                     style={[
                       styles.groupTasks,

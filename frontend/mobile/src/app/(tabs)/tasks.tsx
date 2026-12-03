@@ -110,7 +110,7 @@ export default function TasksScreen() {
   const [selected, setSelected] = useState<Task | null>(null);
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
-  const { collapsedGroupIds, groupMoving, toggleGroup } = useTaskGroupCollapse();
+  const { collapsedGroupIds, movingGroups, toggleGroup } = useTaskGroupCollapse();
   const [bulkActionLoading, setBulkActionLoading] = useState(false);
   const [bulkDateOpen, setBulkDateOpen] = useState(false);
   const [bulkDateSaving, setBulkDateSaving] = useState(false);
@@ -311,7 +311,7 @@ export default function TasksScreen() {
 
   function renderListItems(tasks: Task[]) {
     return buildTaskListItems(tasks, groups).map(item => item.kind === 'task' ? renderTask(item.task) : (
-      <RowMotion key={item.group.groupId}>
+      <RowMotion key={item.group.groupId} groupId={item.group.groupId}>
       <View
         style={[styles.group, { borderWidth: selectedGroupIdSet.has(item.group.groupId) ? 2 : 0, borderColor: selectedGroupIdSet.has(item.group.groupId) ? colors.accent : colors.border, backgroundColor: 'transparent' }]}
       >
@@ -352,7 +352,7 @@ export default function TasksScreen() {
             />
           </SilentPressable>
         </SilentPressable>
-        <Collapsible expanded={!collapsedGroupIds.has(item.group.groupId)}>
+        <Collapsible groupId={item.group.groupId} expanded={!collapsedGroupIds.has(item.group.groupId)}>
           <View style={[styles.groupTasks, { borderLeftColor: colors.border }]}>
             {item.tasks.map((task, index) => renderTask(
               task,
@@ -388,7 +388,7 @@ export default function TasksScreen() {
   }
 
   return (
-    <GroupCollapseContext.Provider value={groupMoving}>
+    <GroupCollapseContext.Provider value={movingGroups}>
     <Screen
       overlay={(
         <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
