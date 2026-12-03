@@ -5,7 +5,7 @@ const { readDailyUsage, remainingSeconds } = require('./dailyUsage');
 
 /** The program a configured launcher starts, and the key its daily usage is counted under. */
 function entryProgram(entry) {
-    const target = appTarget(fs.readFileSync(entry.backup, 'utf8'));
+    const target = entry.executable ? { executable: entry.executable } : appTarget(fs.readFileSync(entry.backup, 'utf8'));
     return { target, identity: targetIdentity(target) };
 }
 

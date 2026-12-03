@@ -134,7 +134,7 @@
             <groupId>io.zonky.test</groupId>
             <artifactId>embedded-postgres</artifactId>
             <version>2.1.0</version>
-            <!-- The desktop build targets Linux x86-64 only; other platforms' binaries would only bloat the JAR. -->
+            <!-- Ship the Windows binaries only in the Windows desktop build. -->
             <exclusions>
                 <exclusion>
                     <groupId>io.zonky.test.postgres</groupId>
@@ -151,6 +151,21 @@
             </exclusions>
         </dependency>
     </dependencies>
+
+    <profiles>
+        <profile>
+            <id>desktop-windows</id>
+            <dependencies>
+                <dependency>
+                    <groupId>io.zonky.test.postgres</groupId>
+                    <artifactId>embedded-postgres-binaries-windows-amd64</artifactId>
+                    <!-- Match the binaries selected by embedded-postgres 2.1.0. -->
+                    <version>14.15.0</version>
+                    <scope>runtime</scope>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
 
     <dependencyManagement>
         <dependencies>

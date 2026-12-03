@@ -1,6 +1,7 @@
 const { dialog, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { createServer } = require('node:net');
 const { timeoutPaths } = require('./core/paths');
 const { appSettings, urlSettings, countdownDisplay } = require('./core/config');
 const { normalizeUrl } = require('./core/urls');
@@ -21,6 +22,21 @@ const { AppSessionMonitor, BrowserSessionMonitor } = require('./sessionMonitors'
 const { DailyLimitMonitor } = require('./dailyLimitMonitor');
 const { CountdownDisplay } = require('./countdownDisplay');
 const { WindowControl } = require('./windowControl');
+const { WindowsWindowControl } = require('./windowsWindowControl');
+const { WindowsLaunchers } = require('./windowsLaunchers');
+const { observe, processesFor } = require('../platform/windows');
+
+const isWindows = process.platform === 'win32';
+
+function openOriginal(backup, options) {
+    if (!isWindows) {
+        launchOriginal(backup, options);
+        return;
+    }
+    void shell.openPath(backup).then(error => {
+        if (error) dialog.showErrorBox('Claritard', error);
+    }).catch(error => dialog.showErrorBox('Claritard', error.message));
+}
 
 const MAX_DELAY_SECONDS = 86400;
 /** Backstop for launcher changes the folder watch misses (e.g. a package update in /usr/share). */
@@ -50,15 +66,19 @@ class TimeoutService {
         this.extensionDir = extensionDir;
         this.notify = notify;
         this.onIdleChange = onIdleChange;
-        this.launchers = new Launchers({ paths: this.paths, selfCommand: command });
+        const LauncherManager = isWindows ? WindowsLaunchers : Launchers;
+        this.launchers = new LauncherManager({ paths: this.paths, selfCommand: command });
         this.countdowns = new Map();
+        this.lastWindowsAppProcesses = new Map();
         this.iconCache = new Map();
         this.siteIcons = new SiteIcons({ file: this.paths.siteIconsFile, mayFetch: mayFetchIcons, onChange: onStatusChange });
         this.countdownDisplay = new CountdownDisplay({ notify, mode: () => this.countdownDisplayMode(), onChange: onStatusChange });
-        this.windows = new WindowControl({
+        const DesktopWindows = isWindows ? WindowsWindowControl : WindowControl;
+        this.windows = new DesktopWindows({
             stateDir: this.paths.stateDir,
             onChange: () => {
                 this.appSessions.windowsChanged();
+                if (isWindows && this.windows.available) this.startObservedAppTimers();
                 void this.dailyLimits.check();
             },
         });
@@ -89,6 +109,27 @@ class TimeoutService {
         installCountdownIpc(sender => [...this.countdowns.values()].find(countdown => countdown.webContents === sender));
     }
 
+    /** Windows sees direct launches too, so auto-close does not require the managed shortcut. */
+    startObservedAppTimers() {
+        try {
+            const next = new Map();
+            for (const entry of Object.values(this.launchers.load().apps)) {
+                if (!entry.closeAfterSeconds || !entry.executable) continue;
+                const current = processesFor(entry);
+                if (!current.length) continue;
+                const earlier = this.lastWindowsAppProcesses.get(entry.executable) ?? [];
+                next.set(entry.executable, current);
+                if (current.some(proc => earlier.some(old => old.pid === proc.pid && old.stamp === proc.stamp))) continue;
+                if (appUsageToday(this.paths, entry).leftSeconds > 0 && !this.appSessions.hasTimeLeft(entry)) {
+                    void this.appSessions.start(entry);
+                }
+            }
+            this.lastWindowsAppProcesses = next;
+        } catch (error) {
+            console.error('Could not start a Windows app timer:', error);
+        }
+    }
+
     get busy() {
         return this.countdowns.size > 0 || this.appSessions.busy || this.browserSessions.busy || this.dailyLimits.busy;
     }
@@ -102,8 +143,24 @@ class TimeoutService {
         } catch (error) {
             console.error('Could not refresh the Firefox native host:', error);
         }
-        this.watchLaunchers();
-        void this.windows.start();
+        if (!isWindows) this.watchLaunchers();
+        if (isWindows) void this.windows.start().then(() => {
+            if (this.windows.available) this.startMonitors();
+        });
+        else {
+            void this.windows.start();
+            this.startMonitors();
+        }
+        if (isWindows) {
+            // The Firefox host grants timers only when this desktop can enforce them.
+            const server = createServer(connection => connection.end(this.windows.available ? 'Claritard' : ''));
+            server.on('error', error => console.error('Could not start the Firefox timer availability check:', error));
+            server.listen(this.paths.browserHostPipe);
+            server.unref();
+        }
+    }
+
+    startMonitors() {
         this.appSessions.resume();
         this.browserSessions.start();
         this.dailyLimits.start();
@@ -158,7 +215,10 @@ class TimeoutService {
             if (command.type === 'launch') await this.launch(command);
             else if (command.type === 'run') this.run(command);
             else if (command.type === 'expire-app') this.appSessions.resume();
-            else if (command.type === 'expire-browser') await expireBrowser(this.paths, command.sessionId);
+            else if (command.type === 'expire-browser') {
+                if (isWindows) await observe();
+                await expireBrowser(this.paths, command.sessionId);
+            }
             else if (command.type === 'install-browser-host') installBrowserHost(this.paths, this.command);
             // 'watch' needs nothing more: start() already watches the Firefox session.
         } catch (error) {
@@ -200,7 +260,7 @@ class TimeoutService {
             return;
         }
         if (this.appSessions.hasTimeLeft(entry)) {
-            launchOriginal(entry.backup, { uris, action });
+            openOriginal(entry.backup, { uris, action });
             if (entry.dailyLimitSeconds) this.dailyLimits.expect();
             return;
         }
@@ -211,7 +271,7 @@ class TimeoutService {
             autoOpen: entry.autoOpen,
             onOpen: () => {
                 try {
-                    launchOriginal(entry.backup, { uris, action });
+                    openOriginal(entry.backup, { uris, action });
                     void this.appSessions.start(entry);
                     if (entry.dailyLimitSeconds) this.dailyLimits.expect();
                 } catch (error) {
@@ -244,6 +304,7 @@ class TimeoutService {
     }
 
     appGroups(config) {
+        if (isWindows) return this.launchers.groupedApps(config);
         const launchers = installedLaunchers();
         const shown = [...launchers.values()].filter(launcher =>
             !OWN_DESKTOP_IDS.has(launcher.id) && (launcher.visible || config.apps[launcher.id]));
@@ -259,7 +320,7 @@ class TimeoutService {
             return {
                 id: representative.id,
                 name: representative.name,
-                icon: this.icon(representative.icon),
+                icon: representative.icon ? this.icon(representative.icon) : null,
                 aliases: members.map(member => member.id),
                 settings: entry && {
                     delaySeconds: entry.delaySeconds,
@@ -293,7 +354,6 @@ class TimeoutService {
             editLock: this.editLock.status(),
             countdownDisplay: this.countdownDisplayMode(),
             countdowns: this.countdownDisplay.active(),
-            // Seeing minimized windows and minimizing apps needs KDE Plasma.
             windowControl: this.windows.available,
             browser: {
                 hostInstalled: isBrowserHostInstalled(this.paths),

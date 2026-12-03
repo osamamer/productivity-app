@@ -1,4 +1,4 @@
-# Claritard for Linux desktop
+# Claritard for Windows and Linux desktop
 
 An Electron shell around the web app. On first launch the user picks where data lives:
 
@@ -22,6 +22,28 @@ Ctrl+Q. Reminders appear as native desktop notifications (`src/desktopNotificati
 because Electron cannot list service-worker notifications.
 The storage choice can be changed from **⋮ → Change Storage Mode…** or **Settings → Account**.
 Local and cloud data are separate; switching copies nothing.
+
+## Install on Windows
+
+Download the x64 installer from [GitHub Releases](https://github.com/osamamer/productivity-app/releases/latest).
+The installer includes Java and PostgreSQL for local mode. Local data lives under
+`%APPDATA%\Claritard\local-data`.
+
+- **App pauses** use the shortcuts in the Start menu's **Claritard Boundaries** folder.
+  The ordinary Windows shortcuts still open apps directly. Auto-close and daily limits
+  also apply to detected windows launched directly, while Claritard is running.
+- **Firefox site timers** use the bundled URL Gate add-on. Use **Boundaries → Connect**
+  to register the host for your Windows account, and leave Claritard running in the tray.
+  The Firefox signing requirements below also apply on Windows.
+- **Screen time** counts the foreground app and pauses for inactivity, session lock and
+  sleep. Window titles are optional. Windows fullscreen media follows the same idle
+  cutoff as other apps.
+- Windows app limits cover ordinary executable shortcuts and windows that the current
+  Windows account can inspect and control. Store apps and elevated apps may be unavailable.
+
+The release workflow builds the installer on Windows and publishes it alongside the Linux
+assets. Set the Actions secrets `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` to sign Windows
+installers. Without those secrets, the installer is unsigned and may trigger SmartScreen.
 
 ## How cloud mode reaches the server
 
@@ -100,7 +122,7 @@ only the parts of the new version that differ from the installed one:
 
 ## Limitations
 
-- Linux x86-64 only (the embedded PostgreSQL binaries are for that platform).
+- Desktop packages target Windows x64 and Linux x86-64.
 - Desktops without a tray (stock GNOME) show no icon; launching the app again reopens the
   hidden window.
 - Port 47830 is fixed because it is baked into the local web build; if another program uses

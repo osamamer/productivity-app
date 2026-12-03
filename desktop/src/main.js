@@ -25,6 +25,7 @@ const { BUNDLED_ORIGIN, registerBundledScheme, serveBundledWebApp, hasBundledWeb
 // Must match the port baked into the local web build by scripts/build-resources.sh.
 const LOCAL_PORT = 47830;
 const CLOUD_ORIGIN = 'https://claritard.com';
+if (process.platform === 'win32') app.setAppUserModelId('app.claritard.desktop');
 
 const resourcesDir = app.isPackaged ? process.resourcesPath : path.join(__dirname, '..', 'resources');
 const userDataDir = app.getPath('userData');

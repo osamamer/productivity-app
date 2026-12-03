@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
+const { execFileSync } = require('node:child_process');
 const path = require('node:path');
 const { withFileLock } = require('./fileLock');
 const { which } = require('./appTarget');
@@ -41,6 +42,26 @@ function activeSession(paths) {
 
 /** The Firefox build whose processes are closed when time is up. */
 function firefoxTarget(home, env = process.env) {
+    if (process.platform === 'win32') {
+        // Firefox is an ancestor of the batch native host. Match its exact installation,
+        // so a timer in Developer Edition does not close Firefox Release as well.
+        const shell = path.join(env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+        const query = `
+            [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+            $processId = ${process.pid}
+            for ($depth = 0; $depth -lt 8 -and $processId -gt 0; $depth++) {
+                $proc = Get-CimInstance Win32_Process -Filter "ProcessId = $processId"
+                if (!$proc) { break }
+                if ($proc.Name -ieq 'firefox.exe') { $proc.ExecutablePath; break }
+                $processId = $proc.ParentProcessId
+            }
+        `;
+        const executable = execFileSync(shell, ['-NoProfile', '-NonInteractive', '-Command', query], {
+            encoding: 'utf8', timeout: 8000, windowsHide: true,
+        }).trim();
+        if (!executable) throw new Error('Could not identify the Firefox installation that opened this timer.');
+        return { executable };
+    }
     const developer = path.join(home, 'Applications', 'firefox-developer-edition', 'firefox');
     const snap = '/snap/firefox/current/usr/lib/firefox/firefox';
     const executable = fs.existsSync(developer) ? developer : fs.existsSync(snap) ? snap : which('firefox', env);
