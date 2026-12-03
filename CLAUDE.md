@@ -150,7 +150,7 @@ Docker services are defined in `deployment/docker-compose.yml`. Environment vari
 ```
 
 `.github/workflows/verify.yml` (**Verify**) runs on push to every branch:
-- **Backend**: `./mvnw clean verify` with Java 21 (Temurin), using H2 test profile. CI jobs and the backend image run `backend/install-maven.sh` first, which retries the Maven download `mvnw` tries only once
+- **Backend**: `./mvnw clean verify` with Java 21 (Temurin), using H2 test profile. CI jobs and the backend image run `backend/install-maven.sh` first, which falls back to a checksum-verified mirror when Maven Central refuses the runner (its `TAR_SHA256` goes with `distributionUrl`)
 - **Frontend**: lint and `npm run build -- --mode=production`
 - **Mobile**: lint, typecheck and Android export
 
