@@ -414,7 +414,17 @@ export const api = {
       apiRequest<StatSummary>(`/api/v1/stats/definitions/${id}/summary?from=${from}&to=${to}`),
   },
   meditation: {
-    active: () => apiRequest<MeditationSession | undefined>('/api/v1/meditation/active'),
+    active: async () => {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5_000);
+      try {
+        return await apiRequest<MeditationSession | undefined>('/api/v1/meditation/active', {
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timeout);
+      }
+    },
     get: (id: string) => apiRequest<MeditationSession | undefined>(`/api/v1/meditation/${id}`),
     start: (mood: number, intendedLength: number, numIntervalBells = 0) =>
       json<MeditationSession>('/api/v1/meditation/start', 'POST', {

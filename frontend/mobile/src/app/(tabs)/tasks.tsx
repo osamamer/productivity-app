@@ -11,7 +11,7 @@ import { TASK_ROW_INSET, TaskRow } from '@/components/tasks/TaskRow';
 import { RowMotion } from '@/components/tasks/RowMotion';
 import { TaskSection } from '@/components/tasks/TaskSection';
 import { GroupChevron, GroupConnector } from '@/components/tasks/GroupChevron';
-import { animateCollapse, Collapsible } from '@/components/ui/Collapsible';
+import { Collapsible, GroupCollapseContext, useTaskGroupCollapse } from '@/components/ui/Collapsible';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppText } from '@/components/ui/AppText';
 import { ChoiceChips } from '@/components/ui/ChoiceChips';
@@ -110,7 +110,7 @@ export default function TasksScreen() {
   const [selected, setSelected] = useState<Task | null>(null);
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
-  const [collapsedGroupIds, setCollapsedGroupIds] = useState<Set<string>>(new Set());
+  const { collapsedGroupIds, groupMoving, toggleGroup } = useTaskGroupCollapse();
   const [bulkActionLoading, setBulkActionLoading] = useState(false);
   const [bulkDateOpen, setBulkDateOpen] = useState(false);
   const [bulkDateSaving, setBulkDateSaving] = useState(false);
@@ -282,16 +282,6 @@ export default function TasksScreen() {
     }
   }
 
-  function toggleGroup(groupId: string) {
-    animateCollapse();
-    setCollapsedGroupIds(previous => {
-      const next = new Set(previous);
-      if (next.has(groupId)) next.delete(groupId);
-      else next.add(groupId);
-      return next;
-    });
-  }
-
   function openCreateGroup() {
     setEditingGroup(null);
     setGroupComposerOpen(true);
@@ -398,6 +388,7 @@ export default function TasksScreen() {
   }
 
   return (
+    <GroupCollapseContext.Provider value={groupMoving}>
     <Screen
       overlay={(
         <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
@@ -515,6 +506,7 @@ export default function TasksScreen() {
         }}
       />
     </Screen>
+    </GroupCollapseContext.Provider>
   );
 }
 

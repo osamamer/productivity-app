@@ -1,24 +1,86 @@
-import type { PropsWithChildren } from 'react';
+import { createContext, type PropsWithChildren, useContext, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Reanimated, { Easing, withSequence, withTiming, type LayoutAnimationFunction } from 'react-native-reanimated';
 
-import { animateLayout } from '@/lib/motion';
+export const COLLAPSE_DURATION_MS = 340;
 
-export const COLLAPSE_DURATION_MS = 260;
+export const GroupCollapseContext = createContext(false);
 
-/**
- * Shows or hides its content. The content stays mounted while hidden, so opening is instant even for a group
- * of many tasks, and it takes its real space in layout, so rows below are pushed down instead of overlapped.
- * Call `animateCollapse()` right before changing `expanded` to animate the change natively.
- */
-export function Collapsible({ expanded, children }: PropsWithChildren<{ expanded: boolean }>) {
-  return <View style={!expanded && styles.hidden}>{children}</View>;
+export function useTaskGroupCollapse() {
+  const [collapsedGroupIds, setCollapsedGroupIds] = useState<Set<string>>(() => new Set());
+  const [groupMoving, setGroupMoving] = useState(false);
+  const [motionRequest, setMotionRequest] = useState(0);
+  const pending = useRef<string[]>([]);
+
+  useEffect(() => {
+    if (!motionRequest) return;
+    let settled: ReturnType<typeof setTimeout> | undefined;
+    // Install the transitions on existing rows before changing their layout.
+    const frame = requestAnimationFrame(() => {
+      const toggles = pending.current.splice(0);
+      setCollapsedGroupIds(previous => {
+        const next = new Set(previous);
+        for (const id of toggles) {
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+        }
+        return next;
+      });
+      settled = setTimeout(() => setGroupMoving(false), COLLAPSE_DURATION_MS + 100);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(settled);
+    };
+  }, [motionRequest]);
+
+  function toggleGroup(id: string) {
+    pending.current.push(id);
+    setGroupMoving(true);
+    setMotionRequest(request => request + 1);
+  }
+
+  return { collapsedGroupIds, groupMoving, toggleGroup };
 }
 
-/** Animates the next layout change (the group opening or closing and the rows below moving). */
-export function animateCollapse() {
-  animateLayout(COLLAPSE_DURATION_MS);
+const reveal: LayoutAnimationFunction = values => {
+  'worklet';
+  return {
+    initialValues: { height: values.currentHeight },
+    animations: {
+      // Reanimated 4.5.1 can drop the last frame. Keep the final height for another frame.
+      height: withSequence(
+        withTiming(values.targetHeight, {
+          duration: COLLAPSE_DURATION_MS,
+          easing: Easing.bezier(0.4, 0, 0.2, 1),
+        }),
+        withTiming(values.targetHeight, { duration: 1 }),
+      ),
+    },
+  };
+};
+
+export function Collapsible({ expanded, children }: PropsWithChildren<{ expanded: boolean }>) {
+  const moving = useContext(GroupCollapseContext);
+
+  // Native layout supplies the height before paint. Keep the content mounted at full size and clip
+  // its wrapper at the same rate as the rows below move, so it cannot draw over those rows.
+  return (
+    <Reanimated.View
+      collapsable={false}
+      layout={moving ? reveal : undefined}
+      pointerEvents={expanded ? 'auto' : 'none'}
+      accessibilityElementsHidden={!expanded}
+      importantForAccessibility={expanded ? 'auto' : 'no-hide-descendants'}
+      style={[(!expanded || moving) && styles.clip, !expanded && styles.collapsed]}
+    >
+      <View style={styles.content}>{children}</View>
+    </Reanimated.View>
+  );
 }
 
 const styles = StyleSheet.create({
-  hidden: { display: 'none' },
+  clip: { overflow: 'hidden' },
+  collapsed: { height: 0 },
+  content: { flexShrink: 0 },
 });

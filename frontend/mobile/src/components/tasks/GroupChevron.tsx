@@ -11,7 +11,7 @@ export function GroupChevron({ collapsed, color }: { collapsed: boolean; color: 
     const animation = Animated.timing(rotation, {
       toValue: collapsed ? 0 : 1,
       duration: COLLAPSE_DURATION_MS,
-      easing: Easing.out(Easing.cubic),
+      easing: Easing.bezier(0.4, 0, 0.2, 1),
       useNativeDriver: true,
     });
     animation.start();
@@ -33,7 +33,7 @@ export function GroupConnector({ visible, color, style }: { visible: boolean; co
     const animation = Animated.timing(opacity, {
       toValue: visible ? 1 : 0,
       duration: COLLAPSE_DURATION_MS,
-      easing: Easing.out(Easing.cubic),
+      easing: Easing.bezier(0.4, 0, 0.2, 1),
       useNativeDriver: true,
     });
     animation.start();

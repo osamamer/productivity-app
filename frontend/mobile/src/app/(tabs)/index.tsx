@@ -17,7 +17,7 @@ import { RowMotion } from '@/components/tasks/RowMotion';
 import { TaskSection } from '@/components/tasks/TaskSection';
 import { DraggableTaskGroup } from '@/components/tasks/DraggableTaskGroup';
 import { GroupChevron, GroupConnector } from '@/components/tasks/GroupChevron';
-import { animateCollapse, Collapsible } from '@/components/ui/Collapsible';
+import { Collapsible, GroupCollapseContext, useTaskGroupCollapse } from '@/components/ui/Collapsible';
 import { MentalStateBadge } from '@/components/mind/MentalStateBadge';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppText } from '@/components/ui/AppText';
@@ -388,7 +388,7 @@ export default function TodayScreen() {
   const [selected, setSelected] = useState<Task | null>(null);
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
-  const [collapsedGroupIds, setCollapsedGroupIds] = useState<Set<string>>(new Set());
+  const { collapsedGroupIds, groupMoving, toggleGroup } = useTaskGroupCollapse();
   const [groupComposerOpen, setGroupComposerOpen] = useState(false);
   const [editingGroup, setEditingGroup] = useState<TaskGroup | null>(null);
   const [groupTaskComposer, setGroupTaskComposer] = useState<TaskGroup | null>(null);
@@ -422,16 +422,6 @@ export default function TodayScreen() {
 
   function removeTask(taskId: string) {
     removeTaskFromWorkspace(taskId);
-  }
-
-  function toggleGroup(groupId: string) {
-    animateCollapse();
-    setCollapsedGroupIds(previous => {
-      const next = new Set(previous);
-      if (next.has(groupId)) next.delete(groupId);
-      else next.add(groupId);
-      return next;
-    });
   }
 
   function openCreateGroup() {
@@ -856,6 +846,7 @@ export default function TodayScreen() {
   }
 
   return (
+    <GroupCollapseContext.Provider value={groupMoving}>
     <Screen
       contentStyle={{ paddingTop: 12 }}
       refreshing={pullRefreshing}
@@ -1193,6 +1184,7 @@ export default function TodayScreen() {
         }}
       />
     </Screen>
+    </GroupCollapseContext.Provider>
   );
 }
 

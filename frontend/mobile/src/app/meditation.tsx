@@ -6,6 +6,7 @@ import { Animated, AppState, Easing, ScrollView, StyleSheet, View, type NativeSc
 
 import { MeditationStats } from '@/components/meditation/MeditationStats';
 import { AppButton } from '@/components/ui/AppButton';
+import { AppPopup, PopupActions } from '@/components/ui/AppPopup';
 import { AppSlider } from '@/components/ui/AppSlider';
 import { AppText } from '@/components/ui/AppText';
 import { Card } from '@/components/ui/Card';
@@ -15,13 +16,12 @@ import { SilentPressable } from '@/components/ui/SilentPressable';
 import { ErrorView, LoadingView } from '@/components/ui/StateView';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { useMeditationAudio } from '@/hooks/useMeditationAudio';
-import { readPage, writePage } from '@/lib/pageCache';
+import { invalidatePages, readPage, writePage } from '@/lib/pageCache';
 import { DEFAULT_MEDITATION_SETTINGS, loadMeditationSettings, meditationSettingsStorageKey, type MeditationSettings } from '@/services/meditationSettings';
 import { clock } from '@/lib/date';
 import { MEDITATION_SOUND_OPTIONS, type MeditationSoundId } from '@/lib/meditationAudio';
 import { reportError } from '@/lib/errors';
 import { useAuth } from '@/providers/AuthProvider';
-import { useAppPopup } from '@/providers/PopupProvider';
 import { useAppTheme } from '@/providers/ThemeProvider';
 import { api } from '@/services/api';
 import { loadActiveMeditationSession } from '@/services/pageResources';
@@ -34,6 +34,7 @@ const DURATION_VISIBLE_ITEMS = 5;
 const DURATION_CENTER_INDEX = Math.floor(DURATION_VISIBLE_ITEMS / 2);
 const MIN_MOOD = 1;
 const MAX_MOOD = 10;
+const SESSION_SYNC_INTERVAL_MS = 5_000;
 const SOUND_ICONS: Record<MeditationSoundId, keyof typeof Ionicons.glyphMap> = {
   rain: 'rainy-outline',
   ocean: 'water-outline',
@@ -280,7 +281,6 @@ export default function MeditationScreen() {
   const { colors } = useAppTheme();
   const { user } = useAuth();
   const navigation = useNavigation();
-  const { confirm } = useAppPopup();
   const resource = useAsyncData<MeditationSession | undefined>(loadActiveMeditationSession, 'meditation-active', true);
   const setSessionData = resource.setData;
   const { start: startAudio, changeSound, previewSound, pause: pauseAudio, resume: resumeAudio, stop: stopAudio, setMuted, playerElement } = useMeditationAudio();
@@ -298,6 +298,7 @@ export default function MeditationScreen() {
   const [saving, setSaving] = useState(false);
   const [startPending, setStartPending] = useState(false);
   const [finishSheetOpen, setFinishSheetOpen] = useState(false);
+  const [leaveAction, setLeaveAction] = useState<(() => void) | null>(null);
   const [optionSheet, setOptionSheet] = useState<OptionSheet>(null);
   const [completedSession, setCompletedSession] = useState<MeditationSession | null>(null);
   const [statsRefreshKey, setStatsRefreshKey] = useState(0);
@@ -354,7 +355,7 @@ export default function MeditationScreen() {
   const sessionRef = useRef<MeditationSession | null>(session);
   const mutationInFlightRef = useRef(false);
   const mutationVersionRef = useRef(0);
-  const syncInFlightRef = useRef(false);
+  const syncInFlightRef = useRef<Promise<void> | null>(null);
   const autoEndingSessionRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -362,12 +363,18 @@ export default function MeditationScreen() {
   }, [session]);
 
   const clearLocalSession = useCallback((refreshStats = false) => {
+    sessionRef.current = null;
     setSessionData(undefined);
     setClientRunningAnchor(null);
     setFinishSheetOpen(false);
+    setLeaveAction(null);
     stopAudio();
     audioStartedRef.current = false;
-    if (refreshStats) setStatsRefreshKey(key => key + 1);
+    setError(null);
+    if (refreshStats) {
+      invalidatePages(['stats:meditation:']);
+      setStatsRefreshKey(key => key + 1);
+    }
   }, [setSessionData, stopAudio]);
 
   useEffect(() => {
@@ -387,44 +394,49 @@ export default function MeditationScreen() {
     }).finally(() => { mutationInFlightRef.current = false; });
   }, [clearLocalSession, now, session, startPending]);
 
-  const syncActiveSession = useCallback(async () => {
+  const syncActiveSession = useCallback(() => {
     const observedSession = sessionRef.current;
     if (!observedSession || observedSession.id.startsWith('optimistic-meditation-')
-      || mutationInFlightRef.current || syncInFlightRef.current) return;
+      || mutationInFlightRef.current) return Promise.resolve();
+    if (syncInFlightRef.current) return syncInFlightRef.current;
 
     const observedVersion = mutationVersionRef.current;
-    syncInFlightRef.current = true;
-    try {
-      const canonicalSession = await api.meditation.active();
-      if (mutationInFlightRef.current || mutationVersionRef.current !== observedVersion
+    const request = api.meditation.active().then(canonicalSession => {
+      if (!mountedRef.current || mutationInFlightRef.current || mutationVersionRef.current !== observedVersion
         || sessionRef.current?.id !== observedSession.id) return;
 
-      if (!canonicalSession) {
-        const endedSession = await api.meditation.get(observedSession.id).catch(cause => {
-          console.warn('Could not load completed meditation session:', cause);
-          return undefined;
-        });
-        if (sessionRef.current?.id !== observedSession.id) return;
-        if (endedSession && !endedSession.active) setCompletedSession(endedSession);
+      if (!canonicalSession?.active) {
         clearLocalSession(true);
         return;
       }
 
-      const changed = canonicalSession.id !== observedSession.id
-        || canonicalSession.running !== observedSession.running
+      if (canonicalSession.id !== observedSession.id) {
+        clearLocalSession(true);
+      } else if (canonicalSession.running !== observedSession.running) {
+        if (canonicalSession.running) resumeAudio();
+        else {
+          pauseAudio();
+          setLeaveAction(null);
+        }
+      }
+      if (canonicalSession.id !== observedSession.id || canonicalSession.running !== observedSession.running
         || canonicalSession.lastUnpauseTime !== observedSession.lastUnpauseTime
-        || canonicalSession.totalSessionTime !== observedSession.totalSessionTime;
-      if (changed) setClientRunningAnchor(null);
+        || canonicalSession.totalSessionTime !== observedSession.totalSessionTime) setClientRunningAnchor(null);
+      sessionRef.current = canonicalSession;
       setSessionData(canonicalSession);
-    } catch (cause) {
+    }).catch(cause => {
       console.warn('Could not sync active meditation session:', cause);
-    } finally {
-      syncInFlightRef.current = false;
-    }
-  }, [clearLocalSession, setSessionData]);
+    }).finally(() => {
+      syncInFlightRef.current = null;
+    });
+    syncInFlightRef.current = request;
+    return request;
+  }, [clearLocalSession, pauseAudio, resumeAudio, setSessionData]);
 
   useFocusEffect(useCallback(() => {
-    const interval = setInterval(() => void syncActiveSession(), 15_000);
+    const interval = setInterval(() => {
+      if (AppState.currentState === 'active') void syncActiveSession();
+    }, SESSION_SYNC_INTERVAL_MS);
     const appStateSubscription = AppState.addEventListener('change', state => {
       if (state === 'active') void syncActiveSession();
     });
@@ -457,6 +469,7 @@ export default function MeditationScreen() {
 
   useEffect(() => {
     if (!session) {
+      if (audioStartedRef.current) stopAudio();
       audioStartedRef.current = false;
       return;
     }
@@ -466,7 +479,7 @@ export default function MeditationScreen() {
       lastAppliedSoundRef.current = selectedSound;
       audioStartedRef.current = true;
     }
-  }, [remaining, session, selectedSound, setMuted, soundMuted, startAudio]);
+  }, [remaining, session, selectedSound, setMuted, soundMuted, startAudio, stopAudio]);
 
   useEffect(() => {
     if (!session || !audioStartedRef.current || lastAppliedSoundRef.current === selectedSound) return;
@@ -559,6 +572,8 @@ export default function MeditationScreen() {
       }
     } catch (cause) {
       setError(reportError('Could not update meditation', cause));
+      mutationInFlightRef.current = false;
+      void syncActiveSession();
     } finally {
       mutationInFlightRef.current = false;
       setSaving(false);
@@ -585,15 +600,12 @@ export default function MeditationScreen() {
     try {
       const finished = await api.meditation.end(session.id, moodAfter,
         recordedDuration === 'intended' && elapsed >= session.intendedLength);
-      setSessionData(undefined);
-      setClientRunningAnchor(null);
       setCompletedSession(finished);
-      setStatsRefreshKey(key => key + 1);
-      setFinishSheetOpen(false);
-      stopAudio();
-      audioStartedRef.current = false;
+      clearLocalSession(true);
     } catch (cause) {
       setError(reportError('Could not finish meditation', cause));
+      mutationInFlightRef.current = false;
+      void syncActiveSession();
     } finally {
       mutationInFlightRef.current = false;
       setSaving(false);
@@ -608,13 +620,11 @@ export default function MeditationScreen() {
     setError(null);
     try {
       await api.meditation.discard(session.id);
-      setSessionData(undefined);
-      setClientRunningAnchor(null);
-      setFinishSheetOpen(false);
-      stopAudio();
-      audioStartedRef.current = false;
+      clearLocalSession();
     } catch (cause) {
       setError(reportError('Could not dismiss meditation', cause));
+      mutationInFlightRef.current = false;
+      void syncActiveSession();
     } finally {
       mutationInFlightRef.current = false;
       setSaving(false);
@@ -626,21 +636,13 @@ export default function MeditationScreen() {
     if (!session?.running || startPending) return;
 
     const unsubscribe = navigation.addListener('beforeRemove', event => {
-      if (leavingRef.current) return;
+      if (leavingRef.current || !sessionRef.current?.running) return;
       event.preventDefault();
-      if (leavePromptOpenRef.current) return;
+      if (leavePromptOpenRef.current || leaveAction) return;
 
       leavePromptOpenRef.current = true;
-      void (async () => {
-        const shouldLeave = await confirm(
-          'End meditation and leave?',
-          'Your meditation session is still active. Leaving will end and save the session.',
-          'End session and leave',
-          'Keep meditating',
-        );
-        leavePromptOpenRef.current = false;
-        if (!shouldLeave) return;
-
+      async function endAndLeave(sessionId: string) {
+        setLeaveAction(null);
         leavingRef.current = true;
         setSaving(true);
         mutationVersionRef.current += 1;
@@ -648,7 +650,9 @@ export default function MeditationScreen() {
         setError(null);
         try {
           const activeSession = await api.meditation.active();
-          if (activeSession) await api.meditation.end(activeSession.id);
+          if (activeSession?.running && activeSession.id === sessionId) {
+            await api.meditation.end(activeSession.id);
+          }
           clearLocalSession(true);
           navigation.dispatch(event.data.action);
         } catch (cause) {
@@ -668,17 +672,46 @@ export default function MeditationScreen() {
           mutationInFlightRef.current = false;
           setSaving(false);
         }
-      })();
+      }
+
+      void syncActiveSession().then(() => {
+        leavePromptOpenRef.current = false;
+        if (!mountedRef.current) return;
+        const activeSession = sessionRef.current;
+        if (activeSession?.running) {
+          setLeaveAction(() => () => void endAndLeave(activeSession.id));
+        } else {
+          navigation.dispatch(event.data.action);
+        }
+      });
     });
 
     return unsubscribe;
-  }, [clearLocalSession, confirm, navigation, session, startPending]);
+  }, [clearLocalSession, leaveAction, navigation, session, startPending, syncActiveSession]);
 
   return (
     <Screen back contentStyle={styles.screenContent} refreshing={resource.refreshing} onRefresh={() => void resource.reload()}>
       {playerElement}
+      {leaveAction && session?.running && (
+        <AppPopup
+          visible
+          kind="confirm"
+          title="End meditation and leave?"
+          message="Your meditation session is still active. Leaving will end and save the session."
+          dismissOnBackdrop={false}
+          onClose={() => setLeaveAction(null)}
+          footer={(
+            <PopupActions
+              cancelLabel="Keep meditating"
+              confirmLabel="End session and leave"
+              onCancel={() => setLeaveAction(null)}
+              onConfirm={leaveAction}
+            />
+          )}
+        />
+      )}
       {resource.loading && <LoadingView label="Restoring your session…" />}
-      {resource.error && !resource.data && <ErrorView message={resource.error} retry={() => void resource.reload()} />}
+      {resource.error && resource.data === null && <ErrorView message={resource.error} retry={() => void resource.reload()} />}
       {error && <AppText color="danger" style={styles.error}>{error}</AppText>}
 
       {!resource.loading && !session && (

@@ -4,9 +4,10 @@ import Reanimated, {
   Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming, type LayoutAnimationFunction,
 } from 'react-native-reanimated';
 
+import { COLLAPSE_DURATION_MS, GroupCollapseContext } from '@/components/ui/Collapsible';
 import { COMPLETION_SETTLE_MS } from '../../../../shared/settlingCompletions';
 
-export const ROW_MOVE_DURATION_MS = 320;
+export const ROW_MOVE_DURATION_MS = 440;
 const FADE_OUT_DURATION_MS = 100;
 const ARRIVED_FRAMES = 8;
 
@@ -14,12 +15,12 @@ const ARRIVED_FRAMES = 8;
 export const RowsMovingContext = createContext(false);
 
 /**
- * Wraps a row, a group or a section below them, so it slides when a completion change moves it. (LayoutAnimation,
+ * Wraps a row, a group or a section below them, so it slides when a completion or group toggle moves it. (LayoutAnimation,
  * behind `animateLayout`, does nothing on Android.)
  *
  * - Only the position is animated; the size is final from the first frame. Animating heights is what used to draw an
  *   opening group's tasks over the rows below it.
- * - It is inactive except around a completion change: opening a group, dragging and loading lay out directly.
+ * - It is inactive outside these interactions, so dragging and loading lay out directly.
  * - The transition must be in place one render before the move, which is why rows are held for a moment after a tap.
  * - Removing a transition while it runs freezes the row halfway, so each row keeps it until its own slide is over.
  */
@@ -28,7 +29,9 @@ export function RowMotion({ leaving = false, style, children }: PropsWithChildre
   leaving?: boolean;
   style?: StyleProp<ViewStyle>;
 }>) {
-  const moving = useContext(RowsMovingContext);
+  const completing = useContext(RowsMovingContext);
+  const movingGroup = useContext(GroupCollapseContext);
+  const moving = completing || movingGroup;
   const sliding = useSharedValue(false);
   const [active, setActive] = useState(moving);
   if (moving && !active) setActive(true);
@@ -42,7 +45,7 @@ export function RowMotion({ leaving = false, style, children }: PropsWithChildre
   const slide = useMemo((): LayoutAnimationFunction => values => {
     'worklet';
     sliding.set(true);
-    const config = { duration: ROW_MOVE_DURATION_MS, easing: Easing.bezier(0.4, 0, 0.2, 1) };
+    const config = { duration: movingGroup ? COLLAPSE_DURATION_MS : ROW_MOVE_DURATION_MS, easing: Easing.bezier(0.4, 0, 0.2, 1) };
     return {
       initialValues: {
         originX: values.targetOriginX,
@@ -64,9 +67,9 @@ export function RowMotion({ leaving = false, style, children }: PropsWithChildre
       // Not finished means a newer slide took over, which reports for itself.
       callback: finished => { if (finished) sliding.set(false); },
     };
-  }, [sliding]);
+  }, [movingGroup, sliding]);
 
-  const [fadesIn] = useState(moving);
+  const [fadesIn] = useState(completing);
   const opacity = useSharedValue(fadesIn ? 0 : 1);
   useEffect(() => {
     opacity.set(leaving
