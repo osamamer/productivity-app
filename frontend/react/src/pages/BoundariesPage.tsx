@@ -26,29 +26,31 @@ function Boundaries({ timeouts }: { timeouts: DesktopTimeouts }) {
     const [notice, setNotice] = useState<Notice | null>(null);
 
     const editLock = useBoundaryEditLock(timeouts);
-    const latestRefresh = useRef(0);
+    const refreshState = useRef({ latestRequest: 0 });
 
     const refresh = useCallback(async () => {
-        const request = ++latestRefresh.current;
+        const requests = refreshState.current;
+        const request = ++requests.latestRequest;
         try {
             const next = await timeouts.getState();
-            if (request !== latestRefresh.current) return;
+            if (request !== requests.latestRequest) return;
             setState(next);
             setLoadError(null);
         } catch (error) {
-            if (request !== latestRefresh.current) return;
+            if (request !== requests.latestRequest) return;
             console.error('Could not load app timeouts:', error);
             setLoadError(error instanceof Error ? error.message : String(error));
         }
     }, [timeouts]);
 
     useEffect(() => {
+        const requests = refreshState.current;
         void refresh();
         // Picks up apps installed meanwhile and the Firefox session countdown.
         const interval = window.setInterval(() => void refresh(), REFRESH_MS);
         const unsubscribe = timeouts.onStatusChange?.(refresh);
         return () => {
-            latestRefresh.current++;
+            requests.latestRequest++;
             window.clearInterval(interval);
             unsubscribe?.();
         };
