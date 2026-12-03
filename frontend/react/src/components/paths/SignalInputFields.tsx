@@ -2,7 +2,7 @@ import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import { Box, IconButton, MenuItem, TextField, ToggleButton, ToggleButtonGroup, Tooltip } from '@mui/material';
 import type { StatDefinition } from '../../types/Stats';
 import type { InputDirection, InputScoring } from '../../types/Path';
-import { SCORING_OPTIONS, valueTypeOf, withStat, type InputField, type InputForm, type StatOption } from './pathDraft';
+import { extraSources, FOCUS_TIME, SCORING_OPTIONS, valueTypeOf, withSource, withStat, type InputField, type InputForm, type StatOption } from './pathDraft';
 
 interface Props {
     input: InputForm;
@@ -15,7 +15,7 @@ interface Props {
     onTouch?: (field: InputField) => void;
 }
 
-const SOURCE_LABELS: Record<string, string> = { DURATION: 'Duration', NUMBER: 'Number', TIME: 'Time', RANGE: 'Range', BOOLEAN: 'Yes/no' };
+const SOURCE_LABELS: Record<string, string> = { DURATION: 'Duration', NUMBER: 'Number', TIME: 'Time', RANGE: 'Range', BOOLEAN: 'Yes/no', [FOCUS_TIME]: 'Focus time' };
 
 function targetLabel(scoring: InputScoring, definition: StatDefinition | undefined, valueSource: string): string {
     if (scoring === 'TIMES') return 'Target (times a week)';
@@ -25,10 +25,15 @@ function targetLabel(scoring: InputScoring, definition: StatDefinition | undefin
     return unit ? `Target (${unit} ${per})` : `Target ${per}`;
 }
 
+function scoringHelp(input: InputForm): string | undefined {
+    if (input.valueSource === FOCUS_TIME && input.scoring === 'TIMES') return 'Days with any focus time';
+    return SCORING_OPTIONS.find(option => option.value === input.scoring)?.help;
+}
+
 /** One stat feeding the signal and what doing well means for it. */
 export function SignalInputFields({ input, options, showWeight, onChange, onRemove, errorFor = () => undefined, onTouch = () => undefined }: Props) {
     const definition = options.find(option => option.definition.id === input.statDefinitionId)?.definition;
-    const sources = definition?.additionalInputTypes ?? [];
+    const sources = extraSources(definition, input.valueSource);
     return (
         <Box sx={{ display: 'grid', gap: 1.25, p: 1.5, border: 1, borderColor: 'divider', borderRadius: 2 }}>
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
@@ -40,10 +45,10 @@ export function SignalInputFields({ input, options, showWeight, onChange, onRemo
                            }}>
                     {options.map(option => <MenuItem key={option.definition.id} value={option.definition.id}>{option.label}</MenuItem>)}
                 </TextField>
-                {sources.length > 0 && (
+                {definition && sources.length > 0 && (
                     <TextField select size="small" label="Measure" value={input.valueSource} sx={{ width: 130 }}
-                               onChange={event => onChange({ ...input, valueSource: event.target.value })}>
-                        <MenuItem value="VALUE">{SOURCE_LABELS[definition?.type ?? ''] ?? 'Value'}</MenuItem>
+                               onChange={event => onChange(withSource(input, definition, event.target.value))}>
+                        <MenuItem value="VALUE">{SOURCE_LABELS[definition.type] ?? 'Value'}</MenuItem>
                         {sources.map(source => <MenuItem key={source} value={source}>{SOURCE_LABELS[source] ?? source}</MenuItem>)}
                     </TextField>
                 )}
@@ -53,7 +58,7 @@ export function SignalInputFields({ input, options, showWeight, onChange, onRemo
             </Box>
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
                 <TextField select size="small" label="Score each week by" value={input.scoring} sx={{ flex: '1 1 210px' }}
-                           helperText={SCORING_OPTIONS.find(option => option.value === input.scoring)?.help}
+                           helperText={scoringHelp(input)}
                            onChange={event => onChange({ ...input, scoring: event.target.value as InputScoring })}>
                     {SCORING_OPTIONS.map(option => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
                 </TextField>

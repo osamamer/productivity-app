@@ -47,8 +47,24 @@ export function statOptions(definitions: StatDefinition[], showSecret: boolean):
         .sort((a, b) => a.label.localeCompare(b.label));
 }
 
+/** Measures a stat by the focus sessions of its linked tasks instead of what was logged. */
+export const FOCUS_TIME = 'FOCUS_TIME';
+
+/** Only stats with linked tasks gather focus time. */
+export function hasFocusTime(definition: StatDefinition): boolean {
+    return Boolean(definition.recurringTaskSeriesId || definition.focusTaskNames?.length || definition.focusTaskName);
+}
+
+/** What an input can measure besides the stat's main value; a saved choice stays listed after its tasks are unlinked. */
+export function extraSources(definition: StatDefinition | undefined, selected: string): string[] {
+    if (!definition) return [];
+    const focus = hasFocusTime(definition) || selected === FOCUS_TIME;
+    return [...(definition.additionalInputTypes ?? []), ...(focus ? [FOCUS_TIME] : [])];
+}
+
 export function valueTypeOf(definition: StatDefinition | undefined, valueSource: string): StatType | null {
     if (!definition) return null;
+    if (valueSource === FOCUS_TIME) return 'DURATION';
     return valueSource === 'VALUE' ? definition.type : valueSource as StatType;
 }
 
@@ -71,6 +87,14 @@ export function newInput(definition: StatDefinition): InputForm {
 /** The stat changed: keep the scoring and target only when they still make sense. */
 export function withStat(input: InputForm, definition: StatDefinition): InputForm {
     return { ...newInput(definition), weight: input.weight };
+}
+
+/** The measure changed: to or from focus time the target is in another unit, so it starts over. */
+export function withSource(input: InputForm, definition: StatDefinition, valueSource: string): InputForm {
+    if (valueSource === input.valueSource) return input;
+    if (valueSource === FOCUS_TIME) return { ...input, valueSource, scoring: 'TOTAL', target: '' };
+    if (input.valueSource === FOCUS_TIME) return { ...newInput(definition), valueSource, direction: input.direction, weight: input.weight };
+    return { ...input, valueSource };
 }
 
 export function emptyForm(existingPaths: number): PathForm {

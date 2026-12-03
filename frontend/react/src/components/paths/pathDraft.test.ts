@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { StatDefinition } from '../../types/Stats';
 import type { Path } from '../../types/Path';
-import { emptyForm, formFromPath, inputFieldErrors, newInput, statOptions, toSignalDraft, type PathForm } from './pathDraft';
+import { emptyForm, extraSources, formFromPath, inputFieldErrors, newInput, statOptions, toSignalDraft, withSource, type PathForm } from './pathDraft';
 
 function stat(overrides: Partial<StatDefinition> & Pick<StatDefinition, 'id' | 'name'>): StatDefinition {
     return { type: 'NUMBER', displayOrder: 0, userId: 'user', ...overrides };
@@ -60,6 +60,29 @@ describe('turning the form into a signal', () => {
         expect(toSignalDraft(restored, [writing])).toEqual({ combineMethod: 'WEAKEST', inputs: [{
             statDefinitionId: 'writing', valueSource: 'DURATION', direction: 'MORE_IS_BETTER', scoring: 'TOTAL', target: 150, weight: 1,
         }] });
+    });
+});
+
+describe('focus time', () => {
+    const linked = { ...writing, focusTaskNames: ['Write'] };
+
+    it('is offered for stats with linked tasks, and stays listed when already chosen', () => {
+        expect(extraSources(linked, 'VALUE')).toEqual(['DURATION', 'FOCUS_TIME']);
+        expect(extraSources({ ...gym, recurringTaskSeriesId: 'series' }, 'VALUE')).toEqual(['FOCUS_TIME']);
+        expect(extraSources(gym, 'VALUE')).toEqual([]);
+        expect(extraSources(gym, 'FOCUS_TIME')).toEqual(['FOCUS_TIME']);
+    });
+
+    it('starts as a weekly total typed in hours and sent in minutes', () => {
+        const input = withSource(newInput(linked), linked, 'FOCUS_TIME');
+        expect(input).toMatchObject({ scoring: 'TOTAL', target: '' });
+        const draft = toSignalDraft({ ...emptyForm(0), inputs: [{ ...input, target: '5' }] }, [linked]);
+        expect(draft).toMatchObject({ inputs: [{ valueSource: 'FOCUS_TIME', target: 300 }] });
+    });
+
+    it('gives the stat’s own defaults back when left', () => {
+        const focus = { ...withSource(newInput(linked), linked, 'FOCUS_TIME'), target: '5' };
+        expect(withSource(focus, linked, 'VALUE')).toEqual(newInput(linked));
     });
 });
 

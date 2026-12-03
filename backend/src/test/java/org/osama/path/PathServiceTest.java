@@ -10,10 +10,14 @@ import org.osama.path.scoring.InputDirection;
 import org.osama.path.scoring.InputPeriod;
 import org.osama.path.scoring.InputScoring;
 import org.osama.path.scoring.SignalCombine;
+import org.osama.requests.NewTaskRequest;
+import org.osama.session.task.TaskSession;
+import org.osama.session.task.TaskSessionRepository;
 import org.osama.stat.StatDefinition;
 import org.osama.stat.StatMorality;
 import org.osama.stat.StatService;
 import org.osama.stat.StatType;
+import org.osama.task.TaskService;
 import org.osama.user.User;
 import org.osama.user.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +25,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -43,6 +48,8 @@ class PathServiceTest {
     @Autowired private PathService pathService;
     @Autowired private PathOverviewService overviewService;
     @Autowired private StatService statService;
+    @Autowired private TaskService taskService;
+    @Autowired private TaskSessionRepository taskSessionRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private EntityManager entityManager;
 
@@ -260,6 +267,64 @@ class PathServiceTest {
         assertEquals(PathOverviewService.PREVIEW_WEEKS, preview.weeks().size());
         assertEquals(0.25, preview.weeks().get(PathOverviewService.PREVIEW_WEEKS - 2).strength(), DELTA);
         assertEquals(List.of(), pathService.getPaths(USER_ID));
+    }
+
+    // Focus time as an input
+
+    private static SignalRequest focusInput(String statId, InputScoring scoring, double minutes) {
+        return new SignalRequest(null, List.of(new SignalInputRequest(statId, "FOCUS_TIME", null, scoring, minutes, null)));
+    }
+
+    @Test
+    void focusTimeOfAStatsLinkedTasksScoresWeeksInMinutesWithoutAnyLoggedEntry() {
+        LocalDate lastSunday = THIS_SUNDAY.minusWeeks(1);
+        String taskId = createTask("Train");
+        statService.linkFocusTask(gym.getId(), "Train", USER_ID);
+        saveFocus(taskId, lastSunday, 90);
+        saveFocus(taskId, lastSunday.plusDays(3), 60);
+
+        PathResponse body = pathService.createPath(new PathRequest("Body", "#F08E84", "body", null, null,
+                focusInput(gym.getId(), InputScoring.TOTAL, 300)), USER_ID);
+
+        assertEquals(StatType.DURATION, body.signal().inputs().get(0).valueType());
+        WeekStrength week = overviewService.getOverview(lastSunday, TODAY, USER_ID).paths().get(0).weeks().get(0);
+        assertEquals(150, week.inputs().get(0).achieved(), DELTA);
+        assertEquals(0.5, week.strength(), DELTA);
+    }
+
+    @Test
+    void daysWithoutFocusCountAsZeroInADailyAverage() {
+        LocalDate lastSunday = THIS_SUNDAY.minusWeeks(1);
+        String taskId = createTask("Train");
+        statService.linkFocusTask(gym.getId(), "Train", USER_ID);
+        saveFocus(taskId, lastSunday, 70);
+
+        SignalPreviewResponse preview = overviewService.preview(focusInput(gym.getId(), InputScoring.AVERAGE, 70), TODAY, USER_ID);
+
+        WeekStrength week = preview.weeks().get(PathOverviewService.PREVIEW_WEEKS - 2);
+        assertEquals(10, week.inputs().get(0).achieved(), DELTA);
+        assertEquals(1 / 7.0, week.strength(), DELTA);
+    }
+
+    private String createTask(String name) {
+        NewTaskRequest request = new NewTaskRequest();
+        request.setName(name);
+        request.setDescription("");
+        request.setScheduledPerformDateTime("");
+        return taskService.createTask(request, USER_ID).getTaskId();
+    }
+
+    private void saveFocus(String taskId, LocalDate date, long minutes) {
+        TaskSession session = new TaskSession();
+        session.setSessionId("focus-" + date);
+        session.setAssociatedTaskId(taskId);
+        session.setPomodoro(true);
+        session.setActive(false);
+        session.setRunning(false);
+        session.setTotalSessionTime(Duration.ofMinutes(minutes));
+        session.setStartTime(date.atTime(9, 0));
+        session.setEndTime(date.atTime(9, 0).plusMinutes(minutes));
+        taskSessionRepository.save(session);
     }
 
     private static User user(String id) {

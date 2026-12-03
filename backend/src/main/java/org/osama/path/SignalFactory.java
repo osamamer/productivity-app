@@ -70,10 +70,13 @@ public class SignalFactory {
     }
 
     static StatType valueType(StatDefinition definition, String valueSource) {
+        if (PathSignalInput.FOCUS_TIME.equals(valueSource)) return StatType.DURATION;
         return PathSignalInput.MAIN_VALUE.equals(valueSource) ? definition.getType() : StatType.valueOf(valueSource);
     }
 
     static StatFacts facts(StatDefinition definition, String valueSource) {
+        // Focus time is measured, not logged: a day without sessions is a real zero.
+        if (PathSignalInput.FOCUS_TIME.equals(valueSource)) return new StatFacts(true, null, null);
         boolean mainValue = PathSignalInput.MAIN_VALUE.equals(valueSource);
         // The good threshold describes the main value; TIME thresholds wrap around midnight and are left out.
         Boolean minimum = !mainValue || definition.getType() == StatType.TIME ? null : switch (moralityOf(definition)) {
@@ -110,6 +113,8 @@ public class SignalFactory {
         if (requested == null || requested.isBlank() || PathSignalInput.MAIN_VALUE.equals(requested)) {
             return PathSignalInput.MAIN_VALUE;
         }
+        // Allowed without linked tasks too, so unlinking them later does not stop the rest of the signal being saved.
+        if (PathSignalInput.FOCUS_TIME.equals(requested)) return requested;
         boolean offered = definition.getAdditionalInputTypes().stream().anyMatch(type -> type.name().equals(requested));
         if (!offered) throw new IllegalArgumentException("That stat has no " + requested + " input.");
         return requested;

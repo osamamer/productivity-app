@@ -25,6 +25,11 @@ describe('signal text', () => {
         expect(signalSummary(path([]))).toBe('No signal yet');
     });
 
+    it('names focus time apart from the stat’s own value', () => {
+        expect(signalSummary(path([input({ statName: 'Writing', valueSource: 'FOCUS_TIME', valueType: 'DURATION', scoring: 'TOTAL', target: 300 })])))
+            .toBe('Writing focus · 5h/wk');
+    });
+
     it('describes targets in the stat’s terms', () => {
         expect(targetSummary(input({ target: 1 }))).toBe('weekly');
         expect(targetSummary(input({ scoring: 'TOTAL', valueType: 'NUMBER', unit: 'words', target: 2600 }))).toBe('2.6k words/wk');

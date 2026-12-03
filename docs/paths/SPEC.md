@@ -34,7 +34,7 @@ A signal turns several inputs into one **strength** per week. Each input points 
 | Input field | Values |
 |---|---|
 | statDefinitionId | Any stat or sub stat (sub stats are their own definitions). |
-| valueSource | `VALUE`, or one of the stat's additional input types, such as `DURATION`. |
+| valueSource | `VALUE`, one of the stat's additional input types, such as `DURATION`, or `FOCUS_TIME`: the pomodoro focus time of the stat's linked tasks, in minutes. The editor offers it for stats with linked tasks. |
 | direction | `MORE_IS_BETTER` or `LESS_IS_BETTER`. Defaults from the stat's morality. Both kinds make the road brighter when the user does well. |
 | period | `DAY` or `WEEK`: what the target is per. |
 | target | A number in the stat's unit: 4 (times), 120 (g), 2 (h). |
@@ -54,7 +54,7 @@ For `LESS_IS_BETTER` inputs the comparisons flip: a day is met when its value is
 
 A "qualifying entry" for `TIMES` is a logged day whose value is non-zero (yes for yes/no stats), or meets the stat's good threshold when it has one.
 
-**Unlogged days** follow the stat's existing "include unlogged days as zero" setting. When it is off, unlogged days are left out of `AVERAGE` and never count as met for `DAYS_MET` or `TIMES`.
+**Unlogged days** follow the stat's existing "include unlogged days as zero" setting. When it is off, unlogged days are left out of `AVERAGE` and never count as met for `DAYS_MET` or `TIMES`. Focus time is measured rather than logged, so its days without sessions always count as zero.
 
 **Exceptional weeks.** Scores are capped at **1.25**, not 1. A score of 1 is a fully kept week; scores between 1 and 1.25 draw a little brighter, so exceptional weeks stand out without one great week hiding several weak ones.
 

@@ -23,6 +23,8 @@ import org.osama.path.scoring.InputScoring;
 public class PathSignalInput {
     /** Use the stat's main value rather than one of its additional inputs. */
     public static final String MAIN_VALUE = "VALUE";
+    /** Use the pomodoro focus time of the stat's linked tasks, in minutes, rather than anything logged. */
+    public static final String FOCUS_TIME = "FOCUS_TIME";
 
     @Id
     @Column(name = "input_id", nullable = false)
@@ -35,7 +37,7 @@ public class PathSignalInput {
     @Column(name = "stat_definition_id", nullable = false)
     private String statDefinitionId;
 
-    // VALUE, or the name of one of the stat's additional input types such as DURATION.
+    // VALUE, FOCUS_TIME, or the name of one of the stat's additional input types such as DURATION.
     @Column(name = "value_source", nullable = false, length = 16)
     private String valueSource;
 

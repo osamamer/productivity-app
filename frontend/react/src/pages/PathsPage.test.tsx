@@ -52,7 +52,7 @@ function gymPath(overrides: Partial<Path> = {}): Path {
 }
 
 /** An in-memory paths API: the overview, the switches, creation and signal previews. */
-function pathsApi(initial: PathRoad[]) {
+function pathsApi(initial: PathRoad[], definitions: StatDefinition[]) {
     const state = {
         roads: [...initial],
         view: { sort: 'ATTENTION', shape: 'CURVED', edges: 'FOLLOW_WEEKS' } as PathView,
@@ -80,7 +80,7 @@ function pathsApi(initial: PathRoad[]) {
             state.roads.push({ path, weeks: weeks([0, 0, 3, 2], 4), milestones: [] });
             return HttpResponse.json(path, { status: 201 });
         }),
-        http.get(`${API}/api/v1/stats/definitions`, () => HttpResponse.json([gym, words])),
+        http.get(`${API}/api/v1/stats/definitions`, () => HttpResponse.json(definitions)),
         http.patch(`${API}/api/v1/paths/:pathId`, async ({ params, request }) => {
             const draft = await request.json() as PathDraft;
             state.pathUpdates.push(draft);
@@ -121,8 +121,8 @@ function pathsApi(initial: PathRoad[]) {
     return { state, handlers };
 }
 
-async function renderPaths(roads: PathRoad[], path = '/paths') {
-    const api = pathsApi(roads);
+async function renderPaths(roads: PathRoad[], path = '/paths', definitions = [gym, words]) {
+    const api = pathsApi(roads, definitions);
     await renderPage(async () => {
         const [{ PathsPage }, { Route, Routes }] = await Promise.all([import('./PathsPage'), import('react-router-dom')]);
         return <Routes><Route path="/paths/*" element={<PathsPage />} /></Routes>;
@@ -216,6 +216,21 @@ describe('Paths', { timeout: 15_000 }, () => {
         expect(await screen.findByLabelText(/^Target \(times a week\)/)).toHaveValue('4');
         expect(source).toHaveAttribute('aria-pressed', 'true');
         expect(source.querySelector('.signal-node')).toHaveAttribute('r', '13');
+    });
+
+    it('measures a stat with linked tasks by its focus time', async () => {
+        const user = userEvent.setup();
+        const api = await renderPaths([{ path: gymPath(), weeks: weeks([3, 2], 4), milestones: [] }], '/paths/body',
+            [{ ...gym, focusTaskNames: ['Train'] }, words]);
+
+        await user.click(await screen.findByRole('button', { name: 'Edit Gym' }));
+        await user.click(await screen.findByRole('combobox', { name: 'Measure' }));
+        await user.click(await screen.findByRole('option', { name: 'Focus time' }));
+        await user.type(screen.getByLabelText(/^Target \(hours a week\)/), '5{Enter}');
+
+        await waitFor(() => expect(api.pathUpdates).toHaveLength(1));
+        expect(api.pathUpdates[0].signal?.inputs).toEqual([expect.objectContaining({ statDefinitionId: 'gym', valueSource: 'FOCUS_TIME', scoring: 'TOTAL', target: 300 })]);
+        expect(await screen.findByRole('button', { name: 'Edit Gym focus' })).toBeInTheDocument();
     });
 
     it('draws the signal and the road in one box, the streams above the road’s far end', async () => {

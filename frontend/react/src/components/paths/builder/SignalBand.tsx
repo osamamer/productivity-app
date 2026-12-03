@@ -4,7 +4,7 @@ import type { KeyboardEvent } from 'react';
 import type { PathRoad } from '../../../types/Path';
 import { recentStrength } from '../pathsSummary';
 import { REINFORCE_LOW, reinforcementColor } from '../roadStyle';
-import { targetSummary } from '../signalText';
+import { inputName, targetSummary } from '../signalText';
 import {
     inputColors, MERGE_Y, recentInputScores, signalBeam, SOURCE_Y, sourceXs, streamPath, STREAMS_HEIGHT,
 } from '../signalStreams';
@@ -57,7 +57,7 @@ export function SignalBand({ road, width, mergeX, pending, editing, onAdd, onOpe
     const colors = inputColors(path.color, inputs.length + 1);
     const streams: Stream[] = inputs.map((input, index) => ({
         key: input.id,
-        name: input.statName ?? 'Deleted stat',
+        name: inputName(input),
         detail: `${targetSummary(input)} · ${percent(scores[index])}`,
         color: colors[index],
         strength: scores[index],

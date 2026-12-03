@@ -2,6 +2,7 @@ import { format, parseISO } from 'date-fns';
 import type { StatType } from '../../types/Stats';
 import type { Path, SignalInput, WeekStrength } from '../../types/Path';
 import { statNumericValueLabel } from '../stats/statVisualization';
+import { FOCUS_TIME } from './pathDraft';
 
 export function formatInputValue(value: number, valueType: StatType | null, unit: string | null): string {
     if (valueType === 'DURATION') {
@@ -23,7 +24,13 @@ export function isCurrencyUnit(unit: string | null): boolean {
     return unit !== null && CURRENCY_UNITS.has(unit.trim());
 }
 
-/** "4×/wk", "2.6k words/wk", "≤ 30 g a day". */
+/** "Writing", or "Writing focus" when its focus time is measured, so both can sit in one signal. */
+export function inputName(input: SignalInput): string {
+    if (!input.statName) return 'Deleted stat';
+    return input.valueSource === FOCUS_TIME ? `${input.statName} focus` : input.statName;
+}
+
+/** "4×/wk, "2.6k words/wk", "≤ 30 g a day". */
 export function targetSummary(input: SignalInput): string {
     const value = formatInputValue(input.target, input.valueType, input.unit);
     const atMost = input.direction === 'LESS_IS_BETTER' ? '≤ ' : '';
@@ -45,7 +52,7 @@ const COMBINE_LABELS = { AVERAGE: 'averaged', WEAKEST: 'weakest counts', ALL_MET
 export function signalSummary(path: Path): string {
     const inputs = path.signal.inputs;
     if (inputs.length === 0) return 'No signal yet';
-    if (inputs.length === 1) return `${inputs[0].statName ?? 'Deleted stat'} · ${targetSummary(inputs[0])}`;
+    if (inputs.length === 1) return `${inputName(inputs[0])} · ${targetSummary(inputs[0])}`;
     return `${inputs.length} inputs · ${COMBINE_LABELS[path.signal.combineMethod]}`;
 }
 
@@ -72,7 +79,7 @@ export function weekLabel(path: Path, week: WeekStrength): string {
     const inputs = path.signal.inputs;
     const parts = inputs.map((input, index) => {
         const text = achievedText(input, week.inputs[index]?.achieved ?? 0, week.elapsedDays);
-        return inputs.length === 1 ? text : `${input.statName ?? 'Deleted stat'} ${text}`;
+        return inputs.length === 1 ? text : `${inputName(input)} ${text}`;
     });
     return [`Week of ${start}`, ...parts].join(' · ');
 }
