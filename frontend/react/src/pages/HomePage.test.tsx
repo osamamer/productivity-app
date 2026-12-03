@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -182,4 +182,88 @@ describe('Home (labor)', () => {
         expect(await screen.findByText('Write report')).toBeInTheDocument();
         expect(screen.queryByText('Could not load task groups.')).not.toBeInTheDocument();
     }, 15000);
+});
+
+function taskNamesInOrder(names: string[]) {
+    return names
+        .map(name => ({ name, element: screen.getByText(name) }))
+        .sort((first, second) => (
+            first.element.compareDocumentPosition(second.element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+        ))
+        .map(({ name }) => name);
+}
+
+function dragAbove(name: string, targetName: string) {
+    const row = (taskName: string) => screen.getByText(taskName).closest<HTMLElement>('[data-task-id]')!;
+    const target = row(targetName);
+    target.getBoundingClientRect = () => new DOMRect(0, 100, 400, 50);
+    const dataTransfer = { setData: () => {}, getData: () => '', setDragImage: () => {} };
+    fireEvent.dragStart(row(name), { dataTransfer });
+    // jsdom has no DragEvent, so the pointer position cannot be passed; 0 is above the target.
+    fireEvent.dragOver(target, { dataTransfer });
+    const drop = new MouseEvent('drop', { bubbles: true, cancelable: true, clientY: 101 });
+    Object.assign(drop, { dataTransfer });
+    fireEvent(target, drop);
+    fireEvent.dragEnd(row(name), { dataTransfer });
+}
+
+describe('Home task sorting', () => {
+    const NAMES = ['Early', 'Important', 'Evening'];
+    const tasks = () => [
+        todayTask('Evening', { scheduledPerformDateTime: `${TODAY}T18:00:00`, displayOrder: 0 }),
+        todayTask('Early', { scheduledPerformDateTime: `${TODAY}T09:00:00`, importance: 1, displayOrder: 1 }),
+        todayTask('Important', { scheduledPerformDateTime: `${TODAY}T10:00:00`, importance: 9, displayOrder: 2 }),
+    ];
+
+    it('starts by priority, sorts by time from the pill, and offers custom only after a drag', async () => {
+        const user = userEvent.setup();
+        await renderHome({ tasks: tasks() });
+        await screen.findByText('Early');
+        expect(taskNamesInOrder(NAMES)).toEqual(['Important', 'Early', 'Evening']);
+
+        await user.click(screen.getByRole('button', { name: 'Task order: Priority' }));
+        expect(screen.queryByRole('menuitemradio', { name: /Custom/ })).not.toBeInTheDocument();
+        await user.click(screen.getByRole('menuitemradio', { name: /Sort by time/ }));
+
+        await waitFor(() => expect(taskNamesInOrder(NAMES)).toEqual(['Early', 'Important', 'Evening']));
+    });
+
+    it('switches to custom on a drag, keeping the rest as it was shown, and can return to it', async () => {
+        const user = userEvent.setup();
+        await renderHome({ tasks: tasks() });
+        await screen.findByText('Early');
+
+        dragAbove('Evening', 'Early');
+
+        const pill = await screen.findByRole('button', { name: 'Task order: Custom' });
+        await waitFor(() => expect(taskNamesInOrder(NAMES)).toEqual(['Important', 'Evening', 'Early']));
+
+        await user.click(pill);
+        await user.click(screen.getByRole('menuitemradio', { name: /Sort by priority/ }));
+        await waitFor(() => expect(taskNamesInOrder(NAMES)).toEqual(['Important', 'Early', 'Evening']));
+
+        await user.click(await screen.findByRole('button', { name: 'Task order: Priority' }));
+        await user.click(screen.getByRole('menuitemradio', { name: /Custom/ }));
+        await waitFor(() => expect(taskNamesInOrder(NAMES)).toEqual(['Important', 'Evening', 'Early']));
+    });
+
+    it('keeps the chosen sort while a just-completed task holds its place', async () => {
+        const user = userEvent.setup();
+        window.localStorage.setItem('claritard:anonymous:home-task-sort', JSON.stringify({ automatic: 'time' }));
+        await renderHome({ tasks: tasks() });
+
+        await user.click(await screen.findByRole('checkbox', { name: 'Complete task Evening' }));
+
+        expect(taskNamesInOrder(NAMES)).toEqual(['Early', 'Important', 'Evening']);
+    });
+
+    it('goes back to the last automatic sort on a new day', async () => {
+        const stored = { automatic: 'time', customDayKey: '2026-11-25', customSelected: true };
+        window.localStorage.setItem('claritard:anonymous:home-task-sort', JSON.stringify(stored));
+
+        await renderHome({ tasks: tasks() });
+
+        expect(await screen.findByRole('button', { name: 'Task order: Time' })).toBeInTheDocument();
+        expect(taskNamesInOrder(NAMES)).toEqual(['Early', 'Important', 'Evening']);
+    });
 });

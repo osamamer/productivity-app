@@ -52,6 +52,17 @@ export function orderHomeSchedule<T extends HomeOrderedTask>(tasks: T[]): T[] {
     ];
 }
 
+/** Unfinished tasks before done ones, each part strictly by time. Priority only settles equal times; undated come last. */
+export function orderHomeByTime<T extends HomeOrderedTask>(tasks: T[]): T[] {
+    const time = (task: T) => {
+        const parsed = task.scheduledPerformDateTime ? Date.parse(task.scheduledPerformDateTime) : Number.NaN;
+        return Number.isFinite(parsed) ? parsed : Number.MAX_SAFE_INTEGER;
+    };
+    return [...tasks].sort((first, second) => compareHomeTasks(first, second)
+        || time(first) - time(second)
+        || second.importance - first.importance);
+}
+
 type HomeTaskListItem =
     | { kind: 'task'; task: Pick<HomeOrderedTask, 'completed'> }
     | { kind: 'group'; tasks: Pick<HomeOrderedTask, 'completed'>[] };
