@@ -113,6 +113,9 @@ import {
 import { useTaskFeedback } from './home/useTaskFeedback';
 import { useSelectionActionsPosition } from './home/useSelectionActionsPosition';
 import { useHomeDisplayDay } from './home/useHomeDisplayDay';
+import { useHomeTaskSort } from './home/useHomeTaskSort';
+import { HomeSortPill } from './home/HomeSortPill';
+import { displayedTaskIds, sortHomeTasks, taskIdsWithDisplayedOrder } from './home/homeTaskSort';
 import { useHomeTaskLayoutSnapshot } from './home/useHomeTaskLayoutSnapshot';
 import { useHomeTaskDetailsPrefetch } from './home/useHomeTaskDetailsPrefetch';
 import { useHomeTaskGroups } from './home/useHomeTaskGroups';
@@ -126,7 +129,6 @@ import {
     isDragOverTask,
     taskDropEdge,
 } from './home/homeDragDrop';
-import { orderHomeSchedule } from '../../../shared/homeTaskOrdering';
 import { settlingTaskIds, replaceStandIns, standInsForSettling } from '../../../shared/settlingCompletions';
 import { useSettlingCompletions } from '../hooks/useSettlingCompletions';
 import { AnimatedGroupTaskRows, AnimatedTaskList } from './home/AnimatedTaskList';
@@ -160,6 +162,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
     const location = useLocation();
     const navigate = useNavigate();
     const { homeDisplayDay, homeDisplayDayKey, homeDayEndHour } = useHomeDisplayDay();
+    const { sort: taskSort, customAvailable, chooseSort, switchToCustom } = useHomeTaskSort(homeDisplayDayKey);
     const [animateGreeting] = useState(() => !hasAnimatedHomeGreeting);
     const [activeExpansion, setActiveExpansion] = useState<ActiveExpansion>(() => (
         restoredPomodoroTaskId
@@ -359,7 +362,9 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
         dayEndHour: homeDayEndHour,
         activeTaskId: activePomodoroTaskIdForHome,
         resolvedActiveTask: resolvedActivePomodoroTask,
-    }), [activePomodoroTaskIdForHome, allTasks, homeDayEndHour, homeDisplayDayKey, resolvedActivePomodoroTask, todayTasks]);
+        sort: taskSort,
+    }), [activePomodoroTaskIdForHome, allTasks, homeDayEndHour, homeDisplayDayKey, resolvedActivePomodoroTask,
+        taskSort, todayTasks]);
     const todayTasksForCompletion = useMemo(() => homeTodayTasks.filter(task => (
         isScheduledForHomeDay(task, homeDisplayDayKey, homeDayEndHour) && !pendingDeletedTaskIdSet.has(task.taskId)
     )), [homeDayEndHour, homeDisplayDayKey, homeTodayTasks, pendingDeletedTaskIdSet]);
@@ -373,9 +378,9 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
     const settlingOlderIds = useMemo(() => settlingTaskIds(pastTasks, heldCompletions), [heldCompletions, pastTasks]);
     const laidOutTodayTasks = useMemo(
         () => settlingTodayIds.size > 0
-            ? orderHomeSchedule(standInsForSettling(homeTodayTasks, settlingTodayIds))
+            ? sortHomeTasks(standInsForSettling(homeTodayTasks, settlingTodayIds), taskSort, allTasks)
             : homeTodayTasks,
-        [homeTodayTasks, settlingTodayIds],
+        [allTasks, homeTodayTasks, settlingTodayIds, taskSort],
     );
 
     useLayoutEffect(() => {
@@ -1597,9 +1602,27 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
         await saveTaskOrder(orderedTaskIds, orderRevision, failOnError);
     }, [reorderTasksInState, saveTaskOrder]);
 
+    /**
+     * Saves an order the person dragged into place. The given order must start from the rows as they
+     * were displayed, because Home then shows the saved order instead of a sorted one.
+     */
+    const persistDraggedOrder = useCallback((orderedTaskIds: string[], failOnError = false) => {
+        switchToCustom();
+        return persistTaskOrder(orderedTaskIds, failOnError);
+    }, [persistTaskOrder, switchToCustom]);
+
+    const displayedVisibleTaskIds = useMemo(
+        () => displayedTaskIds(visibleTasks, groups ?? []),
+        [groups, visibleTasks],
+    );
+    const displayedTodayTaskIds = useMemo(
+        () => displayedTaskIds(homeTodayTasks, groups ?? []),
+        [groups, homeTodayTasks],
+    );
+
     const placeTasksAfterGroup = useCallback(async (targetGroup: TaskGroup, taskIds: string[]) => {
         const taskIdSet = new Set(taskIds);
-        const orderedTaskIds = allTasks.map(task => task.taskId);
+        const orderedTaskIds = taskIdsWithDisplayedOrder(allTasks, displayedTodayTaskIds);
         const existingGroupTaskIds = orderedTaskIds.filter(taskId =>
             targetGroup.taskIds.includes(taskId) && !taskIdSet.has(taskId),
         );
@@ -1612,8 +1635,8 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
         if (lastGroupTaskIndex === -1) return;
 
         orderWithoutAddedTasks.splice(lastGroupTaskIndex + 1, 0, ...taskIds);
-        await persistTaskOrder(orderWithoutAddedTasks, true);
-    }, [allTasks, persistTaskOrder]);
+        await persistDraggedOrder(orderWithoutAddedTasks, true);
+    }, [allTasks, displayedTodayTaskIds, persistDraggedOrder]);
 
     const placeTasksRelativeToTask = useCallback(async (
         targetTaskId: string,
@@ -1621,15 +1644,14 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
         edge: DropEdge,
     ) => {
         const taskIdSet = new Set(taskIds);
-        const orderWithoutAddedTasks = allTasks
-            .map(task => task.taskId)
+        const orderWithoutAddedTasks = taskIdsWithDisplayedOrder(allTasks, displayedTodayTaskIds)
             .filter(taskId => !taskIdSet.has(taskId));
         const targetIndex = orderWithoutAddedTasks.indexOf(targetTaskId);
         if (targetIndex === -1) return;
 
         orderWithoutAddedTasks.splice(targetIndex + (edge === 'after' ? 1 : 0), 0, ...taskIds);
-        await persistTaskOrder(orderWithoutAddedTasks, true);
-    }, [allTasks, persistTaskOrder]);
+        await persistDraggedOrder(orderWithoutAddedTasks, true);
+    }, [allTasks, displayedTodayTaskIds, persistDraggedOrder]);
 
     const appendTasksToTodayOrder = useCallback(async (taskIds: string[]) => {
         const movedTaskIdSet = new Set(taskIds);
@@ -1657,14 +1679,12 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
 
     const getTaskOrderInToday = useCallback((taskIds: string[], placement: TodayDropPlacement) => {
         const movedTaskIdSet = new Set(taskIds);
-        const currentTasks = allTasksRef.current;
-        const movedTaskIds = currentTasks
-            .map(task => task.taskId)
+        const currentTaskIds = taskIdsWithDisplayedOrder(allTasksRef.current, displayedTodayTaskIds);
+        const movedTaskIds = currentTaskIds
             .filter(taskId => movedTaskIdSet.has(taskId));
         if (movedTaskIds.length === 0) return null;
 
-        const orderWithoutMovedTasks = currentTasks
-            .map(task => task.taskId)
+        const orderWithoutMovedTasks = currentTaskIds
             .filter(taskId => !movedTaskIdSet.has(taskId));
         const todayTaskIdSet = new Set(homeTodayTasks.map(task => task.taskId));
         const visibleTodayTaskIdSet = new Set(visibleTasks.map(task => task.taskId));
@@ -1701,7 +1721,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
 
         orderWithoutMovedTasks.splice(insertionIndex, 0, ...movedTaskIds);
         return orderWithoutMovedTasks;
-    }, [homeTodayTasks, visibleTasks]);
+    }, [displayedTodayTaskIds, homeTodayTasks, visibleTasks]);
 
     const moveTasksToToday = useCallback(async (
         taskIds: string[],
@@ -1720,6 +1740,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
             ? getTaskOrderInToday(movedTaskIds, placement)
             : null;
         const orderRevision = orderedTaskIds ? ++manualTaskOrderRevisionRef.current : null;
+        if (orderedTaskIds) switchToCustom();
         const dateByTaskId = new Map(updates.map(update => [update.task.taskId, update.scheduledPerformDateTime]));
         const optimisticTasks = allTasksRef.current.map(task => {
             const scheduledPerformDateTime = dateByTaskId.get(task.taskId);
@@ -1754,7 +1775,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
             return false;
         }
     }, [allTasks, getTaskOrderInToday, homeDisplayDay, olderTasks, refreshTaskBuckets, saveTaskOrder,
-        updateTasksInState]);
+        switchToCustom, updateTasksInState]);
 
     const moveGroupToToday = useCallback(async (group: TaskGroup, placement?: TodayDropPlacement) => {
         const groupTaskIdSet = new Set(group.taskIds);
@@ -1770,6 +1791,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
             ? getTaskOrderInToday(movedTaskIds, placement)
             : null;
         const orderRevision = orderedTaskIds ? ++manualTaskOrderRevisionRef.current : null;
+        if (orderedTaskIds) switchToCustom();
         const dateByTaskId = new Map(updates.map(update => [update.task.taskId, update.scheduledPerformDateTime]));
         const optimisticTasks = allTasksRef.current.map(task => {
             const scheduledPerformDateTime = dateByTaskId.get(task.taskId);
@@ -1803,7 +1825,8 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
             console.error('Error moving task group to today:', err);
             await refreshTaskBuckets(true);
         }
-    }, [allTasks, getTaskOrderInToday, homeDisplayDay, refreshTaskBuckets, saveTaskOrder, updateTasksInState]);
+    }, [allTasks, getTaskOrderInToday, homeDisplayDay, refreshTaskBuckets, saveTaskOrder, switchToCustom,
+        updateTasksInState]);
 
     const moveDraggedGroupToToday = useCallback((placement?: TodayDropPlacement) => {
         const draggedGroupId = getDraggedGroupId();
@@ -1953,7 +1976,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
         const group = groups?.find(candidate => candidate.groupId === groupId);
         if (!group || group.taskIds.includes(targetTaskId)) return;
 
-        const visibleTaskIds = visibleTasks.map(task => task.taskId);
+        const visibleTaskIds = displayedVisibleTaskIds;
         const visibleGroupTaskIds = visibleTaskIds.filter(taskId => group.taskIds.includes(taskId));
         if (visibleGroupTaskIds.length === 0) return;
 
@@ -1963,8 +1986,8 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
         if (targetIndex === -1) return;
 
         orderWithoutGroup.splice(targetIndex + (edge === 'after' ? 1 : 0), 0, ...visibleGroupTaskIds);
-        persistTaskOrder(orderWithoutGroup);
-    }, [groups, persistTaskOrder, visibleTasks]);
+        persistDraggedOrder(orderWithoutGroup);
+    }, [groups, persistDraggedOrder, displayedVisibleTaskIds]);
 
     const handleDropOnTask = useCallback((targetTask: Task, edge: DropEdge) => {
         if (moveDraggedGroupToToday({ kind: 'task', targetTaskId: targetTask.taskId, edge })) return;
@@ -1985,7 +2008,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
 
         const draggedIdSet = new Set(draggedIds);
         const targetGroup = groups?.find(group => group.taskIds.includes(targetTask.taskId));
-        const orderedTaskIds = visibleTasks.map(task => task.taskId);
+        const orderedTaskIds = displayedVisibleTaskIds;
         const movedTaskIds = orderedTaskIds.filter(taskId => draggedIdSet.has(taskId));
         if (movedTaskIds.length === 0 || !orderedTaskIds.includes(targetTask.taskId)) return;
 
@@ -1993,7 +2016,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
         const targetIndex = orderWithoutMovedTasks.indexOf(targetTask.taskId);
         orderWithoutMovedTasks.splice(targetIndex + (edge === 'after' ? 1 : 0), 0, ...movedTaskIds);
         minimizePomodoroTask(getPrimaryDraggedTaskId() ?? movedTaskIds[0]);
-        persistTaskOrder(orderWithoutMovedTasks);
+        persistDraggedOrder(orderWithoutMovedTasks);
 
         const sourceGroups = (groups ?? []).filter(group =>
             group.groupId !== targetGroup?.groupId
@@ -2004,11 +2027,11 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
             void removeTasksFromGroup(sourceGroup, movedTaskIds);
         });
     }, [finishDragging, getDraggedGroupId, getDraggedPreservedGroupIds, getDraggedTaskIds, getPrimaryDraggedTaskId, groups, minimizePomodoroTask,
-        moveDraggedGroupToToday, moveDraggedOlderTasksToToday, persistTaskOrder, removeTasksFromGroup,
-        reorderGroupRelativeToTask, visibleTasks]);
+        moveDraggedGroupToToday, moveDraggedOlderTasksToToday, persistDraggedOrder, removeTasksFromGroup,
+        reorderGroupRelativeToTask, displayedVisibleTaskIds]);
 
     const reorderRelativeToGroup = useCallback((taskIds: string[], targetGroup: TaskGroup, edge: DropEdge) => {
-        const orderedTaskIds = visibleTasks.map(task => task.taskId);
+        const orderedTaskIds = displayedVisibleTaskIds;
         const movedTaskIdSet = new Set(taskIds);
         const orderWithoutMovedTasks = orderedTaskIds.filter(taskId => !movedTaskIdSet.has(taskId));
         const targetGroupTaskIds = orderWithoutMovedTasks.filter(taskId => targetGroup.taskIds.includes(taskId));
@@ -2019,8 +2042,8 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
             : targetGroupTaskIds[targetGroupTaskIds.length - 1];
         const anchorIndex = orderWithoutMovedTasks.indexOf(anchorTaskId);
         orderWithoutMovedTasks.splice(anchorIndex + (edge === 'after' ? 1 : 0), 0, ...taskIds);
-        persistTaskOrder(orderWithoutMovedTasks);
-    }, [persistTaskOrder, visibleTasks]);
+        persistDraggedOrder(orderWithoutMovedTasks);
+    }, [persistDraggedOrder, displayedVisibleTaskIds]);
 
     const handleDropOnGroup = useCallback((targetGroup: TaskGroup, intent: GroupDropIntent) => {
         const targetLinked = Boolean(targetGroup.isStatGroup || targetGroup.linkedToMentalThread);
@@ -2067,8 +2090,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
         if (activeGroupId) {
             const draggedGroup = groups?.find(group => group.groupId === activeGroupId);
             if (draggedGroup && draggedGroup.groupId !== targetGroup.groupId) {
-                const movedTaskIds = visibleTasks
-                    .map(task => task.taskId)
+                const movedTaskIds = displayedVisibleTaskIds
                     .filter(taskId => draggedGroup.taskIds.includes(taskId));
                 reorderRelativeToGroup(movedTaskIds, targetGroup, intent);
             }
@@ -2078,8 +2100,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
 
         if (draggedIds.length > 0) {
             const draggedIdSet = new Set(draggedIds);
-            const movedTaskIds = visibleTasks
-                .map(task => task.taskId)
+            const movedTaskIds = displayedVisibleTaskIds
                 .filter(taskId => draggedIdSet.has(taskId));
             if (movedTaskIds.length > 0) {
                 reorderRelativeToGroup(movedTaskIds, targetGroup, intent);
@@ -2097,13 +2118,13 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
         finishDragging();
     }, [addTasksToGroup, finishDragging, getDraggedGroupId, getDraggedPreservedGroupIds, getDraggedTaskIds,
         getPrimaryDraggedTaskId, groups, minimizePomodoroTask, moveDraggedGroupToToday, moveTasksToToday,
-        olderTasks, removeTasksFromGroup, reorderRelativeToGroup, visibleTasks]);
+        olderTasks, removeTasksFromGroup, reorderRelativeToGroup, displayedVisibleTaskIds]);
 
     const handleDropAtBottom = useCallback(() => {
         if (moveDraggedGroupToToday({ kind: 'edge', edge: 'bottom' })) return;
         if (moveDraggedOlderTasksToToday({ kind: 'edge', edge: 'bottom' })) return;
 
-        const orderedTaskIds = visibleTasks.map(task => task.taskId);
+        const orderedTaskIds = displayedVisibleTaskIds;
 
         const activeGroupId = getDraggedGroupId();
         if (activeGroupId) {
@@ -2112,7 +2133,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
                 const visibleGroupTaskIds = orderedTaskIds.filter(taskId => group.taskIds.includes(taskId));
                 const groupTaskIdSet = new Set(visibleGroupTaskIds);
                 const orderWithoutGroup = orderedTaskIds.filter(taskId => !groupTaskIdSet.has(taskId));
-                persistTaskOrder([...orderWithoutGroup, ...visibleGroupTaskIds]);
+                persistDraggedOrder([...orderWithoutGroup, ...visibleGroupTaskIds]);
             }
             finishDragging();
             return;
@@ -2126,7 +2147,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
                 const orderWithoutMovedTasks = orderedTaskIds.filter(taskId => !draggedIdSet.has(taskId));
                 const nextOrder = [...orderWithoutMovedTasks, ...movedTaskIds];
                 minimizePomodoroTask(getPrimaryDraggedTaskId() ?? movedTaskIds[0]);
-                persistTaskOrder(nextOrder);
+                persistDraggedOrder(nextOrder);
                 const sourceGroups = (groups ?? []).filter(group =>
                     !getDraggedPreservedGroupIds().includes(group.groupId)
                     && movedTaskIds.some(taskId => group.taskIds.includes(taskId)),
@@ -2138,13 +2159,13 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
         }
         finishDragging();
     }, [finishDragging, getDraggedGroupId, getDraggedPreservedGroupIds, getDraggedTaskIds, getPrimaryDraggedTaskId, groups, minimizePomodoroTask,
-        moveDraggedGroupToToday, moveDraggedOlderTasksToToday, persistTaskOrder, removeTasksFromGroup, visibleTasks]);
+        moveDraggedGroupToToday, moveDraggedOlderTasksToToday, persistDraggedOrder, removeTasksFromGroup, displayedVisibleTaskIds]);
 
     const handleDropAtTop = useCallback(() => {
         if (moveDraggedGroupToToday({ kind: 'edge', edge: 'top' })) return;
         if (moveDraggedOlderTasksToToday({ kind: 'edge', edge: 'top' })) return;
 
-        const orderedTaskIds = visibleTasks.map(task => task.taskId);
+        const orderedTaskIds = displayedVisibleTaskIds;
 
         const activeGroupId = getDraggedGroupId();
         if (activeGroupId) {
@@ -2152,7 +2173,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
             if (group) {
                 const visibleGroupTaskIds = orderedTaskIds.filter(taskId => group.taskIds.includes(taskId));
                 const groupTaskIdSet = new Set(visibleGroupTaskIds);
-                persistTaskOrder([
+                persistDraggedOrder([
                     ...visibleGroupTaskIds,
                     ...orderedTaskIds.filter(taskId => !groupTaskIdSet.has(taskId)),
                 ]);
@@ -2166,7 +2187,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
             const draggedIdSet = new Set(draggedIds);
             const movedTaskIds = orderedTaskIds.filter(taskId => draggedIdSet.has(taskId));
             if (movedTaskIds.length > 0) {
-                persistTaskOrder([
+                persistDraggedOrder([
                     ...movedTaskIds,
                     ...orderedTaskIds.filter(taskId => !draggedIdSet.has(taskId)),
                 ]);
@@ -2182,7 +2203,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
         }
         finishDragging();
     }, [finishDragging, getDraggedGroupId, getDraggedPreservedGroupIds, getDraggedTaskIds, getPrimaryDraggedTaskId, groups, minimizePomodoroTask,
-        moveDraggedGroupToToday, moveDraggedOlderTasksToToday, persistTaskOrder, removeTasksFromGroup, visibleTasks]);
+        moveDraggedGroupToToday, moveDraggedOlderTasksToToday, persistDraggedOrder, removeTasksFromGroup, displayedVisibleTaskIds]);
 
     const handleEdgeDragOver = useCallback((event: React.DragEvent<HTMLElement>) => {
         if (!hasActiveDrag()) return;
@@ -3351,7 +3372,8 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
             {!totalFocus && (
         <PageWrapper>
             <Box
-                sx={{ position: 'relative', flex: 1 }}
+                // HomeSortPill asks this container whether there is room beside the task column.
+                sx={{ position: 'relative', flex: 1, containerType: 'inline-size' }}
                 onClick={clearSelection}
                 onDragOverCapture={keepDragTargetInView}
             >
@@ -3374,6 +3396,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
 
                     <Box
                         sx={{
+                            position: 'relative',
                             backgroundColor: 'background.paper',
                             borderRadius: 3,
                             px: 2.5,
@@ -3390,6 +3413,9 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
                             defaultToToday
                             onSubmit={createTask}
                         />
+                        {visibleTasks.length > 0 && showTasksBelowFocus && focusVisibility === 'all' && (
+                            <HomeSortPill sort={taskSort} customAvailable={customAvailable} onChange={chooseSort} />
+                        )}
                     </Box>
 
                     {showHomeSections && selectionActionsVisible && selectionActionsPosition && (

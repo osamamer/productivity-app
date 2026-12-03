@@ -134,7 +134,7 @@ export function createFakeBackend({ today, tasks = [], groups = [], events = [] 
             return HttpResponse.json(created);
         }),
         http.put(`${API}/api/v1/tasks/order`, async ({ request }) => {
-            const ids = await request.json() as string[];
+            const { taskIds: ids } = await request.json() as { taskIds: string[] };
             ids.forEach((id, index) => {
                 const task = find(id);
                 if (task) task.displayOrder = index;

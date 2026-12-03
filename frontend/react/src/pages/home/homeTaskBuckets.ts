@@ -1,4 +1,4 @@
-import { orderHomeSchedule } from '../../../../shared/homeTaskOrdering';
+import { sortHomeTasks, type HomeTaskSort } from './homeTaskSort';
 import type { Task } from '../../types/Task';
 import type { PendingHomeDateEdit } from './homeTypes';
 import { isScheduledForHomeDay } from './homeTaskDates';
@@ -10,6 +10,7 @@ type HomeTodayInput = {
     dayEndHour: number;
     activeTaskId: string | null;
     resolvedActiveTask: Task | null;
+    sort?: HomeTaskSort;
 };
 
 /**
@@ -17,7 +18,7 @@ type HomeTodayInput = {
  * the task with the running Pomodoro even when it belongs to another day.
  */
 export function homeTodayTasks({
-    allTasks, todayTasks, homeDayKey, dayEndHour, activeTaskId, resolvedActiveTask,
+    allTasks, todayTasks, homeDayKey, dayEndHour, activeTaskId, resolvedActiveTask, sort = 'priority',
 }: HomeTodayInput): Task[] {
     const inHomeDay = (task: Task) => isScheduledForHomeDay(task, homeDayKey, dayEndHour);
     const seenTaskIds = new Set<string>();
@@ -39,7 +40,7 @@ export function homeTodayTasks({
     });
     if (resolvedActiveTask?.taskId === activeTaskId) addMainTask(resolvedActiveTask);
 
-    return orderHomeSchedule(mergedTasks);
+    return sortHomeTasks(mergedTasks, sort, allTasks);
 }
 
 type VisibleTasksInput = {
