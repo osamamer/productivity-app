@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react';
 import type { Milestone, PathEdges, PathRoad, PathShape } from '../../types/Path';
 import { brightUntilY, checkpointMarks, milestoneMarks, nearRingLabel, paceMarks, type MilestoneMark } from './milestoneLayout';
 import { checkpointLabel, milestoneSubtitle, shortDate } from './milestoneText';
-import { RoadBody } from './RoadBody';
+import { RoadBody, RoadTodayMarker } from './RoadBody';
 import { CENTER_X, COLUMN_WIDTH, roadGeometry, roadPhase, type RoadGeometry, type TimeScale } from './roadLayout';
 import { FUTURE_GREY, mixHex, REINFORCE_LOW } from './roadStyle';
 
@@ -102,7 +102,7 @@ export const PathRoadSvg = memo(function PathRoadSvg({ road, scale, shape, edges
                     </g>
                 );
             })}
-
+            <RoadTodayMarker road={road} geometry={geometry} id={id} />
         </svg>
     );
 });

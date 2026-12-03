@@ -76,7 +76,7 @@ export function SiteTimersSection({ urls, browser, timeouts, locked, onChanged, 
             () => timeouts.saveUrl(draft.previousUrl, draft.url, {
                 delaySeconds, closeAfterSeconds: closeAfterMinutes * 60, dailyLimitSeconds: dailyMinutes * 60, message: draft.message,
             }),
-            `Saved the timer for ${draft.url.trim()}. Reload the Claritard URL Gate extension to apply it.`,
+            `Saved the timer for ${draft.url.trim()}.`,
             () => setDraft(emptyDraft),
         );
     };
@@ -86,7 +86,7 @@ export function SiteTimersSection({ urls, browser, timeouts, locked, onChanged, 
             <BoundarySectionHeader
                 Icon={PublicRoundedIcon}
                 title="Firefox site timers"
-                description="A pause before a site opens in Firefox. Once you open it, Firefox closes when the time is up, even if you close and reopen it in between. With a daily limit, the site won't open again until tomorrow once the day's time is used."
+                description="Timed sites show a pause before opening. Opening one starts a shared countdown that keeps running if you close the tab or Firefox. When time runs out, Firefox closes. A site that reaches its daily limit is blocked until tomorrow."
             />
 
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(260px, 340px) 1fr' }, gap: { xs: 2, md: 3 } }}>
@@ -111,7 +111,7 @@ export function SiteTimersSection({ urls, browser, timeouts, locked, onChanged, 
                                         disabled={busy}
                                         onClick={() => void run(
                                             () => timeouts.removeUrl(timer.url),
-                                            `Removed ${displayUrl(timer.url)}. Reload the Claritard URL Gate extension to apply it.`,
+                                            `Removed ${displayUrl(timer.url)}.`,
                                             () => { if (draft.previousUrl === timer.url) setDraft(emptyDraft); },
                                         )}
                                     >
@@ -209,7 +209,7 @@ export function SiteTimersSection({ urls, browser, timeouts, locked, onChanged, 
                         )}
                     </Box>
                     <Typography variant="caption" color="text.secondary">
-                        Every timed site opened in one Firefox session shares the first one's time limit.
+                        Opening another timed site can shorten the shared countdown if its timer or remaining daily allowance is shorter.
                     </Typography>
                 </Box>
             </Box>

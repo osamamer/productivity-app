@@ -55,7 +55,7 @@
         "to": "jre"
       },
       {
-        "from": "firefox-extension",
+        "from": "resources/firefox-extension",
         "to": "firefox-extension"
       }
     ],

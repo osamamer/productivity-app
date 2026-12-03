@@ -130,14 +130,14 @@ computer, in local and cloud mode alike. It replaces the separate App Timeout to
   running session gets no more than its own timer, so a shorter one brings the deadline forward. The countdown
   window hides when no timed tab is open and returns when one reopens. At the deadline the timer
   still closes Firefox. Tab visibility requires URL Gate 1.1.2 or later.
-  Setup: Boundaries → **Connect** (installs the native messaging host), then load the extension
-  from **Open extension folder** in `about:debugging`, or build `dist/claritard-url-gate.xpi` with
-  `npm run build:extension`. A permanent install needs the add-on signed on addons.mozilla.org
-  (unlisted); Firefox Developer Edition can also install it unsigned with
-  `xpinstall.signatures.required=false`. Firefox Beta and Release reject an unsigned `.xpi` as
-  "corrupt". Install it once: the extension keeps a native port open (`{type: "watch"}`)
-  and the host pushes new rules whenever `timeouts.json` changes, so changing timers in Claritard
-  needs no reload or reinstall.
+  In Boundaries, choose **Connect** to install the native messaging host, then **Open extension
+  folder** to find the bundled `claritard-url-gate.xpi`. In Firefox Developer Edition, set
+  `xpinstall.signatures.required` to `false` in `about:config`. Open `about:addons` and choose
+  **Install Add-on From File** from the gear menu, then select the XPI. The add-on stays installed
+  after restart. Firefox Beta and Release require a Mozilla-signed copy. To package the add-on
+  on its own when running from source, use `npm run build:extension` in `desktop/`.
+  The extension keeps a native port open (`{type: "watch"}`) and the host pushes new rules
+  whenever `timeouts.json` changes.
 
 - **Daily limits.** An app or a timed site can have minutes a day. Once they are used up the app
   is closed and its launcher shows "done for today" instead of the countdown; a site's gate page

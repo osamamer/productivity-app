@@ -5,7 +5,7 @@ import { brightUntilY, checkpointMarks, milestoneMarks, nearRingLabel, paceMarks
 import { checkpointLabel, milestoneSubtitle, shortDate } from '../milestoneText';
 import { RoadTooltip } from '../RoadTooltip';
 import { useRoadTooltip } from '../useRoadTooltip';
-import { RoadBody } from '../RoadBody';
+import { RoadBody, RoadTodayMarker } from '../RoadBody';
 import {
     BOTTOM_PAD, COLUMN_WIDTH, dateAtY, edgePath, monthTicks, roadGeometry, roadPhase, SOMEDAY_Y, type TimeScale, TODAY_Y,
 } from '../roadLayout';
@@ -261,6 +261,8 @@ export function BuilderRoad({ road, scale, signal, selection, onSelect, onAddDes
                             </g>
                         );
                     })}
+
+                    <RoadTodayMarker road={road} geometry={geometry} id={`builder-${path.id}`} />
 
                     {ghostY !== null && !drag && (
                         <g pointerEvents="none" data-testid="destination-ghost">

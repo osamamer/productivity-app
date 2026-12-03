@@ -30,14 +30,14 @@ export function FirefoxSetup({ browser, timeouts, onChanged, onError }: FirefoxS
 
     return (
         <Box sx={{ mt: 3, pt: 2.5, borderTop: 1, borderColor: 'divider', display: 'grid', gap: 1.5 }}>
-            <Typography variant="subtitle2" fontWeight={700}>Connect Firefox</Typography>
+            <Typography variant="subtitle2" fontWeight={700}>Connect Firefox Developer Edition</Typography>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
                 <Typography variant="body2" sx={{ flex: '1 1 280px' }}>
                     <strong>1.</strong> Let the Claritard URL Gate extension talk to this app.
                 </Typography>
                 {browser.hostInstalled ? (
                     <Typography variant="body2" color="success.main" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        <CheckCircleRoundedIcon fontSize="small" /> Connected
+                        <CheckCircleRoundedIcon fontSize="small" /> Native host installed
                     </Typography>
                 ) : (
                     <Button
@@ -54,7 +54,7 @@ export function FirefoxSetup({ browser, timeouts, onChanged, onError }: FirefoxS
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
                 <Typography variant="body2" sx={{ flex: '1 1 280px' }}>
-                    <strong>2.</strong> Add the extension to Firefox: open <code>about:debugging</code> → This Firefox → Load Temporary Add-on, and pick <code>manifest.json</code> from the extension folder. Firefox forgets temporary add-ons on restart; a signed copy installs permanently.
+                    <strong>2.</strong> In Firefox Developer Edition, open <code>about:config</code> and set <code>xpinstall.signatures.required</code> to <code>false</code> to allow the bundled unsigned add-on. Then open <code>about:addons</code>, choose <strong>Install Add-on From File</strong> in the gear menu, and select <code>claritard-url-gate.xpi</code> from the extension folder. It stays installed when Firefox restarts.
                 </Typography>
                 <Button
                     size="small"
@@ -69,7 +69,7 @@ export function FirefoxSetup({ browser, timeouts, onChanged, onError }: FirefoxS
                 </Button>
             </Box>
             <Typography variant="caption" color="text.secondary">
-                Firefox's own website-blocking policies still take precedence. The extension tells this app which timed site you opened; nothing leaves your computer.
+                Site timer changes reach the extension automatically. It tells Claritard which timed sites you open, and that information stays on this device.
             </Typography>
         </Box>
     );
