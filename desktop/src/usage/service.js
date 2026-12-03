@@ -1,9 +1,10 @@
-const { powerMonitor } = require('electron');
+const { app, powerMonitor } = require('electron');
+const path = require('node:path');
 const { usagePaths } = require('./core/paths');
 const { UsageStore } = require('./core/store');
 const { INITIAL_STATE, reduce } = require('./core/tracker');
 const { activityAssignments, readUsageSettings, writeUsageSettings } = require('./core/settings');
-const { isAutostartEnabled, setAutostart } = require('./core/autostart');
+const { HIDDEN_SWITCH, isAutostartEnabled, setAutostart } = require('./core/autostart');
 const { describeApp } = require('./core/apps');
 const { mergeIntervals, dropBriefVisits, dailyAppTotals } = require('./core/segments');
 const { installedLaunchers } = require('../timeouts/core/installedApps');
@@ -60,7 +61,9 @@ class UsageService {
 
     getStatus() {
         return {
-            settings: { ...this.settings(), startAtLogin: isAutostartEnabled(this.paths.autostartFile) },
+            settings: { ...this.settings(), startAtLogin: process.platform === 'win32'
+                ? app.getLoginItemSettings({ args: [HIDDEN_SWITCH] }).openAtLogin
+                : isAutostartEnabled(this.paths.autostartFile) },
             supported: this.unsupportedReason === null,
             reason: this.unsupportedReason,
             tracking: this.tracking,
@@ -73,6 +76,7 @@ class UsageService {
 
     async startTracking() {
         if (this.tracking) return;
+        this.recordTitles = this.settings().recordTitles;
         // Taken first, so the first focus report falls inside the tracked span.
         const startedAt = Date.now();
         this.watcher = createFocusWatcher({
@@ -95,7 +99,6 @@ class UsageService {
             return;
         }
         this.unsupportedReason = null;
-        this.recordTitles = this.settings().recordTitles;
         try {
             this.idle = await startIdleMonitor({
                 timeoutMs: IDLE_AFTER_MS,
@@ -106,6 +109,15 @@ class UsageService {
             console.error(`Screen time cannot see idle time; only the lock screen will pause it: ${error.message}`, error);
             this.idle = null;
         }
+        if (process.platform !== 'win32') await this.startLinuxMonitors();
+        this.tracking = true;
+        this.trackedSince = startedAt;
+        this.checkpointTimer = setInterval(() => this.checkpoint(), CHECKPOINT_MS);
+        powerMonitor.on('suspend', this.onSuspend);
+        powerMonitor.on('resume', this.onResume);
+    }
+
+    async startLinuxMonitors() {
         this.displays = new WaylandDisplayMonitor({
             onChange: on => this.dispatch({ type: on ? 'displayOn' : 'displayOff' }),
         });
@@ -127,11 +139,6 @@ class UsageService {
             console.error(`Screen time cannot see which apps play sound; fullscreen windows count while idle: ${error.message}`, error);
             this.audio = null;
         }
-        this.tracking = true;
-        this.trackedSince = startedAt;
-        this.checkpointTimer = setInterval(() => this.checkpoint(), CHECKPOINT_MS);
-        powerMonitor.on('suspend', this.onSuspend);
-        powerMonitor.on('resume', this.onResume);
     }
 
     focusChanged(event) {
@@ -216,7 +223,9 @@ class UsageService {
             activityByApp: this.settings().activityByApp,
         };
         writeUsageSettings(this.paths.settingsFile, settings);
-        setAutostart(this.paths.autostartFile, settings.startAtLogin, this.command);
+        if (process.platform === 'win32') {
+            app.setLoginItemSettings({ openAtLogin: settings.startAtLogin, args: [HIDDEN_SWITCH] });
+        } else setAutostart(this.paths.autostartFile, settings.startAtLogin, this.command);
         if (settings.enabled) {
             // Restarting applies a changed title setting to the open segment too.
             await this.stopTracking();
@@ -293,6 +302,9 @@ class UsageService {
     }
 
     describeApps(appIds) {
+        if (process.platform === 'win32') {
+            return Object.fromEntries([...appIds].map(id => [id, { id, name: path.basename(id, '.exe'), icon: null }]));
+        }
         if (!this.launchers || Date.now() - this.launchersLoadedAt > APP_CACHE_MS) {
             this.launchers = installedLaunchers();
             this.launchersLoadedAt = Date.now();

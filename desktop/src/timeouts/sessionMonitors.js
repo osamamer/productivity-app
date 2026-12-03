@@ -1,5 +1,3 @@
-const fs = require('node:fs');
-const { appTarget } = require('./core/appTarget');
 const { runningProcesses, sameSession } = require('./core/processes');
 const {
     targetIdentity, saveAppSession, removeAppSession, listAppSessions, liveAppSession, appSessionRemaining,
@@ -8,7 +6,7 @@ const { countsNow } = require('./core/windows');
 const { NO_WINDOW_CONTROL, applyTimeUp } = require('./timeUp');
 const { readSession, expireBrowser, hasTimedBrowserTab } = require('./core/browserSession');
 const { cancelUnit } = require('./core/systemd');
-const { appUsageToday } = require('./core/appDailyLimits');
+const { appUsageToday, entryProgram } = require('./core/appDailyLimits');
 const { addDailyOpen } = require('./core/dailyUsage');
 
 const CHECK_MS = 1000;
@@ -95,8 +93,7 @@ class AppSessionMonitor {
      */
     hasTimeLeft(entry) {
         if (!entry.closeAfterSeconds) return false;
-        const target = appTarget(fs.readFileSync(entry.backup, 'utf8'));
-        const identity = targetIdentity(target);
+        const { identity } = entryProgram(entry);
         if (!liveAppSession(this.paths, identity)) return false;
         this.resume();
         const live = this.active.get(identity);
@@ -109,8 +106,7 @@ class AppSessionMonitor {
     /** Waits for the launched app to appear, then times it. */
     async start(entry) {
         if (!entry.closeAfterSeconds) return;
-        const target = appTarget(fs.readFileSync(entry.backup, 'utf8'));
-        const identity = targetIdentity(target);
+        const { target, identity } = entryProgram(entry);
         this.release(identity);
         if (this.active.has(identity)) return;
         const seconds = this.sessionSeconds(entry);

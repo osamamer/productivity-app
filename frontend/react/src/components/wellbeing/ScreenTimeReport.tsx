@@ -10,7 +10,7 @@ import { useActivities } from '../../hooks/useActivities';
 import type { useScreenTime } from '../day/useScreenTime';
 import { ReportBars } from './ReportBars';
 import { StatTile } from './StatTile';
-import { bucketDays, bucketUnit, reportAppTimes, reportSummary, reportWindow, type ReportPeriod } from './screenTimeReport';
+import { bucketDays, bucketUnit, reportAppTimes, reportSummary, reportWindow, type ReportPeriod } from './screenTimeReportData';
 
 const BARS_TITLE = { day: 'Screen time per day', week: 'Screen time per week', month: 'Screen time per month' } as const;
 

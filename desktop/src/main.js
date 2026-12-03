@@ -25,6 +25,7 @@ const { BUNDLED_ORIGIN, registerBundledScheme, serveBundledWebApp, hasBundledWeb
 // Must match the port baked into the local web build by scripts/build-resources.sh.
 const LOCAL_PORT = 47830;
 const CLOUD_ORIGIN = 'https://claritard.com';
+if (process.platform === 'win32') app.setAppUserModelId('app.claritard.desktop');
 
 const resourcesDir = app.isPackaged ? process.resourcesPath : path.join(__dirname, '..', 'resources');
 const userDataDir = app.getPath('userData');
@@ -364,10 +365,10 @@ ipcMain.on('desktop:get-bridge', event => {
         event.returnValue = null;
         return;
     }
-    const version = app.getVersion();
+    const common = { version: app.getVersion(), platform: process.platform };
     event.returnValue = runtime.mode === 'local'
-        ? { mode: 'local', localToken: runtime.localToken, version }
-        : { mode: 'cloud', cloudUrl: runtime.cloudUrl, version };
+        ? { ...common, mode: 'local', localToken: runtime.localToken }
+        : { ...common, mode: 'cloud', cloudUrl: runtime.cloudUrl };
 });
 
 ipcMain.on('desktop:open-mode-chooser', () => openChooser());

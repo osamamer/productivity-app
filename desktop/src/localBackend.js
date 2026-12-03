@@ -10,10 +10,11 @@ const ORPHAN_SHUTDOWN_MS = 15_000;
 const BACKEND_LAUNCHER = 'org.springframework.boot.loader.JarLauncher';
 
 function resolveJava(resourcesDir) {
-    const bundled = path.join(resourcesDir, 'jre', 'bin', 'java');
+    const executable = process.platform === 'win32' ? 'java.exe' : 'java';
+    const bundled = path.join(resourcesDir, 'jre', 'bin', executable);
     if (fs.existsSync(bundled)) return bundled;
-    if (process.env.JAVA_HOME) return path.join(process.env.JAVA_HOME, 'bin', 'java');
-    return 'java';
+    if (process.env.JAVA_HOME) return path.join(process.env.JAVA_HOME, 'bin', executable);
+    return executable;
 }
 
 const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
@@ -86,7 +87,8 @@ class LocalBackend {
         }
         fs.mkdirSync(this.dataDir, { recursive: true });
         fs.mkdirSync(this.logDir, { recursive: true });
-        await stopOrphanedPostgres(path.join(this.dataDir, 'postgres'));
+        const windows = process.platform === 'win32';
+        if (!windows) await stopOrphanedPostgres(path.join(this.dataDir, 'postgres'));
 
         const log = fs.openSync(this.logFile, 'w');
         const java = resolveJava(this.resourcesDir);
@@ -98,27 +100,35 @@ class LocalBackend {
             '--spring.profiles.active=desktop',
         ], {
             cwd: this.dataDir,
-            stdio: ['ignore', log, log],
+            stdio: [windows ? 'pipe' : 'ignore', log, log],
+            windowsHide: true,
             env: {
                 ...process.env,
                 DESKTOP_PORT: String(this.port),
                 DESKTOP_DATA_DIR: this.dataDir,
                 DESKTOP_FRONTEND_DIR: path.join(this.resourcesDir, 'frontend'),
                 DESKTOP_AUTH_SECRET: authSecret.toString('base64'),
+                ...(windows ? { DESKTOP_SHUTDOWN_ON_STDIN: '1' } : {}),
             },
         });
         fs.closeSync(log);
+        this.child.stdin?.on('error', error => {
+            if (error.code !== 'EPIPE') console.error('The local backend shutdown pipe failed:', error);
+        });
 
         const exited = new Promise((_, reject) => {
             this.child.once('error', error => reject(new Error(`Could not run Java (${java}): ${error.message}`)));
             this.child.once('exit', code => reject(new Error(`The local backend stopped during startup (exit code ${code}).`)));
         });
-        await Promise.race([this.waitForHealth(), exited]);
+        await Promise.race([this.waitForHealth(this.child), exited]);
     }
 
-    async waitForHealth() {
+    async waitForHealth(child) {
         const deadline = Date.now() + HEALTH_TIMEOUT_MS;
         while (Date.now() < deadline) {
+            if (this.child !== child || child.exitCode !== null || child.signalCode !== null) {
+                throw new Error('The local backend stopped before it became ready.');
+            }
             if (await isHealthy(this.origin)) return;
             await delay(HEALTH_POLL_MS);
         }
@@ -129,7 +139,7 @@ class LocalBackend {
     stop() {
         const child = this.child;
         this.child = null;
-        if (!child || child.exitCode !== null) return Promise.resolve();
+        if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
         return new Promise(resolve => {
             const forceKill = setTimeout(() => {
                 console.error('The local backend did not stop in time; killing it');
@@ -139,7 +149,8 @@ class LocalBackend {
                 clearTimeout(forceKill);
                 resolve();
             });
-            child.kill('SIGTERM');
+            if (child.stdin) child.stdin.end();
+            else child.kill('SIGTERM');
         });
     }
 }

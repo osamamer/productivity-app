@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 
 const HOST_NAME = 'claritard_url_gate';
 const EXTENSION_ID = 'url-gate@claritard.app';
@@ -30,6 +31,19 @@ function copyHostFiles(paths, command) {
         if (file.endsWith('.js')) fs.copyFileSync(path.join(SOURCE_DIR, 'core', file), path.join(target, 'core', file));
     }
     fs.writeFileSync(paths.launchCommandFile, `${JSON.stringify({ command }, null, 2)}\n`);
+    if (process.platform === 'win32') {
+        const script = path.join(target, 'claritard-url-gate.bat');
+        const executable = command[0].replace(/%/g, '%%');
+        fs.writeFileSync(script, [
+            '@echo off',
+            'setlocal DisableDelayedExpansion',
+            'set ELECTRON_RUN_AS_NODE=1',
+            'set ELECTRON_NO_ATTACH_CONSOLE=1',
+            `"${executable}" "%~dp0nativeHost.js"`,
+            '',
+        ].join('\r\n'));
+        return script;
+    }
     const script = path.join(target, 'claritard-url-gate');
     fs.writeFileSync(script, `#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec ${command.slice(0, 1).map(shellQuote).join(' ')} ${shellQuote(path.join(target, 'nativeHost.js'))} "$@"\n`);
     fs.chmodSync(script, 0o755);
@@ -48,6 +62,16 @@ function installBrowserHost(paths, command) {
         allowed_extensions: [EXTENSION_ID],
     };
     fs.writeFileSync(manifestPath(paths), `${JSON.stringify(manifest, null, 2)}\n`);
+    if (process.platform === 'win32') {
+        const registry = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'reg.exe');
+        const key = `HKCU\\Software\\Mozilla\\NativeMessagingHosts\\${HOST_NAME}`;
+        try {
+            execFileSync(registry, ['add', key, '/ve', '/t', 'REG_SZ', '/d', manifestPath(paths), '/f'], { windowsHide: true });
+        } catch (error) {
+            fs.rmSync(manifestPath(paths), { force: true });
+            throw error;
+        }
+    }
 }
 
 /** Keeps an installed host pointing at the current copy of Claritard. */

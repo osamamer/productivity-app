@@ -19,7 +19,7 @@ import { expandCalendarEvent } from '../calendar/recurrence';
 import { formatScreenDuration } from '../day/screenTimeText';
 import { ComparisonBars } from './ComparisonBars';
 import { addClassifiedScreenTime, compareByActivity, compareByBucket, timedSpan, type ActivityComparison, type Span } from './planVsTimed';
-import { reportWindow, type ReportPeriod } from './screenTimeReport';
+import { reportWindow, type ReportPeriod } from './screenTimeReportData';
 import { StatTile } from './StatTile';
 
 const KEEP_MS = 24 * 60 * 60 * 1000;

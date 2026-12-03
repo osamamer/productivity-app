@@ -72,13 +72,33 @@ async function handle(request) {
         const url = normalizeUrl(request.url ?? '');
         const rule = config.urls[url];
         if (!rule) throw new Error('This URL is not configured.');
+        if (process.platform === 'win32') {
+            const available = await windowsDesktopIsRunning(paths);
+            if (!available) throw new Error('Open Claritard and leave it running in the tray before starting a site timer.');
+        }
         const { session, created, shortened } = grantBrowserRule(paths, url, rule);
+        if (process.platform === 'win32') return { ok: true, sessionId: session.id, deadline: session.deadline };
         if (created) await startSessionEnforcement(paths, session);
         // A daily limit brought the deadline forward; the first timer would fire too late.
         if (shortened) await scheduleExpiry(paths, session, `claritard-browser-expire-${session.id}-${Math.round(session.deadline)}`);
         return { ok: true, sessionId: session.id, deadline: session.deadline };
     }
     throw new Error('Unknown browser request.');
+}
+
+function windowsDesktopIsRunning(paths) {
+    const { createConnection } = require('node:net');
+    return new Promise(resolve => {
+        const connection = createConnection(paths.browserHostPipe);
+        connection.setTimeout(1500);
+        connection.once('data', output => {
+            resolve(output.toString() === 'Claritard');
+            connection.destroy();
+        });
+        connection.once('error', () => resolve(false));
+        connection.once('close', () => resolve(false));
+        connection.once('timeout', () => connection.destroy());
+    });
 }
 
 function currentRules() {

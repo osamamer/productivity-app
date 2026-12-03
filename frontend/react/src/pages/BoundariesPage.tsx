@@ -15,7 +15,7 @@ const REFRESH_MS = 5000;
 
 type Notice = { severity: 'success' | 'error'; message: string };
 
-/** App pauses, daily limits and Firefox site timers, a tab of Digital wellbeing. Only the Linux desktop app can enforce them. */
+/** App pauses, daily limits and Firefox site timers enforced by the desktop app. */
 export function BoundariesPage() {
     if (!desktopTimeouts) return <Navigate to="/wellbeing" replace />;
     return <Boundaries timeouts={desktopTimeouts} />;

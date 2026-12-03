@@ -2,7 +2,7 @@
   "name": "claritard-desktop",
   "productName": "Claritard",
   "version": "1.2.0",
-  "description": "Linux desktop app for Claritard with a private local database or the cloud.",
+  "description": "Desktop app for Claritard with a private local database or the cloud.",
   "author": "Osama",
   "homepage": "https://github.com/osamamer/productivity-app",
   "license": "UNLICENSED",
@@ -15,6 +15,7 @@
     "test": "node --test test/*.test.js",
     "dist": "npm run build:resources && electron-builder --linux",
     "dist:only": "electron-builder --linux",
+    "dist:windows": "electron-builder --win nsis --x64 --publish never",
     "build:extension": "mkdir -p dist && rm -f dist/claritard-url-gate.xpi && cd firefox-extension && zip -q -r -X ../dist/claritard-url-gate.xpi ."
   },
   "devDependencies": {
@@ -70,6 +71,17 @@
       "maintainer": "Osama",
       "synopsis": "Tasks, focus sessions, meditation and daily planning",
       "syncDesktopName": true
+    },
+    "win": {
+      "icon": "assets/icon.png",
+      "target": "nsis",
+      "artifactName": "Claritard-Setup-${version}-x64.${ext}",
+      "extraResources": [
+        {
+          "from": "src/platform/windows.ps1",
+          "to": "windows.ps1"
+        }
+      ]
     },
     "publish": [
       {

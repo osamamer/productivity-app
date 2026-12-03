@@ -52,6 +52,7 @@ function readProcess(pid) {
  * Limitation: Flatpak instances are matched by app ID alone, ignoring profiles.
  */
 function runningProcesses(target) {
+    if (process.platform === 'win32') return require('../../platform/windows').processesFor(target);
     if (target.flatpak) return flatpakInstances(target.flatpak);
     const found = [];
     for (const name of fs.readdirSync('/proc')) {
@@ -121,6 +122,13 @@ async function endSession(target, original) {
     }
     const victims = original.filter(proc => current.some(other => other.pid === proc.pid && other.stamp === proc.stamp));
     if (!victims.length) return;
+    if (process.platform === 'win32') {
+        const { act } = require('../../platform/windows');
+        await act('Close', victims);
+        await new Promise(resolve => setTimeout(resolve, KILL_GRACE_MS));
+        await act('Kill', victims);
+        return;
+    }
     for (const proc of victims) signalIfSame(proc, 'SIGTERM');
     await new Promise(resolve => setTimeout(resolve, KILL_GRACE_MS));
     for (const proc of victims) signalIfSame(proc, 'SIGKILL');

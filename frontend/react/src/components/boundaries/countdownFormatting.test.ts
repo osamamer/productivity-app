@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countdownClock, countdownIcon, fractionLeft, secondsLeft } from './boundaryCountdowns';
+import { countdownClock, countdownIcon, fractionLeft, secondsLeft } from './countdownFormatting';
 import type { TimedApp } from '../../services/desktop';
 
 describe('boundary countdowns on Home', () => {

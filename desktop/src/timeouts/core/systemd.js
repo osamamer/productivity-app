@@ -42,6 +42,7 @@ function runDetached({ unit, command, description, env = process.env }) {
 }
 
 function cancelUnit(unit) {
+    if (process.platform === 'win32') return;
     execFile('systemctl', ['--user', 'stop', `${unit}.timer`], () => {});
 }
 

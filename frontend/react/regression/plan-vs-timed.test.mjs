@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { addClassifiedScreenTime, compareByActivity, compareByBucket, timedSpan } from '../src/components/wellbeing/planVsTimed.ts';
-import { reportWindow } from '../src/components/wellbeing/screenTimeReport.ts';
+import { reportWindow } from '../src/components/wellbeing/screenTimeReportData.ts';
 
 const H = 3_600_000;
 const now = new Date(2026, 10, 18, 15, 0).getTime();
