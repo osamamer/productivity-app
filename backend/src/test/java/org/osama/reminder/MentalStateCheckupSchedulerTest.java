@@ -2,6 +2,7 @@ package org.osama.reminder;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.osama.evening.EveningService;
 import org.osama.user.User;
 import org.osama.user.UserRepository;
 import org.mockito.Mock;
@@ -27,6 +28,9 @@ class MentalStateCheckupSchedulerTest {
 
     @Mock
     private NotificationService notificationService;
+
+    @Mock
+    private EveningService eveningService;
 
     @Test
     void schedulesAConfiguredCheckupAtTheMatchingMinute() {
@@ -72,10 +76,25 @@ class MentalStateCheckupSchedulerTest {
         assertFalse(newScheduler(midnight).isScheduledFor(user, midnight));
     }
 
+    @Test
+    void holdsCheckupsBackOnceTheEveningHasStarted() {
+        User user = user(true, LocalTime.of(9, 0), 180, 5);
+        ZonedDateTime now = ZonedDateTime.of(2026, 9, 5, 21, 0, 0, 0, ZONE);
+        when(userRepository.findAllByActiveTrue()).thenReturn(List.of(user));
+        when(eveningService.isProtected(user.getId(), now.toInstant())).thenReturn(true);
+
+        newScheduler(now).createDueCheckups();
+
+        verify(notificationService).clearPendingCheckupNotifications(user.getId());
+        verify(notificationService, never()).createCheckupNotification(
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    }
+
     private MentalStateCheckupScheduler newScheduler(ZonedDateTime now) {
         return new MentalStateCheckupScheduler(
                 userRepository,
                 notificationService,
+                eveningService,
                 Clock.fixed(now.toInstant(), ZONE));
     }
 

@@ -1,0 +1,36 @@
+databaseChangeLog:
+  - changeSet:
+      id: 104-evenings
+      author: osama
+      changes:
+        - createTable:
+            tableName: evening_preference
+            columns:
+              - column: { name: user_id, type: varchar(255), constraints: { primaryKey: true, nullable: false } }
+              - column: { name: enabled, type: boolean, defaultValueBoolean: false, constraints: { nullable: false } }
+              - column: { name: starts_at, type: time, constraints: { nullable: false } }
+              - column: { name: bedtime, type: time, constraints: { nullable: false } }
+              - column: { name: time_zone, type: varchar(64), constraints: { nullable: false } }
+        - addForeignKeyConstraint: { baseTableName: evening_preference, baseColumnNames: user_id, referencedTableName: app_user, referencedColumnNames: id, constraintName: fk_app_evening_preference_user }
+        - createTable:
+            tableName: evening
+            columns:
+              - column: { name: id, type: varchar(255), constraints: { primaryKey: true, nullable: false } }
+              - column: { name: user_id, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: evening_date, type: date, constraints: { nullable: false } }
+              - column: { name: answer, type: varchar(16) }
+              - column: { name: parked_note, type: varchar(1000) }
+              - column: { name: unwind, type: varchar(40) }
+              - column: { name: one_thing, type: varchar(200) }
+              - column: { name: one_thing_plan, type: varchar(16) }
+              - column: { name: landing, type: varchar(16) }
+              - column: { name: followed_up, type: boolean, defaultValueBoolean: false, constraints: { nullable: false } }
+        - addForeignKeyConstraint: { baseTableName: evening, baseColumnNames: user_id, referencedTableName: app_user, referencedColumnNames: id, constraintName: fk_app_evening_user }
+        - createIndex:
+            tableName: evening
+            indexName: idx_app_evening_user_date
+            unique: true
+            ifNotExists: true
+            columns:
+              - column: { name: user_id }
+              - column: { name: evening_date }

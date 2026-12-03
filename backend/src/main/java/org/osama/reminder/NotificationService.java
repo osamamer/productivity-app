@@ -30,6 +30,7 @@ import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -39,6 +40,8 @@ public class NotificationService {
     private static final long CHECKUP_REPEAT_MINUTES = 30;
     private static final long CHECKUP_DELIVERY_WINDOW_MINUTES = 30;
     private static final long CURRENT_MENTAL_STATE_WINDOW_MINUTES = 60;
+    // Kept short so a computer opened the next morning does not ask about last night.
+    private static final Duration EVENING_DELIVERY_WINDOW = Duration.ofMinutes(60);
     private static final Duration CALENDAR_REMINDER_DELIVERY_GRACE = Duration.ofMinutes(1);
     private static final String USER_DESTINATION = "/queue/notifications";
     public static final String DEFAULT_CHANNEL_ID = "default";
@@ -118,6 +121,12 @@ public class NotificationService {
                         reminder.getUserId(), reminder.getReminderId(), reminder.getDateTime());
                 continue;
             }
+            if (shouldSkipEveningMessage(reminder, deliveryTime)) {
+                reminder.setAcknowledgedAt(deliveryTime);
+                log.info("Stale evening message skipped: userId={} notificationId={} scheduledAt={}",
+                        reminder.getUserId(), reminder.getReminderId(), reminder.getDateTime());
+                continue;
+            }
             if (isPomodoroNotification(reminder.getNotificationType())) {
                 reminder.setDispatchedAt(deliveryTime);
                 log.info("Pomodoro transition reserved for local browser delivery: userId={} notificationId={} type={}",
@@ -157,6 +166,7 @@ public class NotificationService {
                 .filter(reminder -> !shouldSkipTaskReminder(reminder, now))
                 .filter(reminder -> !shouldSkipCalendarEventReminder(reminder, now))
                 .filter(reminder -> !shouldSkipCheckup(reminder, now))
+                .filter(reminder -> !shouldSkipEveningMessage(reminder, now))
                 .map(NotificationMessage::from)
                 .toList();
     }
@@ -452,6 +462,40 @@ public class NotificationService {
         if (removed > 0) {
             log.info("Pending mental state check-up notifications cleared: userId={} count={}", userId, removed);
         }
+    }
+
+    /** At most one message of each type per evening; creating it again is a no-op. */
+    @Transactional
+    public void createEveningNotification(User user, NotificationType type, LocalDate eveningDate,
+                                          Instant scheduledAt, String title, String body) {
+        String notificationId = type.name().toLowerCase(Locale.ROOT).replace('_', '-')
+                + "-" + user.getId() + "-" + eveningDate;
+        if (reminderRepository.existsById(notificationId)) return;
+
+        Reminder notification = new Reminder();
+        notification.setReminderId(notificationId);
+        notification.setDateTime(scheduledAt);
+        notification.setRepeat(0);
+        notification.setMinutesBefore(0);
+        notification.setUser(user);
+        notification.setNotificationType(type);
+        notification.setTitle(title);
+        notification.setBody(body);
+        notification.setTargetUrl("/");
+        reminderRepository.save(notification);
+        log.info("Evening message persisted: userId={} notificationId={} scheduledAt={}",
+                user.getId(), notificationId, scheduledAt);
+    }
+
+    @Transactional
+    public void clearPending(String userId, NotificationType type) {
+        reminderRepository.deletePendingByUserIdAndNotificationType(userId, type);
+    }
+
+    private boolean shouldSkipEveningMessage(Reminder reminder, Instant now) {
+        return (reminder.getNotificationType() == NotificationType.EVENING_CHECK
+                || reminder.getNotificationType() == NotificationType.EVENING_LANDING)
+                && reminder.getDateTime().plus(EVENING_DELIVERY_WINDOW).isBefore(now);
     }
 
     private void applyPomodoroCopy(Reminder notification, String taskName, PomodoroTransition transition) {

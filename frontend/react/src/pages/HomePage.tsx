@@ -44,6 +44,11 @@ import { PageWrapper } from '../components/PageWrapper';
 import { useGlobalTasks } from '../hooks/useGlobalTasks';
 import { useUser } from '../hooks/useUser';
 import { LeisureHome } from '../components/leisure/LeisureHome';
+import { ProtectedEvening } from '../components/evening/ProtectedEvening';
+import { AnsweredNotice } from '../components/evening/AnsweredNotice';
+import { MorningFollowUp } from '../components/evening/MorningFollowUp';
+import { wasLate } from '../components/evening/eveningClock';
+import { useEvening } from '../hooks/useEvening';
 import { homeGreeting } from './home/homeGreeting';
 import { HomeModeSwitch } from './home/HomeModeSwitch';
 import { TotalFocusToggle } from '../components/focus/TotalFocusToggle';
@@ -150,7 +155,7 @@ import {
 
 let hasAnimatedHomeGreeting = false;
 
-function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
+function LaborHome({ modeSwitch, notice }: { modeSwitch: ReactNode; notice?: ReactNode }) {
     const { user } = useUser();
     const {
         activePomodoro,
@@ -3394,6 +3399,8 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
                         {homeGreeting(hour, firstName)}
                     </Typography>
 
+                    {notice}
+
                     <Box
                         sx={{
                             position: 'relative',
@@ -4026,7 +4033,27 @@ export function HomePage() {
     const modeSwitch = focusLocked || totalFocus
         ? (focusToggle ? <HomeModeSwitch leading={focusToggle} /> : null)
         : <HomeModeSwitch mode={mode} onChange={setMode} leading={focusToggle} />;
-    return mode === 'leisure' ? <LeisureHome modeSwitch={modeSwitch} /> : <LaborHome modeSwitch={modeSwitch} />;
+    const { date, phase, preference, evening, previous } = useEvening();
+    const [tasksShownOn, setTasksShownOn] = useState<string | null>(null);
+    if (mode === 'leisure') return <LeisureHome modeSwitch={modeSwitch} />;
+
+    const eveningStarted = phase === 'evening' || phase === 'landing';
+    // A running focus lives on the task list, so it stays until the focus is over.
+    if (eveningStarted && preference && tasksShownOn !== date && !navigation?.totalFocusAvailable) {
+        return <ProtectedEvening modeSwitch={modeSwitch} date={date} phase={phase} preference={preference}
+                                 evening={evening} onShowTasks={() => setTasksShownOn(date)} />;
+    }
+    const followUp = preference?.enabled && !eveningStarted && previous && !previous.followedUp
+        && (previous.parkedNote || wasLate(previous));
+    const notice = eveningStarted && tasksShownOn === date
+        ? <Button onClick={() => setTasksShownOn(null)} sx={{ mb: 2, textTransform: 'none' }}>Back to my evening</Button>
+        : (
+            <>
+                {preference?.enabled && !eveningStarted && evening?.answer && <AnsweredNotice answer={evening.answer} />}
+                {followUp && <MorningFollowUp date={date} previous={previous} />}
+            </>
+        );
+    return <LaborHome modeSwitch={modeSwitch} notice={notice} />;
 }
 
 export default HomePage;

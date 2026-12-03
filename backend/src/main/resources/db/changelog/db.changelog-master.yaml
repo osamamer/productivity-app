@@ -332,3 +332,6 @@ databaseChangeLog:
       file: db/changelog/changes/102-paths.yaml
   - include:
       file: db/changelog/changes/103-milestones-checkpoints.yaml
+
+  - include:
+      file: db/changelog/changes/104-evenings.yaml

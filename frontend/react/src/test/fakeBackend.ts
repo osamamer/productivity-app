@@ -171,6 +171,12 @@ export function createFakeBackend({ today, tasks = [], groups = [], events = [] 
         http.get(`${API}/api/v1/activity-sessions/current`, () => new HttpResponse(null, { status: 204 })),
         http.get(`${API}/api/v1/mental-state/check-ins`, () => HttpResponse.json([])),
         http.get(`${API}/api/v1/events`, () => HttpResponse.json(events)),
+        http.get(`${API}/api/v1/evenings/:date`, ({ params }) => HttpResponse.json({
+            date: params.date,
+            preference: { enabled: false, startsAt: '20:30:00', bedtime: '00:00:00', timeZone: 'UTC' },
+            evening: null,
+            previous: null,
+        })),
         http.get(`${API}/api/v1/calendars`, () => HttpResponse.json([])),
         http.get(`${API}/api/v1/*`, () => HttpResponse.json([])),
         // Writes the tests do not inspect succeed and echo what was sent.

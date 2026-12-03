@@ -101,6 +101,7 @@ import DesktopStorageSection from '../components/settings/DesktopStorageSection'
 import ScreenTimeSection from '../components/settings/ScreenTimeSection';
 import { ActivitiesSection } from '../components/settings/ActivitiesSection';
 import { sectionCardSx, sectionHeadingSx } from '../components/settings/settingsStyles';
+import { EveningSection } from '../components/settings/EveningSection';
 import { CheckupSettingsSection } from '../components/settings/CheckupSettingsSection';
 import { BrowserNotificationsSection } from '../components/settings/BrowserNotificationsSection';
 
@@ -784,6 +785,7 @@ export function SettingsPage() {
                                 {/* Electron has no browser push service, so remote push cannot reach the desktop app. */}
                                 {!isDesktopApp && <BrowserNotificationsSection />}
                                 <CheckupSettingsSection />
+                                <EveningSection />
                                 <ActivitiesSection cardSx={sectionCardSx} headingSx={sectionHeadingSx} />
 
                                 <Box sx={sectionCardSx}>

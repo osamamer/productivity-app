@@ -1,6 +1,7 @@
 package org.osama.reminder;
 
 import lombok.extern.slf4j.Slf4j;
+import org.osama.evening.EveningService;
 import org.osama.user.User;
 import org.osama.user.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,19 +27,23 @@ public class MentalStateCheckupScheduler {
 
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final EveningService eveningService;
     private final Clock clock;
 
     @Autowired
     public MentalStateCheckupScheduler(UserRepository userRepository,
-                                       NotificationService notificationService) {
-        this(userRepository, notificationService, Clock.systemDefaultZone());
+                                       NotificationService notificationService,
+                                       EveningService eveningService) {
+        this(userRepository, notificationService, eveningService, Clock.systemDefaultZone());
     }
 
     MentalStateCheckupScheduler(UserRepository userRepository,
                                 NotificationService notificationService,
+                                EveningService eveningService,
                                 Clock clock) {
         this.userRepository = userRepository;
         this.notificationService = notificationService;
+        this.eveningService = eveningService;
         this.clock = clock;
     }
 
@@ -48,7 +53,9 @@ public class MentalStateCheckupScheduler {
         Instant now = clock.instant();
 
         userRepository.findAllByActiveTrue().forEach(user -> {
-            if (Boolean.FALSE.equals(user.getCheckupNotificationsEnabled())) {
+            // A started evening belongs to the person, so check-ups (repeats too) wait for the next day.
+            if (Boolean.FALSE.equals(user.getCheckupNotificationsEnabled())
+                    || eveningService.isProtected(user.getId(), now)) {
                 notificationService.clearPendingCheckupNotifications(user.getId());
                 return;
             }

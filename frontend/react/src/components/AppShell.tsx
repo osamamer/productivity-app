@@ -10,6 +10,7 @@ import { SideNav } from './SideNav';
 import { usePomodoro } from '../hooks/usePomodoro';
 import { isFocusNavigationLocked } from '../services/utils/focusNavigation';
 import { ActivityTimerAlert } from './activity/ActivityTimerAlert';
+import { EveningCheck } from './evening/EveningCheck';
 
 const rejectNavigationShake = keyframes`
     0%, 100% { transform: translateX(0); }
@@ -139,6 +140,7 @@ export function AppShell() {
                 }}>
                     <PageTransition />
                 </Box>
+                <EveningCheck focusRunning={pomodoroActive} />
                 <Snackbar
                     open={blockedNoticeOpen}
                     autoHideDuration={3600}
