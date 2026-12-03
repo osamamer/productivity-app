@@ -4,9 +4,10 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderPage } from '../test/renderPage';
 import { API } from '../test/server';
-import { TODAY_Y, WEEK_PX } from '../components/paths/roadLayout';
+import { edgePath, roadGeometry, roadPhase, TODAY_Y, WEEK_PX, weekRow } from '../components/paths/roadLayout';
+import { WALL_GREY } from '../components/paths/roadStyle';
 import type {
-    Checkpoint, CheckpointDraft, Milestone, MilestoneDraft, Path, PathDraft, PathRoad, PathsOverview, PathView, WeekStrength,
+    Checkpoint, CheckpointDraft, Milestone, MilestoneDraft, Path, PathDraft, PathRoad, PathsOverview, WeekStrength,
 } from '../types/Path';
 import type { StatDefinition } from '../types/Stats';
 
@@ -51,12 +52,10 @@ function gymPath(overrides: Partial<Path> = {}): Path {
     };
 }
 
-/** An in-memory paths API: the overview, the switches, creation and signal previews. */
+/** An in-memory paths API for the overview, path creation and signal previews. */
 function pathsApi(initial: PathRoad[], definitions: StatDefinition[]) {
     const state = {
         roads: [...initial],
-        view: { sort: 'ATTENTION', shape: 'CURVED', edges: 'FOLLOW_WEEKS' } as PathView,
-        viewUpdates: [] as Partial<PathView>[],
         created: [] as PathDraft[],
         milestonesCreated: [] as MilestoneDraft[],
         milestoneUpdates: [] as MilestoneDraft[],
@@ -65,13 +64,9 @@ function pathsApi(initial: PathRoad[], definitions: StatDefinition[]) {
     };
     const findRoad = (pathId: unknown) => state.roads.find(road => road.path.id === pathId);
     const handlers = [
-        http.get(`${API}/api/v1/paths/overview`, () => HttpResponse.json<PathsOverview>({ today: '2026-11-26', view: state.view, paths: state.roads })),
-        http.put(`${API}/api/v1/paths/view`, async ({ request }) => {
-            const change = await request.json() as Partial<PathView>;
-            state.viewUpdates.push(change);
-            state.view = { ...state.view, ...change };
-            return HttpResponse.json(state.view);
-        }),
+        http.get(`${API}/api/v1/paths/overview`, () => HttpResponse.json<PathsOverview>({
+            today: '2026-11-26', view: { sort: 'ATTENTION', shape: 'STRAIGHT', edges: 'CONSTANT' }, paths: state.roads,
+        })),
         http.post(`${API}/api/v1/paths/signal-preview`, () => HttpResponse.json({ signal: gymPath().signal, weeks: weeks([2, 4], 4) })),
         http.post(`${API}/api/v1/paths`, async ({ request }) => {
             const draft = await request.json() as PathDraft;
@@ -140,19 +135,26 @@ describe('Paths', { timeout: 15_000 }, () => {
 
         expect(await screen.findByRole('img', { name: 'Body path' })).toBeInTheDocument();
         expect(screen.getByRole('img', { name: 'Writer path' })).toBeInTheDocument();
-        expect(screen.getByText(/This week,/)).toHaveTextContent('This week, 1 of 2 paths are on pace.');
+        expect(screen.getByRole('heading', { level: 1, name: 'This week, 1 of 2 paths are on pace.' })).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'Paths' })).not.toBeInTheDocument();
         expect(screen.getAllByText('Gym · 4×/wk')).toHaveLength(2);
     });
 
-    it('puts the path that needs attention first by default', async () => {
+    it('uses the manual order, curved roads and weekly edge colours with older view preferences', async () => {
         await renderPaths([
             { path: gymPath(), weeks: weeks([4, 4, 4, 4], 4), milestones: [] },
             { path: gymPath({ id: 'writer', name: 'Writer', displayOrder: 1 }), weeks: weeks([1, 0, 1, 0], 4), milestones: [] },
         ]);
 
         await screen.findByRole('img', { name: 'Body path' });
-        const roads = screen.getAllByRole('img', { name: / path$/ }).map(road => road.getAttribute('aria-label'));
-        expect(roads).toEqual(['Writer path', 'Body path']);
+        const roads = screen.getAllByRole('img', { name: / path$/ });
+        expect(roads.map(road => road.getAttribute('aria-label'))).toEqual(['Body path', 'Writer path']);
+        const writerRoad = screen.getByRole('img', { name: 'Writer path' });
+        const { top, bottom } = weekRow(3);
+        const curvedDash = edgePath(roadGeometry(roadPhase('writer'), true), 0, top + 4, bottom - 4);
+        expect(writerRoad.querySelector('.path-week-dash')).toHaveAttribute('d', curvedDash);
+        expect(writerRoad.querySelector(`linearGradient[id^="wall-"] stop[stop-color="${WALL_GREY}"]`)).toBeInTheDocument();
+        expect(screen.queryByRole('group', { name: /Sort paths|Road edges|Road shape/ })).not.toBeInTheDocument();
     });
 
     it('names a week when its centre dash is hovered', async () => {
@@ -163,16 +165,6 @@ describe('Paths', { timeout: 15_000 }, () => {
         fireEvent.pointerMove(lastWeek, { clientX: 10, clientY: 10 });
 
         expect(await screen.findByRole('tooltip')).toHaveTextContent('Week of Nov 15 · 3 of 4');
-    });
-
-    it('remembers the switches', async () => {
-        const user = userEvent.setup();
-        const api = await renderPaths([{ path: gymPath(), weeks: weeks([3, 2], 4), milestones: [] }]);
-
-        await user.click(await screen.findByRole('button', { name: 'Straight' }));
-
-        await waitFor(() => expect(api.viewUpdates).toEqual([{ shape: 'STRAIGHT' }]));
-        expect(screen.getByRole('button', { name: 'Straight' })).toHaveAttribute('aria-pressed', 'true');
     });
 
     it('creates a path from just a name and colour, confirming with Enter, and opens its builder', async () => {

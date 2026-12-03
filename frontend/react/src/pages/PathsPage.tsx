@@ -13,6 +13,8 @@ import { pathService } from '../services/api/pathService';
 import { loadPathsOverview } from '../services/cache/pathsOverviewCache';
 import type { Path, PathView } from '../types/Path';
 
+const PATHS_VIEW: PathView = { sort: 'CUSTOM', shape: 'CURVED', edges: 'FOLLOW_WEEKS' };
+
 /** Paths: each long-running area of life as a road, past weeks below today, coloured by its signal. */
 export function PathsPage() {
     const { overview, today, error, mutate } = usePathsOverview();
@@ -22,7 +24,7 @@ export function PathsPage() {
     const [searchParams] = useSearchParams();
     const [creating, setCreating] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
-    const roads = useMemo(() => (overview ? sortRoads(overview.paths, overview.view.sort) : []), [overview]);
+    const roads = useMemo(() => (overview ? sortRoads(overview.paths, PATHS_VIEW.sort) : []), [overview]);
     const scale = useMemo(() => {
         const weeks = overview?.paths[0]?.weeks;
         const currentWeekStart = weeks?.[weeks.length - 1]?.weekStart;
@@ -32,14 +34,6 @@ export function PathsPage() {
     const reload = async () => {
         const fresh = await loadPathsOverview(today);
         mutate(() => fresh);
-    };
-
-    const changeView = (change: Partial<PathView>) => {
-        mutate(current => ({ ...current, view: { ...current.view, ...change } }));
-        pathService.updateView(change).catch(viewError => {
-            console.error('Could not save the Paths view:', viewError);
-            setSaveError('Could not save that switch.');
-        });
     };
 
     const reorder = (pathIds: string[]) => {
@@ -73,13 +67,12 @@ export function PathsPage() {
                                      : { kind: 'none' }} />
                 )}
                 {!pathId && overview && roads.length > 0 && (
-                    <PathsHeader roads={roads} view={overview.view} onViewChange={changeView} onCreate={() => setCreating(true)} />
+                    <PathsHeader roads={roads} onCreate={() => setCreating(true)} />
                 )}
-                {!pathId && (!overview || roads.length === 0) && <Typography variant="h4" fontWeight={750} sx={{ letterSpacing: '-0.03em', mb: 2 }}>Paths</Typography>}
                 {(error || saveError) && <Alert severity="error" sx={{ mb: 1.5 }} onClose={saveError ? () => setSaveError(null) : undefined}>{saveError ?? error}</Alert>}
                 {!pathId && overview && roads.length === 0 && (
                     <Box sx={{ borderRadius: 4, background: '#050507', color: '#F4F2FF', p: { xs: 3, md: 6 }, textAlign: 'center' }}>
-                        <Typography variant="h6" fontWeight={750}>Start your first path</Typography>
+                        <Typography component="h1" variant="h6" fontWeight={750}>Start your first path</Typography>
                         <Typography sx={{ color: 'rgba(244,242,255,0.65)', maxWidth: 460, mx: 'auto', mt: 1 }}>
                             A path is a long-running area of your life, like Writer or Body. Its road is coloured each week by stats you already log.
                         </Typography>
@@ -89,7 +82,7 @@ export function PathsPage() {
                     </Box>
                 )}
                 {!pathId && overview && scale && roads.length > 0 && (
-                    <PathsVortex roads={roads} scale={scale} view={overview.view}
+                    <PathsVortex roads={roads} scale={scale} view={PATHS_VIEW}
                                  onOpenPath={path => navigate(`/paths/${path.id}`)}
                                  onOpenMilestone={(path, milestone) => navigate(`/paths/${path.id}?destination=${milestone.id}`)}
                                  onReorder={reorder} />
