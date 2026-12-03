@@ -75,7 +75,7 @@ export function Collapsible({ expanded, groupId, children }: PropsWithChildren<{
       style={[(!expanded || moving) && styles.clip, !expanded && styles.collapsed]}
     >
       <GroupCollapseContext.Provider value={null}>
-        <View style={styles.content}>{children}</View>
+        <View style={expanded ? styles.content : styles.collapsedContent}>{children}</View>
       </GroupCollapseContext.Provider>
     </Reanimated.View>
   );
@@ -85,4 +85,6 @@ const styles = StyleSheet.create({
   clip: { overflow: 'hidden' },
   collapsed: { height: 0 },
   content: { flexShrink: 0 },
+  // In the flow, the wrapper's zero height would stack every row at the top while it closes.
+  collapsedContent: { position: 'absolute', top: 0, left: 0, right: 0 },
 });
