@@ -76,6 +76,11 @@ public class Task {
     @Column(name = "display_order", nullable = false)
     private int displayOrder;
 
+    /** How often a one-off task was moved to a later day; offered for a rethink by {@code nudge/}. */
+    @JsonIgnore
+    @Column(name = "postponed_count", nullable = false)
+    private int postponedCount;
+
     @Column(name = "mental_thread_id")
     private String mentalThreadId;
 

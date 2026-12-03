@@ -177,6 +177,13 @@ export function createFakeBackend({ today, tasks = [], groups = [], events = [] 
             evening: null,
             previous: null,
         })),
+        http.get(`${API}/api/v1/nudges/:date`, ({ params }) => HttpResponse.json({
+            date: params.date,
+            preference: { enabled: false, dailyLimit: 3, forMe: true, drift: true, path: true, postponed: true },
+            morning: null,
+            recent: [],
+            postponedTasks: [],
+        })),
         http.get(`${API}/api/v1/calendars`, () => HttpResponse.json([])),
         http.get(`${API}/api/v1/*`, () => HttpResponse.json([])),
         // Writes the tests do not inspect succeed and echo what was sent.

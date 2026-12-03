@@ -407,6 +407,14 @@ public class TaskService {
         return createTaskInternal(request, userId, true, false);
     }
 
+    private static void countPostponement(Task task, LocalDateTime requested) {
+        LocalDateTime planned = task.getScheduledPerformDateTime();
+        if (planned != null && task.getTaskSeriesId() == null && !task.isCompleted()
+                && requested.toLocalDate().isAfter(planned.toLocalDate())) {
+            task.setPostponedCount(task.getPostponedCount() + 1);
+        }
+    }
+
     @Transactional
     public List<Task> moveTaskGroupToToday(String groupId, String userId) {
         LocalDateTime now = LocalDateTime.now();
@@ -625,7 +633,9 @@ public class TaskService {
                 task.setScheduledPerformDateTime(null);
             } else {
                 try {
-                    task.setScheduledPerformDateTime(LocalDateTime.parse(requestedDateTime));
+                    LocalDateTime requested = LocalDateTime.parse(requestedDateTime);
+                    countPostponement(task, requested);
+                    task.setScheduledPerformDateTime(requested);
                 } catch (DateTimeParseException e) {
                     log.warn("Task update rejected because scheduledPerformDateTime is invalid: taskId={} value={}",
                             taskId, requestedDateTime, e);

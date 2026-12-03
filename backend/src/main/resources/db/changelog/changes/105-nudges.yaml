@@ -1,0 +1,57 @@
+databaseChangeLog:
+  - changeSet:
+      id: 105-nudges
+      author: osama
+      changes:
+        - addColumn:
+            tableName: task
+            columns:
+              - column: { name: postponed_count, type: int, defaultValueNumeric: 0, constraints: { nullable: false } }
+        - createTable:
+            tableName: nudge_preference
+            columns:
+              - column: { name: user_id, type: varchar(255), constraints: { primaryKey: true, nullable: false } }
+              - column: { name: enabled, type: boolean, defaultValueBoolean: false, constraints: { nullable: false } }
+              - column: { name: daily_limit, type: int, constraints: { nullable: false } }
+              - column: { name: for_me, type: boolean, constraints: { nullable: false } }
+              - column: { name: drift, type: boolean, constraints: { nullable: false } }
+              - column: { name: path, type: boolean, constraints: { nullable: false } }
+              - column: { name: postponed, type: boolean, constraints: { nullable: false } }
+              - column: { name: changed_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - addForeignKeyConstraint: { baseTableName: nudge_preference, baseColumnNames: user_id, referencedTableName: app_user, referencedColumnNames: id, constraintName: fk_app_nudge_preference_user }
+        - createTable:
+            tableName: nudge
+            columns:
+              - column: { name: id, type: varchar(255), constraints: { primaryKey: true, nullable: false } }
+              - column: { name: user_id, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: nudge_date, type: date, constraints: { nullable: false } }
+              - column: { name: kind, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: subject, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: response, type: varchar(24) }
+              - column: { name: created_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - addForeignKeyConstraint: { baseTableName: nudge, baseColumnNames: user_id, referencedTableName: app_user, referencedColumnNames: id, constraintName: fk_app_nudge_user }
+        - createIndex:
+            tableName: nudge
+            indexName: idx_app_nudge_user_date_kind
+            unique: true
+            ifNotExists: true
+            columns:
+              - column: { name: user_id }
+              - column: { name: nudge_date }
+              - column: { name: kind }
+        - createTable:
+            tableName: morning_pick
+            columns:
+              - column: { name: id, type: varchar(255), constraints: { primaryKey: true, nullable: false } }
+              - column: { name: user_id, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: pick_date, type: date, constraints: { nullable: false } }
+              - column: { name: task_id, type: varchar(255) }
+        - addForeignKeyConstraint: { baseTableName: morning_pick, baseColumnNames: user_id, referencedTableName: app_user, referencedColumnNames: id, constraintName: fk_app_morning_pick_user }
+        - createIndex:
+            tableName: morning_pick
+            indexName: idx_app_morning_pick_user_date
+            unique: true
+            ifNotExists: true
+            columns:
+              - column: { name: user_id }
+              - column: { name: pick_date }

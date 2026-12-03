@@ -335,3 +335,6 @@ databaseChangeLog:
 
   - include:
       file: db/changelog/changes/104-evenings.yaml
+
+  - include:
+      file: db/changelog/changes/105-nudges.yaml

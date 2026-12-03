@@ -53,6 +53,9 @@ public interface TaskRepository extends JpaRepository<Task, String>,
 
     List<Task> findAllByUserId(String userId);
 
+    List<Task> findAllByUserIdAndCompletedFalseAndSkippedFalseAndScheduledPerformDateTimeIsNotNullAndPostponedCountGreaterThanEqualOrderByPostponedCountDesc(
+            String userId, int times);
+
     List<Task> findAllByUserIdAndNameIgnoreCase(String userId, String name);
 
     List<Task> findAllByUserIdAndScheduledPerformDateTimeGreaterThanEqualOrderByScheduledPerformDateTimeAsc(

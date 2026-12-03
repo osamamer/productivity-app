@@ -48,6 +48,9 @@ import { ProtectedEvening } from '../components/evening/ProtectedEvening';
 import { AnsweredNotice } from '../components/evening/AnsweredNotice';
 import { MorningFollowUp } from '../components/evening/MorningFollowUp';
 import { wasLate } from '../components/evening/eveningClock';
+import { MorningPick } from '../components/nudges/MorningPick';
+import { NudgeCard } from '../components/nudges/NudgeCard';
+import { useNudges } from '../hooks/useNudges';
 import { useEvening } from '../hooks/useEvening';
 import { homeGreeting } from './home/homeGreeting';
 import { HomeModeSwitch } from './home/HomeModeSwitch';
@@ -4016,6 +4019,9 @@ function LaborHome({ modeSwitch, notice }: { modeSwitch: ReactNode; notice?: Rea
 }
 
 /** Home: labor (tasks and pomodoros) by default, or leisure (today's plan and an activity timer). */
+// Later than this, "just for you today" has no day left to be protected in.
+const MORNING_ENDS_HOUR = 14;
+
 export function HomePage() {
     const [mode, setMode] = useHomeMode();
     const navigation = useNavigationVisibility();
@@ -4034,6 +4040,7 @@ export function HomePage() {
         ? (focusToggle ? <HomeModeSwitch leading={focusToggle} /> : null)
         : <HomeModeSwitch mode={mode} onChange={setMode} leading={focusToggle} />;
     const { date, phase, preference, evening, previous } = useEvening();
+    const nudges = useNudges(date);
     const [tasksShownOn, setTasksShownOn] = useState<string | null>(null);
     if (mode === 'leisure') return <LeisureHome modeSwitch={modeSwitch} />;
 
@@ -4051,6 +4058,12 @@ export function HomePage() {
             <>
                 {preference?.enabled && !eveningStarted && evening?.answer && <AnsweredNotice answer={evening.answer} />}
                 {followUp && <MorningFollowUp date={date} previous={previous} />}
+                {nudges?.preference.enabled && !eveningStarted && (
+                    <>
+                        {(nudges.morning || new Date().getHours() < MORNING_ENDS_HOUR) && <MorningPick state={nudges} />}
+                        <NudgeCard state={nudges} />
+                    </>
+                )}
             </>
         );
     return <LaborHome modeSwitch={modeSwitch} notice={notice} />;

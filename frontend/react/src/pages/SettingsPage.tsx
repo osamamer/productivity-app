@@ -102,6 +102,7 @@ import ScreenTimeSection from '../components/settings/ScreenTimeSection';
 import { ActivitiesSection } from '../components/settings/ActivitiesSection';
 import { sectionCardSx, sectionHeadingSx } from '../components/settings/settingsStyles';
 import { EveningSection } from '../components/settings/EveningSection';
+import { NudgesSection } from '../components/settings/NudgesSection';
 import { CheckupSettingsSection } from '../components/settings/CheckupSettingsSection';
 import { BrowserNotificationsSection } from '../components/settings/BrowserNotificationsSection';
 
@@ -786,6 +787,7 @@ export function SettingsPage() {
                                 {!isDesktopApp && <BrowserNotificationsSection />}
                                 <CheckupSettingsSection />
                                 <EveningSection />
+                                <NudgesSection />
                                 <ActivitiesSection cardSx={sectionCardSx} headingSx={sectionHeadingSx} />
 
                                 <Box sx={sectionCardSx}>
