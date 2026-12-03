@@ -25,8 +25,10 @@ Autolinked as a local Expo module; there is no iOS or web implementation (`Bound
 - `BoundariesPrefs` keeps rules and the two password hashes (PBKDF2) in EncryptedSharedPreferences.
   Adding or tightening a rule is free; loosening or removing one needs the master password (checked
   by the UI with `isLooser` in `src/lib/boundaryRules.ts`). The screens can always be read; the unlock
-  password allows changes in them for ten minutes (`BoundariesGate`) and also pauses enforcement for five minutes (`AutoResumeReceiver` resumes it). A correct password
-  takes effect at once.
+  password allows changes in them for ten minutes (`BoundariesGate`) and also pauses enforcement for five minutes (`AutoResumeReceiver` resumes it). Unlocking and the
+  change-passwords screen wait ten seconds after the password, before anything can change
+  (`usePasswordWait`); a loosening action confirmed with a password (saving a looser rule, pause,
+  master override) applies at once.
 - `AppStopper` is how every kick and expiry shuts an app down: `MediaStopper` stops its audio first,
   then it is force-stopped. Without Shizuku nothing else can stop a music player's foreground
   service (since Android 14 `killBackgroundProcesses` cannot touch other apps at all). With the

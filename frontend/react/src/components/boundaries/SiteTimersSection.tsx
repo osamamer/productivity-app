@@ -11,6 +11,7 @@ import { BoundaryIcon } from './BoundaryIcon';
 import { BoundarySectionHeader } from './BoundarySection';
 import { sectionPaperSx } from './boundaryStyles';
 import { FirefoxSetup } from './FirefoxSetup';
+import { SITE_TIMERS_SECTION_ID, type BoundaryFocus } from './boundaryFocus';
 
 const MAX_DELAY_SECONDS = 86400;
 const MAX_CLOSE_MINUTES = 1440;
@@ -21,6 +22,7 @@ interface SiteTimersSectionProps {
     browser: TimeoutState['browser'];
     timeouts: DesktopTimeouts;
     locked: boolean;
+    focus: BoundaryFocus | null;
     onChanged: (message: string) => void;
     onError: (message: string) => void;
 }
@@ -48,8 +50,15 @@ function draftFor(timer: SiteTimer): Draft {
 }
 
 /** Firefox domains or URL paths that get a pause, and close Firefox once their time is up. */
-export function SiteTimersSection({ urls, browser, timeouts, locked, onChanged, onError }: SiteTimersSectionProps) {
+export function SiteTimersSection({ urls, browser, timeouts, locked, focus, onChanged, onError }: SiteTimersSectionProps) {
     const [draft, setDraft] = useState<Draft>(emptyDraft);
+    // Adjusted while rendering, as React recommends for state that follows a prop.
+    const [seenFocus, setSeenFocus] = useState(focus?.seq);
+    if (focus?.seq !== seenFocus) {
+        setSeenFocus(focus?.seq);
+        const timer = focus?.key.startsWith('site:') ? urls.find(candidate => `site:${candidate.url}` === focus.key) : undefined;
+        if (timer) setDraft(draftFor(timer));
+    }
     const [running, setRunning] = useState(false);
     const busy = running || locked;
     const delaySeconds = parseWholeNumber(draft.delay, 0, MAX_DELAY_SECONDS);
@@ -83,7 +92,7 @@ export function SiteTimersSection({ urls, browser, timeouts, locked, onChanged, 
     };
 
     return (
-        <Paper elevation={0} sx={sectionPaperSx}>
+        <Paper id={SITE_TIMERS_SECTION_ID} elevation={0} sx={{ ...sectionPaperSx, scrollMarginTop: 16 }}>
             <BoundarySectionHeader
                 Icon={PublicRoundedIcon}
                 title="Firefox site timers"

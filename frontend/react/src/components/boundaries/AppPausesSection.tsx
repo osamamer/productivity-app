@@ -10,19 +10,30 @@ import { describeAppPause } from './boundaryText';
 import { BoundaryIcon } from './BoundaryIcon';
 import { BoundarySectionHeader } from './BoundarySection';
 import { sectionPaperSx } from './boundaryStyles';
+import { APP_PAUSES_SECTION_ID, type BoundaryFocus } from './boundaryFocus';
 
 interface AppPausesSectionProps {
     apps: TimedApp[];
     timeouts: DesktopTimeouts;
     locked: boolean;
     windowControl: boolean;
+    focus: BoundaryFocus | null;
     onChanged: (message: string) => void;
     onError: (message: string) => void;
 }
 
-export function AppPausesSection({ apps, timeouts, locked, windowControl, onChanged, onError }: AppPausesSectionProps) {
+export function AppPausesSection({ apps, timeouts, locked, windowControl, focus, onChanged, onError }: AppPausesSectionProps) {
     const [query, setQuery] = useState('');
     const [selectedId, setSelectedId] = useState<string | null>(null);
+    // Adjusted while rendering, as React recommends for state that follows a prop.
+    const [seenFocus, setSeenFocus] = useState(focus?.seq);
+    if (focus?.seq !== seenFocus) {
+        setSeenFocus(focus?.seq);
+        if (focus?.key.startsWith('app:')) {
+            setSelectedId(focus.key.slice('app:'.length));
+            setQuery('');
+        }
+    }
     const selected = apps.find(app => app.id === selectedId) ?? null;
     const paused = apps.filter(app => app.settings).length;
 
@@ -36,7 +47,7 @@ export function AppPausesSection({ apps, timeouts, locked, windowControl, onChan
     }, [apps, query]);
 
     return (
-        <Paper elevation={0} sx={sectionPaperSx}>
+        <Paper id={APP_PAUSES_SECTION_ID} elevation={0} sx={{ ...sectionPaperSx, scrollMarginTop: 16 }}>
             <BoundarySectionHeader
                 Icon={HourglassTopRoundedIcon}
                 title="App pauses"

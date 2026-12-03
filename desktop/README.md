@@ -165,7 +165,7 @@ computer, in local and cloud mode alike. It replaces the separate App Timeout to
   app closes, sent again only if the deadline moves (`src/timeouts/countdownDisplay.js`). The one
   minute and ten second warnings come either way. None of these show while the app is closed,
   minimized or hidden to the tray (`src/timeouts/core/windows.js`).
-- **Password.** Changing any boundary needs the password, which unlocks at once; the unlock
+- **Password and wait.** Changing any boundary needs a password, then a ten second wait; the unlock
   lasts fifteen minutes or until the page is left (`src/timeouts/core/editLock.js`, enforced in
   the main process). The first visit asks for a password. It is stored hashed in
   `~/.local/share/Claritard/timeouts/password.json`; deleting that file lets you set a new one.

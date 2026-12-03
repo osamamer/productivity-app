@@ -381,7 +381,7 @@ class TimeoutService {
         this.countdownDisplay.modeChanged();
     }
 
-    // ---- The password before any boundary can change ----
+    // ---- The password and wait before any boundary can change ----
 
     editStatus() {
         return this.editLock.status();

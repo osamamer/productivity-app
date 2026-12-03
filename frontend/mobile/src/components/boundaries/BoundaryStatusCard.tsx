@@ -1,12 +1,15 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { Image, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { Card } from '@/components/ui/Card';
+import { SilentPressable } from '@/components/ui/SilentPressable';
 import { type BoundaryStatusRow, formatMinutes } from '@/lib/boundaryStatus';
 import { useAppTheme } from '@/providers/ThemeProvider';
 import type { InstalledApp } from '@/services/boundaries';
 
-/** Where every limited app stands today: time left, the open running now and opens used. */
+/** Where every limited app stands today: time left, the open running now and opens used. A row opens that app's rules. */
 export function BoundaryStatusCard({ rows, apps }: { rows: BoundaryStatusRow[]; apps: Map<string, InstalledApp> }) {
   if (!rows.length) return null;
   return (
@@ -24,7 +27,12 @@ function StatusRow({ row, app }: { row: BoundaryStatusRow; app: InstalledApp | u
   const { colors } = useAppTheme();
   const name = app?.appName ?? row.pkg;
   return (
-    <View accessibilityLabel={name} style={[styles.row, { borderTopColor: colors.border }]}>
+    <SilentPressable
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      accessibilityHint="Opens this app's boundaries"
+      onPress={() => router.push({ pathname: '/boundaries/[pkg]', params: { pkg: row.pkg } })}
+      style={({ pressed }) => [styles.row, { borderTopColor: colors.border }, pressed && styles.pressed]}>
       {app?.icon
         ? <Image source={{ uri: `data:image/png;base64,${app.icon}` }} style={styles.icon} />
         : <View style={[styles.icon, { backgroundColor: colors.surfaceRaised }]} />}
@@ -53,7 +61,8 @@ function StatusRow({ row, app }: { row: BoundaryStatusRow; app: InstalledApp | u
         ) : null}
         <AppText variant="caption" color="muted">{row.opensLabel}</AppText>
       </View>
-    </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.textMuted} style={styles.chevron} />
+    </SilentPressable>
   );
 }
 
@@ -66,4 +75,6 @@ const styles = StyleSheet.create({
   track: { height: 6, borderRadius: 3, overflow: 'hidden', marginVertical: 2 },
   fill: { height: 6, borderRadius: 3 },
   live: { fontWeight: '600' },
+  pressed: { opacity: 0.72 },
+  chevron: { alignSelf: 'center' },
 });

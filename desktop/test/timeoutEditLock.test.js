@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { EditLock, UNLOCKED_MS } = require('../src/timeouts/core/editLock');
+const { EditLock, WAIT_MS, UNLOCKED_MS } = require('../src/timeouts/core/editLock');
 
 function lockWithClock() {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'claritard-lock-')), 'password.json');
@@ -26,15 +26,17 @@ test('the password is stored hashed, never as typed', () => {
     assert.ok(!fs.readFileSync(file, 'utf8').includes('correct horse'));
 });
 
-test('the right password unlocks editing at once, without a wait', () => {
+test('the right password unlocks editing only after a ten second wait', () => {
     const { lock, clock } = lockWithClock();
     lock.setPassword('correct horse');
     lock.lock();
     assert.throws(() => lock.unlock('wrong horse'), /Incorrect password/);
-    assert.throws(() => lock.assertUnlocked(), /Enter your password/);
     const status = lock.unlock('correct horse');
-    assert.equal(status.readyAt, clock.now);
-    assert.equal(status.unlockedUntil, clock.now + UNLOCKED_MS);
+    assert.equal(status.readyAt, clock.now + WAIT_MS);
+    assert.throws(() => lock.assertUnlocked(), /Wait for the countdown/);
+    clock.now += WAIT_MS - 1;
+    assert.throws(() => lock.assertUnlocked(), /Wait for the countdown/);
+    clock.now += 1;
     assert.doesNotThrow(() => lock.assertUnlocked());
 });
 
@@ -44,6 +46,7 @@ test('an unlock lapses after fifteen minutes, or when the page locks it again', 
     clock.now += UNLOCKED_MS;
     assert.throws(() => lock.assertUnlocked(), /Enter your password/);
     lock.unlock('correct horse');
+    clock.now += WAIT_MS;
     lock.lock();
     assert.throws(() => lock.assertUnlocked(), /Enter your password/);
 });
@@ -54,6 +57,7 @@ test('changing the password needs editing to be unlocked first', () => {
     lock.lock();
     assert.throws(() => lock.setPassword('battery staple'), /Unlock editing/);
     lock.unlock('correct horse');
+    clock.now += WAIT_MS;
     lock.setPassword('battery staple');
     lock.lock();
     assert.throws(() => lock.unlock('correct horse'), /Incorrect/);

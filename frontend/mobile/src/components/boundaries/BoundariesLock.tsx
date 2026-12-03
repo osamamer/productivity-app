@@ -12,7 +12,7 @@ import { BoundariesCountdown } from './BoundariesCountdown';
 import { useBoundariesAccess } from './BoundariesGate';
 import { PasswordPrompt } from './PasswordPrompt';
 
-/** Whether Boundaries can be changed right now, with Unlock (password) or Lock now. */
+/** Whether Boundaries can be changed right now, with Unlock (password, then ten seconds) or Lock now. */
 export function BoundariesLockCard() {
   const { colors } = useAppTheme();
   const access = useBoundariesAccess();
@@ -49,6 +49,7 @@ export function BoundariesLockCard() {
         incorrectMessage="Incorrect password."
         onCancel={() => setPrompting(false)}
         verify={async password => Boolean(await Boundaries?.verifyUnlockPassword(password))}
+        waitFirst
         onConfirmed={async () => {
           setPrompting(false);
           setNow(Date.now());

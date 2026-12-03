@@ -8,6 +8,7 @@ import { BoundaryEditLockCard } from '../components/boundaries/BoundaryEditLockC
 import { CountdownDisplaySection } from '../components/boundaries/CountdownDisplaySection';
 import { BoundaryStatusSection } from '../components/boundaries/BoundaryStatusSection';
 import { useBoundaryEditLock } from '../components/boundaries/useBoundaryEditLock';
+import { sectionIdFor, type BoundaryFocus } from '../components/boundaries/boundaryFocus';
 import { desktopTimeouts, type DesktopTimeouts, type TimeoutState } from '../services/desktop';
 
 const REFRESH_MS = 5000;
@@ -24,6 +25,7 @@ function Boundaries({ timeouts }: { timeouts: DesktopTimeouts }) {
     const [state, setState] = useState<TimeoutState | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [notice, setNotice] = useState<Notice | null>(null);
+    const [focus, setFocus] = useState<BoundaryFocus | null>(null);
 
     const editLock = useBoundaryEditLock(timeouts);
     const refreshState = useRef({ latestRequest: 0 });
@@ -63,6 +65,12 @@ function Boundaries({ timeouts }: { timeouts: DesktopTimeouts }) {
     const onError = useCallback((message: string) => setNotice({ severity: 'error', message }), []);
 
     const locked = !editLock.editable;
+    const openBoundary = useCallback((key: string) => setFocus(current => ({ key, seq: (current?.seq ?? 0) + 1 })), []);
+
+    useEffect(() => {
+        if (!focus) return;
+        document.getElementById(sectionIdFor(focus.key))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, [focus]);
 
     return (
         <>
@@ -74,17 +82,18 @@ function Boundaries({ timeouts }: { timeouts: DesktopTimeouts }) {
 
             {state && (
                 <Box sx={{ display: 'grid', gap: 3 }}>
-                    <BoundaryStatusSection state={state} />
+                    <BoundaryStatusSection state={state} onOpen={openBoundary} />
                     <BoundaryEditLockCard lock={editLock} onError={onError} />
                     <AppPausesSection
                         apps={state.apps}
                         timeouts={timeouts}
                         locked={locked}
                         windowControl={state.windowControl ?? false}
+                        focus={focus}
                         onChanged={onChanged}
                         onError={onError}
                     />
-                    <SiteTimersSection urls={state.urls} browser={state.browser} timeouts={timeouts} locked={locked} onChanged={onChanged} onError={onError} />
+                    <SiteTimersSection urls={state.urls} browser={state.browser} timeouts={timeouts} locked={locked} focus={focus} onChanged={onChanged} onError={onError} />
                     {timeouts.setCountdownDisplay && (
                         <CountdownDisplaySection
                             display={state.countdownDisplay ?? 'window'}
