@@ -129,7 +129,7 @@ import {
     isDragOverTask,
     taskDropEdge,
 } from './home/homeDragDrop';
-import { settlingTaskIds, showSettlingAsDone, standInsForSettling } from '../../../shared/settlingCompletions';
+import { settlingTaskIds, replaceStandIns, standInsForSettling } from '../../../shared/settlingCompletions';
 import { useSettlingCompletions } from '../hooks/useSettlingCompletions';
 import { AnimatedGroupTaskRows, AnimatedTaskList } from './home/AnimatedTaskList';
 import {
@@ -230,7 +230,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
     const activeDragRef = useRef<ActiveDrag | null>(null);
     const taskRenderKeysRef = useRef(new Map<string, string>());
     const { captureHomeTaskLayout, todayLayoutSnapshotRef, olderLayoutSnapshotRef } = useHomeTaskLayoutSnapshot();
-    const { heldTaskIds, holdCompleted } = useSettlingCompletions(captureHomeTaskLayout);
+    const { heldCompletions, holdCompleted } = useSettlingCompletions(captureHomeTaskLayout);
 
     const rememberTaskRenderKey = useCallback((taskId: string, renderKey: string) => {
         if (!taskRenderKeysRef.current.has(taskId)) {
@@ -372,10 +372,10 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
         && todayTasksForCompletion.every(task => task.completed);
     // The last task of the day makes way for the completion card at once.
     const settlingTodayIds = useMemo(
-        () => settlingTaskIds(allTodayTasksComplete ? [] : homeTodayTasks, heldTaskIds),
-        [allTodayTasksComplete, heldTaskIds, homeTodayTasks],
+        () => settlingTaskIds(allTodayTasksComplete ? [] : homeTodayTasks, heldCompletions),
+        [allTodayTasksComplete, heldCompletions, homeTodayTasks],
     );
-    const settlingOlderIds = useMemo(() => settlingTaskIds(pastTasks, heldTaskIds), [heldTaskIds, pastTasks]);
+    const settlingOlderIds = useMemo(() => settlingTaskIds(pastTasks, heldCompletions), [heldCompletions, pastTasks]);
     const laidOutTodayTasks = useMemo(
         () => settlingTodayIds.size > 0
             ? sortHomeTasks(standInsForSettling(homeTodayTasks, settlingTodayIds), taskSort, allTasks)
@@ -541,14 +541,14 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
         [focusedPomodoroTask, visibleTasks],
     );
     const taskListItems = useMemo(
-        () => showSettlingAsDone(
+        () => replaceStandIns(
             buildTaskListItems(tasksBelowFocus, groups ?? [], getTaskRenderKey, 'today', laidOutTodayTasks),
             settlingTodayIds,
         ),
         [getTaskRenderKey, groups, laidOutTodayTasks, settlingTodayIds, tasksBelowFocus],
     );
     const olderTaskListItems = useMemo(
-        () => showSettlingAsDone(
+        () => replaceStandIns(
             buildTaskListItems(olderTasks, groups ?? [], getTaskRenderKey, 'older', pastTasks),
             settlingOlderIds,
         ),

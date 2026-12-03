@@ -1,7 +1,9 @@
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
+import type { HeldCompletions } from '../../../shared/settlingCompletions';
 import { keepUnchanged } from '../../../shared/keepUnchanged';
+import { RowsMovingContext } from '@/components/tasks/RowMotion';
 import { useSettlingCompletions } from '@/hooks/useSettlingCompletions';
 import { playAudioFeedback } from '@/lib/audioFeedback';
 import { displayDayDate, displayDayTailDate, localDate, nextDisplayDayBoundary, taskDateBucket } from '@/lib/date';
@@ -33,10 +35,10 @@ type TaskWorkspaceValue = {
   addTask: (task: Task) => void;
   updateTask: (task: Task) => void;
   removeTask: (taskId: string) => void;
-  /** Just-completed tasks that keep their place while their animation plays. */
-  heldTaskIds: ReadonlySet<string>;
+  /** Tasks whose completion just changed, which keep their place for a moment. */
+  heldCompletions: HeldCompletions;
   /** Shows the change and plays its sound at once, then saves; a failed save is undone and rethrown. */
-  setTasksCompleted: (taskIds: string[], completed: boolean) => Promise<void>;
+  setTasksCompleted: (taskIds: string[], completed: boolean, onRowsReleased?: () => void) => Promise<void>;
   /** Like `setTasksCompleted`, for the opposite of the task's current state. */
   toggleTaskCompletion: (taskId: string) => Promise<void>;
   moveTask: (taskId: string, direction: 'up' | 'down') => Promise<void>;
@@ -118,7 +120,7 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
   const futureRequestRef = useRef<Promise<void> | null>(null);
   const pastRequestRef = useRef<Promise<void> | null>(null);
   const reorderVersionRef = useRef(0);
-  const { heldTaskIds, holdCompleted } = useSettlingCompletions();
+  const { heldCompletions, rowsMoving, holdCompletions } = useSettlingCompletions();
   const pendingCompletionsRef = useRef(new PendingCompletions());
   const completionSavesRef = useRef(new Map<string, { latest: number; queue: Promise<void>; confirmed: boolean }>());
   const reorderSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -350,32 +352,28 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
     } catch (cause) {
       if (request === state.latest) {
         pendingCompletionsRef.current.discard(taskId);
-        animateLayout();
+        if (state.confirmed !== completed) holdCompletions([taskId], state.confirmed);
         setCompletedLocally(new Map([[taskId, state.confirmed]]));
       }
       throw cause;
     } finally {
       if (request === state.latest) saves.delete(taskId);
     }
-  }, [setCompletedLocally]);
+  }, [holdCompletions, setCompletedLocally]);
 
-  const setTasksCompleted = useCallback(async (taskIds: string[], completed: boolean) => {
+  const setTasksCompleted = useCallback(async (taskIds: string[], completed: boolean, onRowsReleased?: () => void) => {
     const ids = new Set(taskIds);
     const changedIds = allTasksRef.current
       .filter(task => ids.has(task.taskId) && task.completed !== completed)
       .map(task => task.taskId);
     if (changedIds.length === 0) return;
-    if (completed) {
-      holdCompleted(changedIds);
-      playAudioFeedback('taskCompleted');
-    } else {
-      animateLayout();
-    }
+    if (completed) playAudioFeedback('taskCompleted');
+    holdCompletions(changedIds, completed, onRowsReleased);
     setCompletedLocally(new Map(changedIds.map(taskId => [taskId, completed])));
     const results = await Promise.allSettled(changedIds.map(taskId => saveCompletion(taskId, completed, !completed)));
     const failure = results.find(result => result.status === 'rejected');
     if (failure) throw failure.reason;
-  }, [holdCompleted, saveCompletion, setCompletedLocally]);
+  }, [holdCompletions, saveCompletion, setCompletedLocally]);
 
   const toggleTaskCompletion = useCallback(async (taskId: string) => {
     const task = allTasksRef.current.find(candidate => candidate.taskId === taskId);
@@ -561,7 +559,7 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
       addTask,
       updateTask,
       removeTask,
-      heldTaskIds,
+      heldCompletions,
       setTasksCompleted,
       toggleTaskCompletion,
       moveTask,
@@ -573,9 +571,13 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
       replaceGroupTasks,
       deleteGroup,
     };
-  }, [addTask, allTasks, createGroup, deleteGroup, displayDayKey, error, homeDayEndHour, groups, hasMoreFutureTasks, hasMorePastTasks, heldTaskIds, loadMoreFutureTasks, loadMorePastTasks, loading, moveTask, moveTasksToDate, moveTasksToToday, ready, refresh, removeTask, renameGroup, reorderTasks, replaceGroupTasks, setTasksCompleted, toggleTaskCompletion, updateTask]);
+  }, [addTask, allTasks, createGroup, deleteGroup, displayDayKey, error, homeDayEndHour, groups, hasMoreFutureTasks, hasMorePastTasks, heldCompletions, loadMoreFutureTasks, loadMorePastTasks, loading, moveTask, moveTasksToDate, moveTasksToToday, ready, refresh, removeTask, renameGroup, reorderTasks, replaceGroupTasks, setTasksCompleted, toggleTaskCompletion, updateTask]);
 
-  return <TaskWorkspaceContext.Provider value={value}>{children}</TaskWorkspaceContext.Provider>;
+  return (
+    <TaskWorkspaceContext.Provider value={value}>
+      <RowsMovingContext.Provider value={rowsMoving}>{children}</RowsMovingContext.Provider>
+    </TaskWorkspaceContext.Provider>
+  );
 }
 
 export function useTaskWorkspace(): TaskWorkspaceValue {

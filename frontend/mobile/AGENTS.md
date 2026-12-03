@@ -19,3 +19,5 @@ Calendar supports saved day/week/month views. Day view uses device-local hourly 
 For phone testing, use `build-production-apk-to-drive.sh` rather than sharing debug APKs. It stamps a production APK with the commit-based Android build code (plus one for uncommitted previews), includes that code in the filename, and shares it to the paired phone. The native version-name plugin already adds the code; keep Expo’s app version at the baseline to preserve OTA runtime compatibility.
 
 Complete or reopen tasks through `setTasksCompleted` / `toggleTaskCompletion` from `TaskWorkspaceProvider`, never with `api.tasks.update` in a screen: they show the change at once, keep taps in order, undo a failed save and stop an overlapping refresh from flipping the task back.
+
+`animateLayout` (LayoutAnimation) does nothing on Android. Rows moved by a completion change slide through `RowMotion` (`src/components/tasks/`); read its comment before changing it: never animate heights, never remove a running transition. Check changes to it on an emulator with interrupted slides (open a task's details or toggle a group mid-slide), and start Metro without `CI=1`, which serves stale code.

@@ -5,7 +5,7 @@ import Reanimated, { Easing, useAnimatedStyle, useDerivedValue, useSharedValue, 
 import { useAppTheme } from '@/providers/ThemeProvider';
 import { AppText } from '../ui/AppText';
 
-const STRIKE_DURATION_MS = 320;
+const STRIKE_DURATION_MS = 220;
 const COMPLETED_OPACITY = 0.52;
 const RTL_FIRST_LETTER = /^[^A-Za-zÀ-֏]*[֐-ࣿיִ-ﻼ]/;
 
