@@ -88,10 +88,10 @@ test('apps close when time is up unless told to minimize', () => {
     assert.throws(() => appSettings({ delaySeconds: 5, onTimeUp: 'explode' }), /closed or minimized/);
 });
 
-test('time left is shown in a window or as notifications, nothing else', () => {
-    assert.equal(emptyConfig().countdownDisplay, 'window');
+test('time left is shown on Home, optionally with notifications, nothing else', () => {
+    assert.equal(emptyConfig().countdownDisplay, 'home');
     assert.equal(countdownDisplay('notification'), 'notification');
-    assert.throws(() => countdownDisplay('banner'), /window or as notifications/);
+    assert.throws(() => countdownDisplay('window'), /on Home/, 'the small windows are gone');
 });
 
 test('launchers of one program share the most demanding rule', () => {
@@ -137,13 +137,8 @@ test('timers run for visible windows and fall back to process tracking when wind
 
 test('notification countdowns announce each deadline once, and again when it moves', () => {
     const notes = [];
-    const shownWindows = [];
     let mode = 'notification';
-    const display = new CountdownDisplay({
-        popups: { show: key => shownWindows.push(key), close() {}, closeAll() {} },
-        notify: note => notes.push(note),
-        mode: () => mode,
-    });
+    const display = new CountdownDisplay({ notify: note => notes.push(note), mode: () => mode });
     const deadline = Date.now() + 25 * 60_000;
     display.show('a', { name: 'Music', deadline });
     display.show('a', { name: 'Music', deadline: deadline + 5000 });
@@ -154,11 +149,28 @@ test('notification countdowns announce each deadline once, and again when it mov
     display.show('a', { name: 'Music', deadline: deadline + 10 * 60_000, action: 'minimize' });
     assert.equal(notes.length, 2, 'a pause moved the deadline');
     assert.match(notes[1].title, /^Music minimizes at /);
-    assert.deepEqual(shownWindows, []);
 
-    mode = 'window';
-    display.show('a', { name: 'Music', deadline });
-    assert.deepEqual(shownWindows, ['a']);
+    mode = 'home';
+    display.show('a', { name: 'Music', deadline: deadline + 30 * 60_000 });
+    assert.equal(notes.length, 2, 'Home only sends nothing');
+});
+
+test('Home counters list what shows now, soonest first, and report only real changes', () => {
+    let changes = 0;
+    const display = new CountdownDisplay({ notify() {}, mode: () => 'home', onChange: () => { changes += 1; } });
+    const now = Date.now();
+    display.show('music', { name: 'Music', deadline: now + 20 * 60_000, totalSeconds: 1800 });
+    display.show('daily-chat', { name: 'Chat', deadline: now + 4 * 60_000, totalSeconds: 3600 });
+    assert.deepEqual(display.active().map(counter => counter.name), ['Chat', 'Music']);
+    assert.equal(changes, 2);
+
+    display.show('daily-chat', { name: 'Chat', deadline: now + 4 * 60_000 + 500, totalSeconds: 3600 });
+    assert.equal(changes, 2, 'a daily limit recomputed half a second later is not news');
+
+    display.close('music');
+    display.close('music');
+    assert.deepEqual(display.active().map(counter => counter.key), ['daily-chat']);
+    assert.equal(changes, 3);
 });
 
 // ---- Daily limits ----

@@ -54,6 +54,7 @@ import { useNudges } from '../hooks/useNudges';
 import { useEvening } from '../hooks/useEvening';
 import { homeGreeting } from './home/homeGreeting';
 import { HomeModeSwitch } from './home/HomeModeSwitch';
+import { BoundaryCountdowns } from '../components/boundaries/BoundaryCountdowns';
 import { TotalFocusToggle } from '../components/focus/TotalFocusToggle';
 import { TotalFocusStage } from '../components/focus/TotalFocusStage';
 import { rememberFocusOrigin } from '../components/focus/focusOrigin';
@@ -4022,7 +4023,7 @@ function LaborHome({ modeSwitch, notice }: { modeSwitch: ReactNode; notice?: Rea
 // Later than this, "just for you today" has no day left to be protected in.
 const MORNING_ENDS_HOUR = 14;
 
-export function HomePage() {
+function HomeContent() {
     const [mode, setMode] = useHomeMode();
     const navigation = useNavigationVisibility();
     const focusLocked = navigation?.focusLocked ?? false;
@@ -4067,6 +4068,16 @@ export function HomePage() {
             </>
         );
     return <LaborHome modeSwitch={modeSwitch} notice={notice} />;
+}
+
+/** Home in any mode, with boundaried apps' time left in the corner. */
+export function HomePage() {
+    return (
+        <>
+            <HomeContent />
+            <BoundaryCountdowns />
+        </>
+    );
 }
 
 export default HomePage;

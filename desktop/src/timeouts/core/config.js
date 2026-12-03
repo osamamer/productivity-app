@@ -7,16 +7,17 @@ const MAX_CLOSE_AFTER_SECONDS = 86400;
 const MAX_DAILY_LIMIT_SECONDS = 86400;
 const DEFAULT_MESSAGE = 'Take a breath.';
 const TIME_UP_ACTIONS = ['close', 'minimize'];
-const COUNTDOWN_DISPLAYS = ['window', 'notification'];
+const COUNTDOWN_DISPLAYS = ['home', 'notification'];
 
 /**
  * `apps` maps a desktop ID (e.g. `firefox.desktop`) to its delay settings and the backup of its
  * original launcher. `urls` maps a normalized URL to its Firefox timer. `appearance` is the last
  * theme the web app reported, so countdown windows match it even when the app is not open.
- * `countdownDisplay` is how time left is shown: a small window, or system notifications.
+ * `countdownDisplay` is how time left is shown: counters on Home, or those plus system notifications.
+ * Builds before the Home counters saved `window`, which now reads as `home`.
  */
 function emptyConfig() {
-    return { apps: {}, urls: {}, appearance: null, countdownDisplay: 'window' };
+    return { apps: {}, urls: {}, appearance: null, countdownDisplay: 'home' };
 }
 
 function loadConfig(file) {
@@ -80,7 +81,7 @@ function timeUpAction(value) {
 }
 
 function countdownDisplay(value) {
-    if (!COUNTDOWN_DISPLAYS.includes(value)) throw new Error('Time left is shown in a window or as notifications.');
+    if (!COUNTDOWN_DISPLAYS.includes(value)) throw new Error('Time left is shown on Home, or on Home and as notifications.');
     return value;
 }
 

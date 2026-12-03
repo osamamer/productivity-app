@@ -117,8 +117,8 @@ computer, in local and cloud mode alike. It replaces the separate App Timeout to
   the original is kept in `~/.local/share/Claritard/timeouts/originals`; turning the pause off
   restores it exactly). Opening the app then shows a countdown that only runs while its window is
   focused. Afterwards the app opens by itself, or after you click Open.
-- **Auto-close.** Optionally the app is closed a set time after it opens: a small "closes in" window
-  shows the time left, notifications warn at one minute and ten seconds, then the app gets SIGTERM
+- **Auto-close.** Optionally the app is closed a set time after it opens: a counter in the
+  bottom-left corner of Home shows the time left, notifications warn at one minute and ten seconds, then the app gets SIGTERM
   and, five seconds later, SIGKILL (Flatpaks: `flatpak kill`). Closing the app freezes its
   remaining time. Reopening it skips the launch delay and resumes that same session. With a daily
   limit, a session starts from whichever is shorter, its auto-close or the time left today, and the
@@ -160,11 +160,13 @@ computer, in local and cloud mode alike. It replaces the separate App Timeout to
   themes, `core/iconThemes.js`). Site icons are fetched from each timed site itself, without cookies
   or an icon service, and kept in `site-icons.json` (`siteIcons.js`). Only cloud mode fetches them;
   local mode makes no internet requests, so it shows a globe for sites it has no icon for yet.
-- **Time left: window or notifications.** A Boundaries setting (no password, `countdownDisplay` in
-  `timeouts.json`) chooses the small "closes in" window or one system notification saying when the
-  app closes, sent again only if the deadline moves (`src/timeouts/countdownDisplay.js`). The one
-  minute and ten second warnings come either way. None of these show while the app is closed,
-  minimized or hidden to the tray (`src/timeouts/core/windows.js`).
+- **Time left on Home.** Every running auto-close, Firefox timer and daily limit in its last five
+  minutes is a counter stacked in the bottom-left corner of Home (`countdowns` in the Boundaries
+  state, kept by `src/timeouts/countdownDisplay.js`; drawn by `BoundaryCountdowns` in the web app).
+  A Boundaries setting (no password, `countdownDisplay` in `timeouts.json`) can add one system
+  notification saying when the app closes, sent again only if the deadline moves. The one minute
+  and ten second warnings come either way. None of these show while the app is closed, minimized or
+  hidden to the tray (`src/timeouts/core/windows.js`).
 - **Password and wait.** Changing any boundary needs a password, then a ten second wait; the unlock
   lasts fifteen minutes or until the page is left (`src/timeouts/core/editLock.js`, enforced in
   the main process). The first visit asks for a password. It is stored hashed in
@@ -182,7 +184,7 @@ Countdown windows and the gate page use the colors of the web app's current them
 
 Limitations, as with App Timeout: apps that are already running, started from a terminal, or
 opened by another app through D-Bus skip the pause; launchers that run a shell script cannot be
-tracked, except one-line `exec <program> "$@"` wrappers, which are followed to the program; and Wayland compositors decide where the "closes in" window appears.
+tracked, except one-line `exec <program> "$@"` wrappers, which are followed to the program.
 
 **Launchers heal themselves.** While Claritard runs it re-checks the wrapped launchers at start,
 whenever `~/.local/share/applications` changes, and every minute (`Launchers.repair`). A launcher

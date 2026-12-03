@@ -1,13 +1,10 @@
-const { BrowserWindow, ipcMain, screen } = require('electron');
+const { BrowserWindow, ipcMain } = require('electron');
 const path = require('node:path');
 
 const UI_DIR = path.join(__dirname, '..', 'ui');
 const PRELOAD = path.join(__dirname, '..', 'timeoutPreload.js');
 const ICON = path.join(__dirname, '..', '..', 'assets', 'icon.png');
 const TICK_MS = 100;
-const POPUP_SIZE = { width: 260, height: 64 };
-const POPUP_MARGIN = 20;
-const POPUP_GAP = 10;
 
 const windowPreferences = {
     preload: PRELOAD,
@@ -114,76 +111,10 @@ class CountdownWindow {
     }
 }
 
-/** Small always-on-top "<app> closes in m:ss" windows, stacked in the top-right corner. */
-class ClosingPopups {
-    constructor() {
-        this.popups = new Map();
-    }
-
-    show(key, { name, deadline, totalSeconds, appearance, action = 'close' }) {
-        if (this.popups.has(key)) return;
-        const popup = new BrowserWindow({
-            ...POPUP_SIZE,
-            frame: false,
-            resizable: false,
-            movable: false,
-            minimizable: false,
-            maximizable: false,
-            fullscreenable: false,
-            focusable: false,
-            skipTaskbar: true,
-            alwaysOnTop: true,
-            show: false,
-            type: 'notification',
-            title: `${name} ${action === 'minimize' ? 'minimizes' : 'closes'} soon`,
-            backgroundColor: appearance?.paper ?? '#26292d',
-            webPreferences: windowPreferences,
-        });
-        popup.setAlwaysOnTop(true, 'screen-saver');
-        popup.setVisibleOnAllWorkspaces(true);
-        popup.once('ready-to-show', () => popup.showInactive());
-        popup.on('closed', () => {
-            this.popups.delete(key);
-            this.layout();
-        });
-        this.popups.set(key, popup);
-        this.layout();
-        void popup.loadFile(path.join(UI_DIR, 'timeout-closing.html'), {
-            query: { name, deadline: String(deadline), total: String(totalSeconds), action, theme: themeQuery(appearance) },
-        });
-    }
-
-    /**
-     * Limitation: Wayland compositors decide where windows appear, so the corner placement only
-     * applies on X11 (as with any app).
-     */
-    layout() {
-        const area = screen.getPrimaryDisplay().workArea;
-        let index = 0;
-        for (const popup of this.popups.values()) {
-            if (popup.isDestroyed()) continue;
-            popup.setPosition(
-                Math.round(area.x + area.width - POPUP_SIZE.width - POPUP_MARGIN),
-                Math.round(area.y + POPUP_MARGIN + index * (POPUP_SIZE.height + POPUP_GAP)),
-            );
-            index += 1;
-        }
-    }
-
-    close(key) {
-        const popup = this.popups.get(key);
-        if (popup && !popup.isDestroyed()) popup.close();
-    }
-
-    closeAll() {
-        for (const key of [...this.popups.keys()]) this.close(key);
-    }
-}
-
 /** Routes the countdown page's buttons to the window that sent them. */
 function installCountdownIpc(findCountdown) {
     ipcMain.on('timeout:open', event => findCountdown(event.sender)?.open());
     ipcMain.on('timeout:cancel', event => findCountdown(event.sender)?.close());
 }
 
-module.exports = { CountdownWindow, ClosingPopups, installCountdownIpc };
+module.exports = { CountdownWindow, installCountdownIpc };

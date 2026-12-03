@@ -97,6 +97,7 @@ function Boundaries({ timeouts }: { timeouts: DesktopTimeouts }) {
                     {timeouts.setCountdownDisplay && (
                         <CountdownDisplaySection
                             display={state.countdownDisplay ?? 'window'}
+                            homeCounters={state.countdowns !== undefined}
                             setDisplay={timeouts.setCountdownDisplay}
                             onChanged={onChanged}
                             onError={onError}

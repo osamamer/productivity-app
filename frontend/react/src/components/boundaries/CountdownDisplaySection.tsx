@@ -7,21 +7,31 @@ import { sectionPaperSx } from './boundaryStyles';
 
 interface CountdownDisplaySectionProps {
     display: CountdownDisplay;
+    // False for desktop builds that still show time left in windows of their own.
+    homeCounters: boolean;
     setDisplay: (display: CountdownDisplay) => Promise<void>;
     onChanged: (message: string) => void;
     onError: (message: string) => void;
 }
 
-/** Whether time left shows in a small window or as system notifications. Needs no password. */
-export function CountdownDisplaySection({ display, setDisplay, onChanged, onError }: CountdownDisplaySectionProps) {
+const CHANGED: Record<CountdownDisplay, string> = {
+    home: 'Time left now shows on Home only.',
+    window: 'Time left now shows in a small window.',
+    notification: 'Time left now also shows as notifications.',
+};
+
+/** Whether time left also comes as system notifications. Needs no password. */
+export function CountdownDisplaySection({ display, homeCounters, setDisplay, onChanged, onError }: CountdownDisplaySectionProps) {
     const [busy, setBusy] = useState(false);
+    const quiet: CountdownDisplay = homeCounters ? 'home' : 'window';
+    const value = display === 'notification' ? 'notification' : quiet;
 
     const choose = async (next: CountdownDisplay | null) => {
-        if (!next || next === display) return;
+        if (!next || next === value) return;
         setBusy(true);
         try {
             await setDisplay(next);
-            onChanged(next === 'window' ? 'Time left now shows in a small window.' : 'Time left now shows as notifications.');
+            onChanged(CHANGED[next]);
         } catch (error) {
             onError(error instanceof Error ? error.message : String(error));
         } finally {
@@ -40,18 +50,24 @@ export function CountdownDisplaySection({ display, setDisplay, onChanged, onErro
                 <ToggleButtonGroup
                     exclusive
                     size="small"
-                    value={display}
+                    value={value}
                     disabled={busy}
                     onChange={(_, next: CountdownDisplay | null) => void choose(next)}
                     aria-label="Show time left"
                 >
-                    <ToggleButton value="window" sx={{ textTransform: 'none', px: 2 }}>Small window</ToggleButton>
-                    <ToggleButton value="notification" sx={{ textTransform: 'none', px: 2 }}>Notifications</ToggleButton>
+                    <ToggleButton value={quiet} sx={{ textTransform: 'none', px: 2 }}>
+                        {homeCounters ? 'On Home' : 'Small window'}
+                    </ToggleButton>
+                    <ToggleButton value="notification" sx={{ textTransform: 'none', px: 2 }}>
+                        {homeCounters ? 'On Home and notifications' : 'Notifications'}
+                    </ToggleButton>
                 </ToggleButtonGroup>
                 <Typography variant="caption" color="text.secondary">
-                    {display === 'window'
-                        ? 'A small window stays on top and counts down.'
-                        : 'One notification says when it closes, then reminders a minute and ten seconds before.'}
+                    {value === 'window' && 'A small window stays on top and counts down.'}
+                    {value === 'home' && 'Counters sit in the bottom-left corner of Home. Reminders still come a minute and ten seconds before.'}
+                    {value === 'notification' && (homeCounters
+                        ? 'Counters sit in the bottom-left corner of Home, and one notification says when it closes.'
+                        : 'One notification says when it closes, then reminders a minute and ten seconds before.')}
                 </Typography>
             </Box>
         </Paper>

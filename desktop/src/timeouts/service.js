@@ -16,7 +16,7 @@ const { readDailyUsage } = require('./core/dailyUsage');
 const { EditLock } = require('./core/editLock');
 const { watchDir } = require('./core/fileWatch');
 const { installBrowserHost, refreshBrowserHost, isBrowserHostInstalled } = require('./browserHost');
-const { CountdownWindow, ClosingPopups, installCountdownIpc } = require('./windows');
+const { CountdownWindow, installCountdownIpc } = require('./windows');
 const { AppSessionMonitor, BrowserSessionMonitor } = require('./sessionMonitors');
 const { DailyLimitMonitor } = require('./dailyLimitMonitor');
 const { CountdownDisplay } = require('./countdownDisplay');
@@ -54,8 +54,7 @@ class TimeoutService {
         this.countdowns = new Map();
         this.iconCache = new Map();
         this.siteIcons = new SiteIcons({ file: this.paths.siteIconsFile, mayFetch: mayFetchIcons, onChange: onStatusChange });
-        this.popups = new ClosingPopups();
-        this.countdownDisplay = new CountdownDisplay({ popups: this.popups, notify, mode: () => this.countdownDisplayMode() });
+        this.countdownDisplay = new CountdownDisplay({ notify, mode: () => this.countdownDisplayMode(), onChange: onStatusChange });
         this.windows = new WindowControl({
             stateDir: this.paths.stateDir,
             onChange: () => {
@@ -138,10 +137,10 @@ class TimeoutService {
 
     countdownDisplayMode() {
         try {
-            return this.launchers.load().countdownDisplay === 'notification' ? 'notification' : 'window';
+            return this.launchers.load().countdownDisplay === 'notification' ? 'notification' : 'home';
         } catch (error) {
             console.error('Could not read how countdowns are shown:', error);
-            return 'window';
+            return 'home';
         }
     }
 
@@ -293,6 +292,7 @@ class TimeoutService {
             urls,
             editLock: this.editLock.status(),
             countdownDisplay: this.countdownDisplayMode(),
+            countdowns: this.countdownDisplay.active(),
             // Seeing minimized windows and minimizing apps needs KDE Plasma.
             windowControl: this.windows.available,
             browser: {

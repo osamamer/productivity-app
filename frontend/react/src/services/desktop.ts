@@ -26,8 +26,19 @@ export interface AppPauseSettings {
 
 export type AppTimeUpAction = 'close' | 'minimize';
 
-// How the time left before an app closes is shown.
-export type CountdownDisplay = 'window' | 'notification';
+// How the time left before an app closes is shown: Home counters, or those and a notification.
+// Desktop builds before the Home counters report 'window' (their small always-on-top windows).
+export type CountdownDisplay = 'home' | 'notification' | 'window';
+
+// An app (or Firefox) that closes or minimizes soon, while its window is on screen.
+export interface BoundaryCountdown {
+    key: string;
+    name: string;
+    // Epoch ms.
+    deadline: number;
+    totalSeconds: number;
+    action: AppTimeUpAction;
+}
 
 export interface TimedApp {
     // The desktop ID that represents every launcher alias of the app.
@@ -84,6 +95,8 @@ export interface TimeoutState {
     editLock?: BoundaryEditStatus;
     // Absent in desktop builds that predate the choice, which always show a window.
     countdownDisplay?: CountdownDisplay;
+    // Soonest first. Absent in desktop builds that show them in windows of their own.
+    countdowns?: BoundaryCountdown[];
     // Whether minimized windows can be seen and apps minimized (KDE Plasma only).
     windowControl?: boolean;
     browser: {

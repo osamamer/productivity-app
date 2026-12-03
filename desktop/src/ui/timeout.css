@@ -1,4 +1,4 @@
-/* Countdown and "closes in" windows. Colors come from the web app's theme (see timeoutTheme.js). */
+/* Countdown window. Colors come from the web app's theme (see timeoutTheme.js). */
 @font-face {
     font-family: Raleway;
     src: url(fonts/Raleway-VariableFont_wght.ttf);
@@ -71,24 +71,3 @@ button:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 35%, 
 }
 .close:hover { background: var(--track); color: var(--text); }
 .close svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-
-/* "Closes in" popup */
-.closing {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 6px;
-    padding: 10px 14px;
-    background: var(--paper);
-    border: 1px solid var(--border);
-    border-left: 3px solid var(--accent);
-}
-.closing .label { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.closing .name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.closing .time { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); }
-.closing .bar { height: 4px; border-radius: 4px; background: var(--track); overflow: hidden; }
-.closing .fill { height: 100%; background: var(--accent); transition: width 0.25s linear; }
-.closing.urgent { border-left-color: #ff7a68; }
-.closing.urgent .time { color: #ff7a68; }
-.closing.urgent .fill { background: #ff7a68; }
