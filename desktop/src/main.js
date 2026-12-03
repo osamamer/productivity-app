@@ -123,7 +123,7 @@ function startApp() {
     let startingTimeouts = true;
     timeouts = new TimeoutService({
         command,
-        extensionDir: app.isPackaged ? path.join(process.resourcesPath, 'firefox-extension') : path.join(__dirname, '..', 'firefox-extension'),
+        extensionDir: app.isPackaged ? path.join(process.resourcesPath, 'firefox-extension') : path.join(__dirname, '..', 'dist'),
         notify: notification => notifications.show(notification),
         onIdleChange: () => {
             if (!startingTimeouts) quitIfOnlyTimeoutsAreIdle();

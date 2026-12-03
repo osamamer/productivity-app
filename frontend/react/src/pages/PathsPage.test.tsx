@@ -167,6 +167,15 @@ describe('Paths', { timeout: 15_000 }, () => {
         expect(await screen.findByRole('tooltip')).toHaveTextContent('Week of Nov 15 · 3 of 4');
     });
 
+    it.each(['/paths', '/paths/body'])('shows this week’s progress on the today dot at %s', async path => {
+        await renderPaths([{ path: gymPath(), weeks: weeks([3, 2], 4), milestones: [] }], path);
+
+        const road = await screen.findByRole('img', { name: /Body (path|road)/ });
+        fireEvent.pointerMove(road.querySelector('.path-today-dot') as Element, { clientX: 10, clientY: 10 });
+
+        expect(await screen.findByRole('tooltip')).toHaveTextContent('Today · Week of Nov 22 · 2 of 4');
+    });
+
     it('creates a path from just a name and colour, confirming with Enter, and opens its builder', async () => {
         const user = userEvent.setup();
         const api = await renderPaths([]);

@@ -25,7 +25,10 @@ if [[ ! -d "$JDK_HOME/jmods" ]]; then
     exit 1
 fi
 
-mkdir -p "$RESOURCES_DIR"
+mkdir -p "$RESOURCES_DIR/firefox-extension"
+
+(cd "$DESKTOP_DIR" && npm run build:extension)
+cp "$DESKTOP_DIR/dist/claritard-url-gate.xpi" "$RESOURCES_DIR/firefox-extension/"
 
 echo "==> Building backend"
 (cd "$ROOT_DIR/backend" && JAVA_HOME="$JDK_HOME" ./mvnw -B -q clean package -DskipTests)
