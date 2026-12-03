@@ -18,8 +18,7 @@ export interface AppPauseSettings {
     // Open as soon as the countdown ends, instead of waiting for an Open click.
     autoOpen: boolean;
     message: string;
-    // False: auto-close and the daily limit pause while every window of the app is minimized.
-    // Absent in desktop builds that predate it, which always count.
+    // Send false for desktop builds that still let users count minimized time.
     countMinimized?: boolean;
     // What happens when time is up; absent in older builds, which always close.
     onTimeUp?: AppTimeUpAction;
@@ -45,13 +44,12 @@ export interface TimedApp {
     session?: AppSessionStatus | null;
 }
 
-// 'paused' while every window is minimized (rules that leave out minimized time); 'closed' when
-// the app quit before its deadline, which reopening it continues.
+// 'paused' while every window is minimized or hidden. 'closed' saves remaining time for the next open.
 export type AppSessionState = 'starting' | 'running' | 'paused' | 'closed';
 
 export interface AppSessionStatus {
-    // Epoch ms; moves later while the session is paused.
-    deadline: number;
+    // Epoch ms while running.
+    deadline: number | null;
     totalSeconds: number;
     state: AppSessionState;
 }
@@ -109,6 +107,7 @@ export interface TimeoutAppearance {
 // message that can be shown to the user.
 export interface DesktopTimeouts {
     getState: () => Promise<TimeoutState>;
+    onStatusChange?: (callback: () => void) => () => void;
     // Null when the app can be changed now; otherwise why not (e.g. it is running).
     lockReason: (appId: string) => Promise<string | null>;
     saveApp: (appId: string, settings: AppPauseSettings) => Promise<void>;

@@ -1,7 +1,7 @@
 const { limitedApps } = require('./core/appDailyLimits');
 const { readDailyUsage, addDailyUsage, remainingSeconds, localDate } = require('./core/dailyUsage');
-const { runningProcesses } = require('./core/processes');
-const { countsNow, showsCountdown } = require('./core/windows');
+const { runningProcesses, sameSession } = require('./core/processes');
+const { countsNow } = require('./core/windows');
 const { Warnings } = require('./sessionMonitors');
 const { NO_WINDOW_CONTROL, applyTimeUp } = require('./timeUp');
 
@@ -14,13 +14,11 @@ const EXPECT_MS = 60_000;
 
 /**
  * Counts how long each app with a daily limit runs, however it was started, and closes it when
- * the day's time is used up. Time counts while any of the app's processes run, focused or not,
- * unless its rule leaves out minimized time: then only while one of its windows is on screen.
+ * the day's time is used up. Where window state is available, at least one window must be visible.
  * A rule may minimize the app instead of closing it; it is minimized again whenever restored.
  *
  * While an auto-close session times the app, that session's countdown (already cut to the daily
- * time left) is the one shown, so this shows no second countdown or warnings of its own. While
- * the app is minimized or hidden, no countdown or warning is shown either; its time still counts.
+ * time left) is the one shown, so this shows no second countdown or warnings of its own.
  *
  * Limitation: checks every five seconds, so an app may run a few seconds past its limit, and
  * nothing is counted while Claritard is not running.
@@ -38,6 +36,7 @@ class DailyLimitMonitor {
         this.appearance = appearance;
         this.onChange = onChange;
         this.running = new Set();
+        this.counting = new Map();
         this.lastCheck = null;
         this.checking = false;
         this.expectUntil = 0;
@@ -72,6 +71,7 @@ class DailyLimitMonitor {
             this.lastCheck = now;
             const usage = readDailyUsage(this.paths, now);
             const running = new Set();
+            const visibleProcesses = new Map();
             for (const app of limitedApps(this.loadConfig())) {
                 const processes = runningProcesses(app.target);
                 if (!processes.length) {
@@ -80,14 +80,17 @@ class DailyLimitMonitor {
                 }
                 running.add(app.identity);
                 const showing = this.windows.isShowing(app.target, processes);
-                const counting = countsNow(app, showing);
-                const counted = this.running.has(app.identity) && counting ? step : 0;
+                const counting = countsNow(showing);
+                if (counting) visibleProcesses.set(app.identity, processes);
+                const previous = this.counting.get(app.identity);
+                const counted = previous && sameSession(app.target, previous, processes) ? step : 0;
                 addDailyUsage(this.paths, 'apps', app.identity, counted, now);
                 const left = remainingSeconds(app.limitSeconds, (usage.apps[app.identity] ?? 0) + counted);
-                await this.enforce(app, processes, left, now, counting, showing);
+                await this.enforce(app, processes, left, now, counting);
             }
             const changed = running.size !== this.running.size || [...running].some(id => !this.running.has(id));
             this.running = running;
+            this.counting = visibleProcesses;
             if (changed) this.onChange();
         } catch (error) {
             console.error('Could not check daily app limits:', error);
@@ -96,7 +99,7 @@ class DailyLimitMonitor {
         }
     }
 
-    async enforce(app, processes, left, now, counting, showing = null) {
+    async enforce(app, processes, left, now, counting) {
         const day = `${app.identity}:${localDate(now)}`;
         if (!this.warnings.has(day)) {
             this.warnings.set(day, new Warnings({
@@ -106,11 +109,6 @@ class DailyLimitMonitor {
         if (left > 0) {
             if (!counting || this.isTimed(app.identity)) {
                 this.popups.close(`daily-${app.identity}`);
-                return;
-            }
-            if (!showsCountdown(showing)) {
-                this.popups.close(`daily-${app.identity}`);
-                this.warnings.get(day).skip(left);
                 return;
             }
             this.warnings.get(day).check(left);

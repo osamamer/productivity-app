@@ -50,8 +50,8 @@ describe('boundaryStatusRows', () => {
             })],
         }), NOW);
         expect(row.daily).toEqual({ limitSeconds: 3600, usedSeconds: 2700, leftSeconds: 900 });
-        expect(row.session).toBe('Closes in 2:05');
-        expect(row.live).toBe(true);
+        expect(row.session).toBe('Closes in');
+        expect(row.clock).toBe('2:05');
         expect(row.opensLabel).toBe('3 sessions');
     });
 
@@ -59,9 +59,9 @@ describe('boundaryStatusRows', () => {
         const rowFor = (session: TimedApp['session']) => boundaryStatusRows(state({
             apps: [app({ id: 'chat', name: 'Chat', settings: { ...settings, onTimeUp: 'minimize' }, session })],
         }), NOW)[0];
-        expect(rowFor({ deadline: NOW + 60_000, totalSeconds: 900, state: 'paused' }).session).toBe('Paused while minimized · 1:00 left');
-        expect(rowFor({ deadline: NOW + 60_000, totalSeconds: 900, state: 'closed' }).session).toBe('Closed · 1:00 left if reopened');
-        expect(rowFor({ deadline: NOW + 60_000, totalSeconds: 900, state: 'running' }).session).toBe('Minimizes in 1:00');
+        expect(rowFor({ deadline: NOW + 60_000, totalSeconds: 900, state: 'paused' })).toMatchObject({ session: 'Paused', clock: null });
+        expect(rowFor({ deadline: NOW + 60_000, totalSeconds: 900, state: 'closed' })).toMatchObject({ session: 'Closed', clock: null });
+        expect(rowFor({ deadline: NOW + 60_000, totalSeconds: 900, state: 'running' })).toMatchObject({ session: 'Minimizes in', clock: '1:00' });
         expect(rowFor(null).session).toBe('No session running');
     });
 
@@ -78,9 +78,9 @@ describe('boundaryStatusRows', () => {
             urls: [{ url: 'https://www.instagram.com/', ...site }, { url: 'https://www.reddit.com/', ...site, dailyLimitSeconds: 0 }],
             browser: { hostInstalled: true, extensionDir: '', sessionDeadline: NOW + 300_000, unlockedUrls: ['https://www.instagram.com/'] },
         }), NOW);
-        expect(rows.map(row => [row.name, row.session, row.opensLabel])).toEqual([
-            ['www.instagram.com', 'Firefox closes in 5:00', '1 open'],
-            ['www.reddit.com', 'Not open', '1 open'],
+        expect(rows.map(row => [row.name, row.session, row.clock, row.opensLabel])).toEqual([
+            ['www.instagram.com', 'Firefox closes in', '5:00', '1 open'],
+            ['www.reddit.com', 'Not open', null, '1 open'],
         ]);
         expect(rows[1].daily).toBeNull();
     });

@@ -28,7 +28,10 @@ function fakeApp() {
         children.push(child);
         return child;
     };
-    const cleanup = () => children.forEach(child => child.kill('SIGKILL'));
+    const cleanup = () => {
+        children.forEach(child => child.kill('SIGKILL'));
+        fs.rmSync(root, { recursive: true, force: true });
+    };
     return { paths, target, open, cleanup };
 }
 
@@ -51,12 +54,10 @@ function monitor(paths, popups, windows) {
     return new AppSessionMonitor({
         paths,
         ...(windows ? { windows } : {}),
-        command: ['claritard'],
         popups,
         notify: () => {},
         appearance: () => null,
         onChange: () => {},
-        backstop: { schedule: async () => true, cancel() {} },
     });
 }
 
@@ -75,40 +76,42 @@ test('a timed app keeps its time left after it is closed, so reopening it needs 
     }
 });
 
-test('closing a timed app and reopening it continues the same open, and the reopened app closes at the deadline', async () => {
+test('closing freezes a timed app past its original deadline and reopening continues the same session', async () => {
     const { paths, target, open, cleanup } = fakeApp();
     const shown = new Set();
     const popups = { show: id => shown.add(id), close: id => shown.delete(id) };
+    const timing = monitor(paths, popups);
+    const identity = targetIdentity(target);
     try {
         const first = open();
         await waitFor(() => runningProcesses(target).length === 1);
         const session = {
-            id: 'player-1',
-            identity: targetIdentity(target),
-            name: 'Music Player',
-            target,
+            id: 'player-1', identity, name: 'Music Player', target,
             processes: runningProcesses(target),
-            totalSeconds: 3,
-            deadline: Date.now() + 3000,
+            totalSeconds: 2,
+            deadline: Date.now() + 2000,
         };
         saveAppSession(paths, session);
-        const watching = monitor(paths, popups).watch(session);
-        await waitFor(() => shown.has('player-1'));
+        timing.resume();
+        await waitFor(() => shown.has(session.id));
 
-        // Closed: the "closes in" window goes, the session stays.
         first.kill('SIGKILL');
-        await waitFor(() => !shown.has('player-1'));
-        assert.ok(readAppSession(paths, 'player-1'));
+        await waitFor(() => timing.status(identity)?.state === 'closed');
+        const closed = readAppSession(paths, session.id);
+        assert.equal(closed.deadline, null);
+        assert.equal(shown.has(session.id), false);
+        assert.equal(timing.busy, false, 'a closed app can resume even if Claritard quits');
+        await sleep(2100);
+        assert.equal(liveAppSession(paths, identity).remainingMs, closed.remainingMs);
 
-        // Reopened before the deadline: the same session follows the new process.
         const second = open();
-        await waitFor(() => shown.has('player-1'));
-        assert.deepEqual(readAppSession(paths, 'player-1').processes.map(proc => proc.pid), [second.pid]);
-
-        await watching;
+        await waitFor(() => shown.has(session.id));
+        assert.deepEqual(readAppSession(paths, session.id).processes.map(proc => proc.pid), [second.pid]);
+        assert.ok(timing.status(identity).deadline - Date.now() > 1500, 'the reopened app gets its saved budget');
         await exited(second);
-        assert.equal(readAppSession(paths, 'player-1'), null, 'the session ends at its deadline');
+        assert.equal(readAppSession(paths, session.id), null, 'the resumed session ends once its budget is used');
     } finally {
+        timing.forget(identity);
         cleanup();
     }
 });
@@ -125,12 +128,13 @@ test('a minimized timed app shows no countdown or warnings, and shows them again
         await waitFor(() => runningProcesses(target).length === 1);
         const session = {
             id: 'player-3', identity: targetIdentity(target), name: 'Music Player', target,
-            processes: runningProcesses(target), totalSeconds: 60, deadline: Date.now() + 5000,
+            processes: runningProcesses(target), totalSeconds: 10, deadline: Date.now() + 1000,
+            countMinimized: true,
         };
         saveAppSession(paths, session);
         const watcher = new AppSessionMonitor({
-            paths, command: ['claritard'], popups, notify: note => notifications.push(note), appearance: () => null,
-            onChange: () => {}, windows, backstop: { schedule: async () => true, cancel() {} },
+            paths, popups, notify: note => notifications.push(note), appearance: () => null,
+            onChange: () => {}, windows,
         });
         const watching = watcher.watch(session);
 
@@ -140,7 +144,7 @@ test('a minimized timed app shows no countdown or warnings, and shows them again
 
         showing = true;
         await waitFor(() => shown.has('player-3'));
-        assert.deepEqual(notifications, [], 'the warning already due is not sent late');
+        assert.match(notifications[0].body, /10 seconds/, 'the warning is delivered when the clock resumes');
 
         await watching;
     } finally {
@@ -148,22 +152,20 @@ test('a minimized timed app shows no countdown or warnings, and shows them again
     }
 });
 
-test('a timed app that stays closed until its deadline just ends its session', async () => {
-    const { paths, target, open, cleanup } = fakeApp();
-    const popups = { show: () => {}, close: () => {} };
+test('a new monitor restores a closed app’s saved time without starting it', async () => {
+    const { paths, target, cleanup } = fakeApp();
+    const timing = monitor(paths, { show() {}, close() {} });
+    const identity = targetIdentity(target);
     try {
-        const child = open();
-        await waitFor(() => runningProcesses(target).length === 1);
-        const session = {
-            id: 'player-2', identity: targetIdentity(target), name: 'Music Player', target,
-            processes: runningProcesses(target), totalSeconds: 1, deadline: Date.now() + 1000,
-        };
-        saveAppSession(paths, session);
-        const watching = monitor(paths, popups).watch(session);
-        child.kill('SIGKILL');
-        await watching;
-        assert.equal(readAppSession(paths, 'player-2'), null);
+        saveAppSession(paths, {
+            id: 'player-2', identity, name: 'Music Player', target, processes: [{ pid: 123, stamp: 'old' }],
+            totalSeconds: 60, deadline: null, remainingMs: 25_000,
+        });
+        timing.resume();
+        assert.deepEqual(timing.status(identity), { state: 'closed', deadline: null, totalSeconds: 60 });
+        assert.equal(readAppSession(paths, 'player-2').remainingMs, 25_000);
     } finally {
+        timing.forget(identity);
         cleanup();
     }
 });
@@ -181,33 +183,6 @@ test('an auto-close session starts from what is left of the daily limit when tha
         addDailyUsage(paths, 'apps', targetIdentity(target), 2700);
         assert.equal(timing.sessionSeconds(entry), 900, 'only the 15 minutes left today');
         assert.equal(timing.sessionSeconds({ ...entry, dailyLimitSeconds: 0 }), 1800, 'no daily limit, no cut');
-    } finally {
-        cleanup();
-    }
-});
-
-test('the Boundaries page sees a watched session, its time left and whether the app is closed', async () => {
-    const { paths, target, open, cleanup } = fakeApp();
-    try {
-        const child = open();
-        await waitFor(() => runningProcesses(target).length === 1);
-        const identity = targetIdentity(target);
-        const session = {
-            id: 'player-3', identity, name: 'Music Player', target,
-            processes: runningProcesses(target), totalSeconds: 2, deadline: Date.now() + 2000,
-        };
-        const timing = monitor(paths, { show() {}, close() {} });
-        const live = { session: null, state: 'starting' };
-        timing.active.set(identity, live);
-        const watching = timing.watch(session, live);
-
-        await waitFor(() => timing.status(identity)?.state === 'running');
-        assert.equal(timing.status(identity).totalSeconds, 2);
-        child.kill('SIGKILL');
-        await waitFor(() => timing.status(identity)?.state === 'closed');
-        await watching;
-        timing.active.delete(identity);
-        assert.equal(timing.status(identity), null);
     } finally {
         cleanup();
     }

@@ -45,6 +45,11 @@ function timeoutsBridge() {
     const call = caller('timeouts');
     return {
         getState: call('getState'),
+        onStatusChange: callback => {
+            const listener = () => callback();
+            ipcRenderer.on('timeouts:status-changed', listener);
+            return () => { ipcRenderer.removeListener('timeouts:status-changed', listener); };
+        },
         lockReason: call('lockReason'),
         saveApp: call('saveApp'),
         removeApp: call('removeApp'),

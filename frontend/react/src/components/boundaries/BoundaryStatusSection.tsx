@@ -64,7 +64,7 @@ function StatusRow({ row }: { row: BoundaryStatusRow }) {
                 {row.key.startsWith('site:') ? <LanguageRoundedIcon fontSize="small" /> : row.name.slice(0, 1)}
             </Avatar>
             <Typography fontWeight={600} noWrap>{row.name}</Typography>
-            <Box sx={{ gridColumn: { xs: '2', md: 'auto' }, minWidth: 0, textAlign: { md: 'center' } }}>
+            <Box sx={{ gridColumn: { xs: '2', md: 'auto' }, minWidth: 0, fontVariantNumeric: 'tabular-nums' }}>
                 {row.daily ? (
                     <>
                         <Typography variant="body2" color="text.secondary" noWrap>
@@ -85,11 +85,21 @@ function StatusRow({ row }: { row: BoundaryStatusRow }) {
             </Box>
             <Typography
                 variant="body2"
-                noWrap
-                color={row.live ? 'primary.main' : 'text.secondary'}
-                sx={{ gridColumn: { xs: '2', md: 'auto' }, textAlign: { md: 'center' }, fontVariantNumeric: 'tabular-nums', fontWeight: row.live ? 600 : 400 }}
+                component="div"
+                color={row.clock ? 'primary.main' : 'text.secondary'}
+                sx={{
+                    gridColumn: { xs: '2', md: 'auto' },
+                    display: 'grid',
+                    gridTemplateColumns: row.clock ? 'minmax(0, 1fr) 8ch' : 'minmax(0, 1fr)',
+                    gap: 0.5,
+                    fontVariantNumeric: 'tabular-nums',
+                    fontWeight: row.clock ? 600 : 400,
+                }}
             >
-                {row.session ?? 'No session timer'}
+                <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {row.session ?? 'No session timer'}
+                </Box>
+                {row.clock && <Box component="span" sx={{ textAlign: 'right' }}>{row.clock}</Box>}
             </Typography>
             <Typography variant="body2" color="text.secondary" noWrap sx={{ gridColumn: { xs: '2', md: 'auto' }, textAlign: { md: 'center' } }}>
                 {row.opensLabel} today

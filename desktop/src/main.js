@@ -120,14 +120,22 @@ function startApp() {
     const command = selfCommand({ isPackaged: app.isPackaged, appPath: app.getAppPath() });
     usage = new UsageService({ command });
     registerUsageIpc({ usage, isMainAppPage });
+    let startingTimeouts = true;
     timeouts = new TimeoutService({
         command,
         extensionDir: app.isPackaged ? path.join(process.resourcesPath, 'firefox-extension') : path.join(__dirname, '..', 'firefox-extension'),
         notify: notification => notifications.show(notification),
-        onIdleChange: quitIfOnlyTimeoutsAreIdle,
+        onIdleChange: () => {
+            if (!startingTimeouts) quitIfOnlyTimeoutsAreIdle();
+        },
+        onStatusChange: () => {
+            const sender = appWindow?.content.webContents;
+            if (sender && !sender.isDestroyed() && isMainAppPage(sender)) sender.send('timeouts:status-changed');
+        },
     });
     registerTimeoutIpc({ timeouts, isMainAppPage });
     timeouts.start();
+    startingTimeouts = false;
     const timeoutCommand = parseTimeoutCommand(process.argv);
     if (timeoutCommand) {
         void timeouts.handleCommand(timeoutCommand);

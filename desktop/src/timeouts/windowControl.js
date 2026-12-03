@@ -47,6 +47,7 @@ class WindowControl {
         this.onChange = onChange;
         this.bus = null;
         this.snapshot = null;
+        this.starting = false;
         this.oneShots = 0;
     }
 
@@ -55,9 +56,11 @@ class WindowControl {
     }
 
     async start(env = process.env) {
-        if (desktopKind(env) !== 'kde' || this.bus) return;
-        const bus = dbus.sessionBus();
+        if (desktopKind(env) !== 'kde' || this.bus || this.starting) return;
+        this.starting = true;
+        let bus;
         try {
+            bus = dbus.sessionBus();
             const owned = await bus.requestName(SERVICE, dbus.NameFlag.DO_NOT_QUEUE);
             if (owned !== dbus.RequestNameReply.PRIMARY_OWNER && owned !== dbus.RequestNameReply.ALREADY_OWNER) {
                 throw new Error('Another program owns the Claritard window service.');
@@ -69,7 +72,10 @@ class WindowControl {
             console.error(`Window control is unavailable: ${error.message}`, error);
             this.bus = null;
             this.snapshot = null;
-            bus.disconnect();
+            bus?.disconnect();
+        } finally {
+            this.starting = false;
+            if (!this.snapshot) this.onChange();
         }
     }
 
@@ -104,6 +110,11 @@ class WindowControl {
             console.error(`Could not minimize windows: ${error.message}`, error);
             return false;
         }
+    }
+
+    appIsShowing(target, processes) {
+        if (this.starting && !this.snapshot) return false;
+        return this.isShowing(target, processes);
     }
 
     /** True when one of the program's windows is on screen; null when unknown. */

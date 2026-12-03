@@ -2,23 +2,20 @@ const fs = require('node:fs');
 const { appTarget } = require('./core/appTarget');
 const { runningProcesses, sameSession } = require('./core/processes');
 const {
-    targetIdentity, saveAppSession, readAppSession, removeAppSession, listAppSessions, liveAppSession,
+    targetIdentity, saveAppSession, removeAppSession, listAppSessions, liveAppSession, appSessionRemaining,
 } = require('./core/appSessions');
-const { countsNow, showsCountdown } = require('./core/windows');
+const { countsNow } = require('./core/windows');
 const { NO_WINDOW_CONTROL, applyTimeUp } = require('./timeUp');
 const { readSession, expireBrowser, hasTimedBrowserTab } = require('./core/browserSession');
-const { scheduleCommand, cancelUnit } = require('./core/systemd');
+const { cancelUnit } = require('./core/systemd');
 const { appUsageToday } = require('./core/appDailyLimits');
 const { addDailyOpen } = require('./core/dailyUsage');
 
 const CHECK_MS = 1000;
 const START_WAIT_MS = 60_000;
-const START_POLL_MS = 500;
-// The backstop timer fires a little after the in-app deadline, which normally wins.
-const BACKSTOP_DELAY_SECONDS = 3;
 const WARNINGS = [60, 10];
-// While an app is paused (minimized), its saved deadline is refreshed this often for a restart.
-const PAUSED_SAVE_MS = 30_000;
+// A quit or crash can restore up to this much observed time from the last checkpoint.
+const SESSION_SAVE_MS = 5000;
 // Without a window list, a held app is minimized again this often in case it was restored.
 const BLIND_MINIMIZE_MS = 5000;
 
@@ -58,26 +55,12 @@ class Warnings {
 }
 
 /**
- * Ends timed app sessions when their time is up. One session per program: a second launcher
- * alias for a program that is already being timed does not restart its clock, and neither does
- * closing the app and opening it again before the deadline.
- *
- * A session whose rule leaves out minimized time (`countMinimized: false`) pauses while none of
- * the app's windows is on screen. One whose rule minimizes instead of closing (`onTimeUp`) is
- * then held: its windows are minimized again whenever they are restored, until the app quits or
- * is opened again through its launcher, which starts a new session.
- *
- * A session never outlasts the app's daily limit: with 15 minutes left today, a 30 minute
- * auto-close starts at 15.
+ * One session per program. Only time with a visible window counts where window state is
+ * available. Closing an app saves its remaining time for the next open.
  */
 class AppSessionMonitor {
-    constructor({
-        paths, command, popups, notify, appearance, onChange, windows = NO_WINDOW_CONTROL,
-        backstop = { schedule: scheduleCommand, cancel: cancelUnit },
-    }) {
+    constructor({ paths, popups, notify, appearance, onChange, windows = NO_WINDOW_CONTROL }) {
         this.paths = paths;
-        this.command = command;
-        this.backstop = backstop;
         this.popups = popups;
         this.notify = notify;
         this.appearance = appearance;
@@ -88,7 +71,11 @@ class AppSessionMonitor {
     }
 
     get busy() {
-        return this.active.size > 0 || this.holds.size > 0;
+        return this.holds.size > 0 || [...this.active.values()].some(live => live.state !== 'closed');
+    }
+
+    windowsChanged() {
+        for (const live of this.active.values()) live.wake?.();
     }
 
     /**
@@ -109,8 +96,13 @@ class AppSessionMonitor {
     hasTimeLeft(entry) {
         if (!entry.closeAfterSeconds) return false;
         const target = appTarget(fs.readFileSync(entry.backup, 'utf8'));
-        if (!liveAppSession(this.paths, targetIdentity(target))) return false;
-        void this.resume();
+        const identity = targetIdentity(target);
+        if (!liveAppSession(this.paths, identity)) return false;
+        this.resume();
+        const live = this.active.get(identity);
+        if (!live) return false;
+        live.expectUntil = Date.now() + START_WAIT_MS;
+        live.wake?.();
         return true;
     }
 
@@ -121,37 +113,19 @@ class AppSessionMonitor {
         const identity = targetIdentity(target);
         this.release(identity);
         if (this.active.has(identity)) return;
-        const live = { session: null, state: 'starting' };
-        this.active.set(identity, live);
-        this.onChange();
-        try {
-            let processes = [];
-            for (let waited = 0; waited < START_WAIT_MS && !processes.length; waited += START_POLL_MS) {
-                processes = runningProcesses(target);
-                if (!processes.length) await sleep(START_POLL_MS);
-            }
-            if (!processes.length) return;
-            const seconds = this.sessionSeconds(entry);
-            const session = {
-                id: `${identity}-${Date.now()}`,
-                identity,
-                name: entry.name,
-                target,
-                processes,
-                totalSeconds: seconds,
-                deadline: Date.now() + seconds * 1000,
-                countMinimized: entry.countMinimized !== false,
-                onTimeUp: entry.onTimeUp ?? 'close',
-            };
-            this.countOpen(identity);
-            this.scheduleBackstop(session);
-            await this.watch(session, live);
-        } catch (error) {
-            console.error(`Could not time ${entry.name}:`, error);
-        } finally {
-            this.active.delete(identity);
-            this.onChange();
-        }
+        const seconds = this.sessionSeconds(entry);
+        const session = {
+            id: `${identity}-${Date.now()}`,
+            identity,
+            name: entry.name,
+            target,
+            processes: [],
+            totalSeconds: seconds,
+            remainingMs: seconds * 1000,
+            deadline: null,
+            onTimeUp: entry.onTimeUp ?? 'close',
+        };
+        await this.track(session, Date.now() + START_WAIT_MS);
     }
 
     /** The auto-close time, cut short by what is left of the app's daily limit. */
@@ -174,133 +148,121 @@ class AppSessionMonitor {
         }
     }
 
-    /** Picks up sessions saved before Claritard last quit; ends any whose time already ran out. */
-    async resume() {
+    /** Resumes saved budgets. Legacy systemd timers must not enforce a wall-clock deadline. */
+    resume() {
         for (const session of listAppSessions(this.paths)) {
-            if (session.deadline <= Date.now()) {
-                await this.expire(session.id);
-                continue;
-            }
             const identity = session.identity ?? targetIdentity(session.target);
             if (this.active.has(identity)) continue;
-            const live = { session, state: 'running' };
-            this.active.set(identity, live);
-            this.onChange();
-            void this.watch(session, live).finally(() => {
+            if (session.backstopUnit || session.remainingMs === undefined) {
+                cancelUnit(session.backstopUnit ?? `claritard-app-expire-${session.id}`);
+                delete session.backstopUnit;
+            }
+            if (appSessionRemaining(session) <= 0) {
+                removeAppSession(this.paths, session.id);
+                continue;
+            }
+            void this.track(session);
+        }
+    }
+
+    forget(identity) {
+        const live = this.active.get(identity);
+        if (!live) return;
+        live.stopped = true;
+        removeAppSession(this.paths, live.session.id);
+        this.active.delete(identity);
+        live.wake?.();
+        this.onChange();
+    }
+
+    async track(session, expectUntil = 0) {
+        const identity = session.identity ?? targetIdentity(session.target);
+        const live = { session, state: 'starting', expectUntil };
+        this.active.set(identity, live);
+        try {
+            await this.watch(session, live);
+        } catch (error) {
+            console.error(`Could not time ${session.name}:`, error);
+        } finally {
+            if (this.active.get(identity) === live) {
                 this.active.delete(identity);
                 this.onChange();
-            });
+            }
         }
     }
 
-    /**
-     * Ends saved session `id` if its time is up; used by the backstop timer and on resume. A
-     * session that is being watched is left to its watcher.
-     */
-    async expire(id) {
-        const session = readAppSession(this.paths, id);
-        if (!session || session.deadline > Date.now()) return false;
-        if (this.active.has(session.identity ?? targetIdentity(session.target))) return false;
-        if (sameSession(session.target, session.processes, runningProcesses(session.target))) {
-            await this.timeUp(session);
-        }
-        removeAppSession(this.paths, id);
-        return true;
-    }
-
-    /**
-     * The systemd timer that ends the session if Claritard is not running at its deadline.
-     * Rescheduled whenever a pause moves the deadline.
-     */
-    scheduleBackstop(session) {
-        this.cancelBackstop(session);
-        session.backstopUnit = `claritard-app-expire-${session.id}-${Date.now()}`;
-        saveAppSession(this.paths, session);
-        void this.backstop.schedule({
-            unit: session.backstopUnit,
-            seconds: (session.deadline - Date.now()) / 1000 + BACKSTOP_DELAY_SECONDS,
-            command: [...this.command, `--timeout-expire-app=${session.id}`],
-            description: `Claritard ends ${session.name}'s time when it is up`,
+    /** Polls for process exits and wakes early when the compositor reports a window change. */
+    waitForChange(live, ms) {
+        return new Promise(resolve => {
+            const timer = setTimeout(() => live.wake(), ms);
+            live.wake = () => {
+                clearTimeout(timer);
+                live.wake = null;
+                resolve();
+            };
         });
     }
 
-    cancelBackstop(session) {
-        this.backstop.cancel(session.backstopUnit ?? `claritard-app-expire-${session.id}`);
-    }
-
-    /**
-     * Follows `session` until its deadline. While the app is closed the session stays saved and
-     * the "closes in" countdown is hidden; if the app runs again before the deadline its new
-     * processes take over the session, and they are the ones ended when time is up.
-     */
     async watch(session, live = {}) {
         live.session = session;
         const warnings = new Warnings({
             name: session.name, totalSeconds: session.totalSeconds, notify: this.notify, action: session.onTimeUp,
         });
         let shown = false;
-        let pausedSince = null;
+        let remainingMs = appSessionRemaining(session);
         let lastSaved = 0;
-        let last = Date.now();
+        let hasOpened = session.processes.length > 0;
+        session.deadline = null;
         try {
-            for (;;) {
+            while (!live.stopped) {
                 const now = Date.now();
-                const running = runningProcesses(session.target);
-                const same = sameSession(session.target, session.processes, running);
-                const showing = same ? this.windows.isShowing(session.target, session.processes) : null;
-                if (same && !countsNow(session, showing)) {
-                    live.state = 'paused';
-                    session.deadline += now - last;
-                    last = now;
-                    if (pausedSince === null) {
-                        pausedSince = now;
-                        this.cancelBackstop(session);
-                        this.popups.close(session.id);
-                        shown = false;
-                    }
-                    if (now - lastSaved >= PAUSED_SAVE_MS) {
-                        saveAppSession(this.paths, session);
-                        lastSaved = now;
-                    }
-                    await sleep(CHECK_MS);
-                    continue;
+                const processes = runningProcesses(session.target);
+                const same = sameSession(session.target, session.processes, processes);
+                const showing = processes.length ? this.windows.isShowing(session.target, processes) : false;
+                if (processes.length && !hasOpened) {
+                    this.countOpen(session.identity);
+                    hasOpened = true;
                 }
-                last = now;
-                if (pausedSince !== null) {
-                    pausedSince = null;
-                    this.scheduleBackstop(session);
+                if (processes.length) live.expectUntil = 0;
+                if (!hasOpened && now >= live.expectUntil) return;
+
+                const state = processes.length
+                    ? (countsNow(showing) ? 'running' : 'paused')
+                    : now < live.expectUntil ? 'starting' : 'closed';
+                const changed = state !== live.state;
+                if (state === 'running') {
+                    if (session.deadline === null || !same) session.deadline = now + remainingMs;
+                    remainingMs = Math.max(0, session.deadline - now);
+                } else {
+                    session.deadline = null;
                 }
-                const remaining = Math.max(0, (session.deadline - now) / 1000);
-                live.state = same || running.length ? 'running' : 'closed';
-                if (same) {
-                    if (showsCountdown(showing)) {
-                        this.showCountdown(session);
-                        shown = true;
-                        warnings.check(remaining);
-                    } else {
-                        if (shown) this.popups.close(session.id);
-                        shown = false;
-                        warnings.skip(remaining);
-                    }
-                    if (remaining <= 0) break;
-                } else if (remaining <= 0) {
-                    this.cancelBackstop(session);
-                    return;
-                } else if (running.length) {
-                    session.processes = running;
+                live.state = state;
+                if (processes.length) session.processes = processes;
+                session.remainingMs = remainingMs;
+                if (hasOpened && (changed || (processes.length && !same) || (state === 'running' && now - lastSaved >= SESSION_SAVE_MS))) {
                     saveAppSession(this.paths, session);
-                    continue;
+                    lastSaved = now;
+                }
+                if (changed) this.onChange();
+
+                if (state === 'running') {
+                    if (remainingMs <= 0) {
+                        this.popups.close(session.id);
+                        removeAppSession(this.paths, session.id);
+                        await this.timeUp(session);
+                        return;
+                    }
+                    this.showCountdown(session);
+                    shown = true;
+                    warnings.check(remainingMs / 1000);
                 } else if (shown) {
                     this.popups.close(session.id);
                     shown = false;
                 }
-                await sleep(Math.min(CHECK_MS, remaining * 1000));
+                await this.waitForChange(live, state === 'running' ? Math.min(CHECK_MS, remainingMs) : CHECK_MS);
             }
-            this.popups.close(session.id);
-            await this.timeUp(session);
         } finally {
-            this.popups.close(session.id);
-            removeAppSession(this.paths, session.id);
+            if (shown) this.popups.close(session.id);
         }
     }
 
@@ -405,7 +367,7 @@ class BrowserSessionMonitor {
         }
         const firefox = { ...session.target, anyProfile: true };
         const processes = hasTimedBrowserTab(this.paths, session.id) ? runningProcesses(firefox) : [];
-        const visible = processes.length > 0 && showsCountdown(this.windows.isShowing(firefox, processes));
+        const visible = processes.length > 0 && countsNow(this.windows.isShowing(firefox, processes));
         if (visible && !this.current.shown) {
             // A popup may still be closing when a tab reopens.
             this.current.key = `browser-${session.id}-${session.deadline}-${Date.now()}`;

@@ -19,19 +19,10 @@ function isShowing(snapshot, target, processes) {
 }
 
 /**
- * Whether time spent now counts toward a limit: always, unless the rule leaves out minimized
- * time and the program is known to be out of sight.
+ * Unknown window state falls back to process-based tracking on unsupported desktops.
  */
-function countsNow(rule, showing) {
-    return rule.countMinimized !== false || showing !== false;
-}
-
-/**
- * Whether a countdown for the program may show, as a window or a notification: not while it is
- * known to be out of sight (minimized or hidden to the tray). Unknown windows still show it.
- */
-function showsCountdown(showing) {
+function countsNow(showing) {
     return showing !== false;
 }
 
-module.exports = { programWindows, isShowing, countsNow, showsCountdown };
+module.exports = { programWindows, isShowing, countsNow };

@@ -42,7 +42,7 @@ function sanitizeAppearance(input) {
  * this computer.
  */
 class TimeoutService {
-    constructor({ command, extensionDir, notify, onIdleChange }) {
+    constructor({ command, extensionDir, notify, onIdleChange, onStatusChange }) {
         this.paths = timeoutPaths();
         this.command = command;
         this.extensionDir = extensionDir;
@@ -53,20 +53,33 @@ class TimeoutService {
         this.iconCache = new Map();
         this.popups = new ClosingPopups();
         this.countdownDisplay = new CountdownDisplay({ popups: this.popups, notify, mode: () => this.countdownDisplayMode() });
-        // A restored window of a used-up app is minimized again at once, not at the next check.
-        this.windows = new WindowControl({ stateDir: this.paths.stateDir, onChange: () => void this.dailyLimits.check() });
+        this.windows = new WindowControl({
+            stateDir: this.paths.stateDir,
+            onChange: () => {
+                this.appSessions.windowsChanged();
+                void this.dailyLimits.check();
+            },
+        });
+        const appWindows = {
+            isShowing: (target, processes) => this.windows.appIsShowing(target, processes),
+            minimize: (target, processes) => this.windows.minimize(target, processes),
+        };
         const shared = {
             paths: this.paths,
             popups: this.countdownDisplay,
             notify,
             appearance: () => this.appearance(),
-            onChange: () => this.onIdleChange(),
+            onChange: () => {
+                onStatusChange();
+                this.onIdleChange();
+            },
             windows: this.windows,
         };
-        this.appSessions = new AppSessionMonitor({ ...shared, command });
+        this.appSessions = new AppSessionMonitor({ ...shared, windows: appWindows });
         this.browserSessions = new BrowserSessionMonitor(shared);
         this.dailyLimits = new DailyLimitMonitor({
             ...shared,
+            windows: appWindows,
             loadConfig: () => this.launchers.load(),
             isTimed: identity => this.appSessions.status(identity) !== null,
         });
@@ -88,9 +101,8 @@ class TimeoutService {
             console.error('Could not refresh the Firefox native host:', error);
         }
         this.watchLaunchers();
-        // Window state arrives shortly after; until then all time counts, as before.
         void this.windows.start();
-        void this.appSessions.resume();
+        this.appSessions.resume();
         this.browserSessions.start();
         this.dailyLimits.start();
     }
@@ -143,7 +155,7 @@ class TimeoutService {
         try {
             if (command.type === 'launch') await this.launch(command);
             else if (command.type === 'run') this.run(command);
-            else if (command.type === 'expire-app') await this.appSessions.expire(command.sessionId);
+            else if (command.type === 'expire-app') this.appSessions.resume();
             else if (command.type === 'expire-browser') await expireBrowser(this.paths, command.sessionId);
             else if (command.type === 'install-browser-host') installBrowserHost(this.paths, this.command);
             // 'watch' needs nothing more: start() already watches the Firefox session.
@@ -253,7 +265,6 @@ class TimeoutService {
                     dailyLimitSeconds: entry.dailyLimitSeconds ?? 0,
                     autoOpen: entry.autoOpen,
                     message: entry.message,
-                    countMinimized: entry.countMinimized !== false,
                     onTimeUp: entry.onTimeUp ?? 'close',
                 },
                 usedTodaySeconds: entry?.dailyLimitSeconds ? this.appSecondsToday(entry) : 0,
@@ -320,12 +331,24 @@ class TimeoutService {
 
     saveApp(appId, settings) {
         this.editLock.assertUnlocked();
-        this.launchers.configureGroup(this.groupMembers(appId), appSettings(settings));
+        const members = this.groupMembers(appId);
+        const previous = this.launchers.load().apps[appId];
+        const next = appSettings(settings);
+        const identity = previous && this.programIdentity(previous);
+        this.launchers.configureGroup(members, next);
+        if (identity && (previous.closeAfterSeconds !== next.closeAfterSeconds
+            || previous.dailyLimitSeconds !== next.dailyLimitSeconds
+            || (previous.onTimeUp ?? 'close') !== next.onTimeUp)) {
+            this.appSessions.forget(identity);
+        }
     }
 
     removeApp(appId) {
         this.editLock.assertUnlocked();
+        const entry = this.launchers.load().apps[appId];
+        const identity = entry && this.programIdentity(entry);
         this.launchers.configureGroup(this.groupMembers(appId), null);
+        if (identity) this.appSessions.forget(identity);
     }
 
     saveUrl(previousUrl, url, settings) {

@@ -119,12 +119,11 @@ computer, in local and cloud mode alike. It replaces the separate App Timeout to
   focused. Afterwards the app opens by itself, or after you click Open.
 - **Auto-close.** Optionally the app is closed a set time after it opens: a small "closes in" window
   shows the time left, notifications warn at one minute and ten seconds, then the app gets SIGTERM
-  and, five seconds later, SIGKILL (Flatpaks: `flatpak kill`). Closing the app does not end its
-  time: reopening it before the deadline skips the countdown and continues the same session (the
-  "closes in" window comes back). With a daily limit, a session starts from whichever is shorter,
-  its auto-close or the time left today, and the daily limit then shows no countdown of its own.
-  Sessions are saved to disk and a
-  systemd user timer is armed as a backstop, so the limit holds even if Claritard quits.
+  and, five seconds later, SIGKILL (Flatpaks: `flatpak kill`). Closing the app freezes its
+  remaining time. Reopening it skips the launch delay and resumes that same session. With a daily
+  limit, a session starts from whichever is shorter, its auto-close or the time left today, and the
+  daily limit then shows no countdown of its own. Claritard saves the remaining budget while it
+  monitors the app, so a restart resumes from the last checkpoint.
 - **Firefox site timers.** The **Claritard URL Gate** extension (`firefox-extension/`) sends timed
   sites to a countdown page. Opening one starts a Firefox session; every timed site opened in it
   shares that deadline, which survives closing Firefox or the last timed tab. A site opened into a
@@ -142,17 +141,16 @@ computer, in local and cloud mode alike. It replaces the separate App Timeout to
 
 - **Daily limits.** An app or a timed site can have minutes a day. Once they are used up the app
   is closed and its launcher shows "done for today" instead of the countdown; a site's gate page
-  says the same and Firefox closes. App time counts while any of the app's processes run, however
-  it was started, checked every five seconds while Claritard runs (`src/timeouts/dailyLimitMonitor.js`).
+  says the same and Firefox closes. The app limit applies however the app was started. Claritard
+  checks it every five seconds and when KDE reports a window change (`src/timeouts/dailyLimitMonitor.js`).
   Site time counts from opening the site until its Firefox session ends, so opening a site with
   little time left today brings that session's end forward. Counts live in
   `~/.local/share/Claritard/timeouts/daily-usage.json` and reset at local midnight.
 - **Today.** The top of the Boundaries tab lists every app and site with a limit: time left today,
-  the session running now (paused, closed early, or how long until it ends) and how many sessions
+  the session status (Paused, Closed, or a countdown while running) and how many sessions
   started today (`opens` in `daily-usage.json`; a site counts once per Firefox session).
-- **Minimized time and minimizing (per app, KDE Plasma).** An app's rule can leave out the time
-  its windows are all minimized (or hidden to the tray): auto-close moves its deadline and the
-  daily limit stops counting until a window is restored. It can also minimize the app instead of
+- **Minimized time and minimizing (KDE Plasma).** App session and daily limits pause when all
+  windows are minimized or hidden to the tray. A rule can also minimize the app instead of
   quitting it when time is up; it is then minimized again whenever restored, until it quits or is
   opened again through its pause (a new session). A small KWin script
   (`src/timeouts/kwin/claritard-windows.js`) reports which windows are minimized to the
@@ -162,8 +160,7 @@ computer, in local and cloud mode alike. It replaces the separate App Timeout to
   `timeouts.json`) chooses the small "closes in" window or one system notification saying when the
   app closes, sent again only if the deadline moves (`src/timeouts/countdownDisplay.js`). The one
   minute and ten second warnings come either way. None of these show while the app is closed,
-  minimized or hidden to the tray (`showsCountdown` in `src/timeouts/core/windows.js`); a warning
-  that fell due meanwhile is dropped rather than sent late. Its time keeps running as before.
+  minimized or hidden to the tray (`src/timeouts/core/windows.js`).
 - **Password and wait.** Changing any boundary needs a password, then a ten second wait; the unlock
   lasts fifteen minutes or until the page is left (`src/timeouts/core/editLock.js`, enforced in
   the main process). The first visit asks for a password. It is stored hashed in

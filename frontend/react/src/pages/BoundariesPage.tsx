@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { featureDescriptions } from '../../../shared/featureDescriptions';
 import { Alert, Box, Snackbar, Typography } from '@mui/material';
 import { Navigate } from 'react-router-dom';
@@ -26,12 +26,17 @@ function Boundaries({ timeouts }: { timeouts: DesktopTimeouts }) {
     const [notice, setNotice] = useState<Notice | null>(null);
 
     const editLock = useBoundaryEditLock(timeouts);
+    const latestRefresh = useRef(0);
 
     const refresh = useCallback(async () => {
+        const request = ++latestRefresh.current;
         try {
-            setState(await timeouts.getState());
+            const next = await timeouts.getState();
+            if (request !== latestRefresh.current) return;
+            setState(next);
             setLoadError(null);
         } catch (error) {
+            if (request !== latestRefresh.current) return;
             console.error('Could not load app timeouts:', error);
             setLoadError(error instanceof Error ? error.message : String(error));
         }
@@ -41,8 +46,13 @@ function Boundaries({ timeouts }: { timeouts: DesktopTimeouts }) {
         void refresh();
         // Picks up apps installed meanwhile and the Firefox session countdown.
         const interval = window.setInterval(() => void refresh(), REFRESH_MS);
-        return () => window.clearInterval(interval);
-    }, [refresh]);
+        const unsubscribe = timeouts.onStatusChange?.(refresh);
+        return () => {
+            latestRefresh.current++;
+            window.clearInterval(interval);
+            unsubscribe?.();
+        };
+    }, [refresh, timeouts]);
 
     const onChanged = useCallback((message: string) => {
         setNotice({ severity: 'success', message });

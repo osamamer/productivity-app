@@ -3,8 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 /**
- * A timed app session: `{ id, name, target, processes, deadline }` (deadline in epoch ms).
- * Saved to disk so a systemd timer, or Claritard after a restart, can still end it on time.
+ * A timed app session persists its remaining budget so Claritard can resume it after a restart.
  */
 function targetIdentity(target) {
     const sorted = Object.fromEntries(Object.entries(target).sort(([a], [b]) => a.localeCompare(b)));
@@ -47,15 +46,16 @@ function removeAppSession(paths, id) {
     fs.rmSync(sessionFile(paths, id), { force: true });
 }
 
-/**
- * The saved session for the program with `identity` whose time has not run out yet, or null.
- * A session outlives its app's window: reopening the app before the deadline continues it.
- */
+function appSessionRemaining(session, now = Date.now()) {
+    return session.remainingMs ?? Math.max(0, session.deadline - now);
+}
+
+/** A saved budget can be resumed even after the app has been closed for a while. */
 function liveAppSession(paths, identity, now = Date.now()) {
     return listAppSessions(paths).find(session =>
-        (session.identity ?? targetIdentity(session.target)) === identity && session.deadline > now) ?? null;
+        (session.identity ?? targetIdentity(session.target)) === identity && appSessionRemaining(session, now) > 0) ?? null;
 }
 
 module.exports = {
-    targetIdentity, saveAppSession, readAppSession, listAppSessions, removeAppSession, liveAppSession,
+    targetIdentity, saveAppSession, readAppSession, listAppSessions, removeAppSession, appSessionRemaining, liveAppSession,
 };

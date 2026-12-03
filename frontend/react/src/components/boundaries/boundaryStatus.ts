@@ -14,8 +14,7 @@ export interface BoundaryStatusRow {
     daily: DailyStatus | null;
     // What the current session is doing, or null when the boundary has no session timer.
     session: string | null;
-    // Whether a session is counting down right now.
-    live: boolean;
+    clock: string | null;
     opensToday: number;
     opensLabel: string;
 }
@@ -38,28 +37,28 @@ function plural(count: number, word: string): string {
     return `${count} ${word}${count === 1 ? '' : 's'}`;
 }
 
-function appSession(app: TimedApp, now: number): { text: string | null; live: boolean } {
-    if (!app.settings?.closeAfterSeconds) return { text: null, live: false };
+function appSession(app: TimedApp, now: number): Pick<BoundaryStatusRow, 'session' | 'clock'> {
+    if (!app.settings?.closeAfterSeconds) return { session: null, clock: null };
     const session = app.session;
-    if (!session) return { text: 'No session running', live: false };
-    const left = formatClock((session.deadline - now) / 1000);
-    if (session.state === 'starting') return { text: 'Starting…', live: false };
-    if (session.state === 'paused') return { text: `Paused while minimized · ${left} left`, live: false };
-    if (session.state === 'closed') return { text: `Closed · ${left} left if reopened`, live: true };
-    const action = app.settings.onTimeUp === 'minimize' ? 'Minimizes' : 'Closes';
-    return { text: `${action} in ${left}`, live: true };
+    if (!session) return { session: 'No session running', clock: null };
+    if (session.state === 'starting') return { session: 'Starting…', clock: null };
+    if (session.state === 'paused') return { session: 'Paused', clock: null };
+    if (session.state === 'closed') return { session: 'Closed', clock: null };
+    if (session.deadline === null || session.deadline <= now) return { session: 'No session running', clock: null };
+    return {
+        session: app.settings.onTimeUp === 'minimize' ? 'Minimizes in' : 'Closes in',
+        clock: formatClock((session.deadline - now) / 1000),
+    };
 }
 
 function appRow(app: TimedApp, now: number): BoundaryStatusRow {
-    const session = appSession(app, now);
     const opensToday = app.opensToday ?? 0;
     return {
         key: `app:${app.id}`,
         name: app.name,
         icon: app.icon,
         daily: daily(app.settings?.dailyLimitSeconds, app.usedTodaySeconds),
-        session: session.text,
-        live: session.live,
+        ...appSession(app, now),
         opensToday,
         opensLabel: plural(opensToday, 'session'),
     };
@@ -82,8 +81,8 @@ export function boundaryStatusRows(state: Pick<TimeoutState, 'apps' | 'urls' | '
             name: displayUrl(site.url),
             icon: null,
             daily: daily(site.dailyLimitSeconds, site.usedTodaySeconds),
-            session: open ? `Firefox closes in ${formatClock((deadline - now) / 1000)}` : 'Not open',
-            live: open,
+            session: open ? 'Firefox closes in' : 'Not open',
+            clock: open ? formatClock((deadline - now) / 1000) : null,
             opensToday,
             opensLabel: plural(opensToday, 'open'),
         };

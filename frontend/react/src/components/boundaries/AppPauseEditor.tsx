@@ -49,7 +49,6 @@ export function AppPauseEditor({ app, timeouts, locked, windowControl, onSaved, 
     const [message, setMessage] = useState(settings?.message ?? DEFAULT_PAUSE_MESSAGE);
     const [closeAfter, setCloseAfter] = useState(String(Math.round((settings?.closeAfterSeconds ?? 0) / 60)));
     const [daily, setDaily] = useState(String(Math.round((settings?.dailyLimitSeconds ?? 0) / 60)));
-    const [countMinimized, setCountMinimized] = useState(settings?.countMinimized ?? true);
     const [onTimeUp, setOnTimeUp] = useState<AppTimeUpAction>(settings?.onTimeUp ?? 'close');
     const [busy, setBusy] = useState(false);
     const lockReason = useLockReason(timeouts, app.id);
@@ -83,7 +82,7 @@ export function AppPauseEditor({ app, timeouts, locked, windowControl, onSaved, 
                 message,
                 closeAfterSeconds: closeAfterMinutes * 60,
                 dailyLimitSeconds: dailyMinutes * 60,
-                countMinimized,
+                countMinimized: false,
                 onTimeUp,
             }),
             `Saved the pause for ${app.name}.`,
@@ -175,11 +174,9 @@ export function AppPauseEditor({ app, timeouts, locked, windowControl, onSaved, 
 
             {timed && (
                 <TimeUpOptions
-                    countMinimized={countMinimized}
                     onTimeUp={onTimeUp}
                     windowControl={windowControl}
                     disabled={!editable}
-                    setCountMinimized={setCountMinimized}
                     setOnTimeUp={setOnTimeUp}
                 />
             )}
@@ -209,37 +206,22 @@ export function AppPauseEditor({ app, timeouts, locked, windowControl, onSaved, 
 
             <Typography variant="caption" color="text.secondary">
                 Applies to the app's launchers and their shortcuts. Apps that are already running, or started from a terminal, skip the pause.
-                The daily limit counts the time the app runs, however it was started, while Claritard is running.
+                The daily limit applies however the app was started. {windowControl && 'Timers pause when all windows are minimized or hidden.'}
             </Typography>
         </Box>
     );
 }
 
 interface TimeUpOptionsProps {
-    countMinimized: boolean;
     onTimeUp: AppTimeUpAction;
     windowControl: boolean;
     disabled: boolean;
-    setCountMinimized: (value: boolean) => void;
     setOnTimeUp: (value: AppTimeUpAction) => void;
 }
 
-/** How the app's time limits treat minimized windows, and what happens when time is up. */
-function TimeUpOptions({ countMinimized, onTimeUp, windowControl, disabled, setCountMinimized, setOnTimeUp }: TimeUpOptionsProps) {
+function TimeUpOptions({ onTimeUp, windowControl, disabled, setOnTimeUp }: TimeUpOptionsProps) {
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-            <FormControlLabel
-                control={<Switch checked={countMinimized} disabled={disabled} onChange={event => setCountMinimized(event.target.checked)} />}
-                label={
-                    <Box>
-                        <Typography variant="body2" fontWeight={600}>Count time while minimized</Typography>
-                        <Typography variant="caption" color="text.secondary">
-                            Off: the time limits pause while every window of the app is minimized or hidden to the tray.
-                        </Typography>
-                    </Box>
-                }
-                sx={{ alignItems: 'flex-start', ml: 0, gap: 1, '& .MuiSwitch-root': { mt: -0.5 } }}
-            />
             <Box>
                 <Typography variant="body2" fontWeight={600} sx={{ mb: 0.75 }}>When time is up</Typography>
                 <ToggleButtonGroup
@@ -259,9 +241,9 @@ function TimeUpOptions({ countMinimized, onTimeUp, windowControl, disabled, setC
                         : 'Its windows close, along with anything it plays.'}
                 </Typography>
             </Box>
-            {!windowControl && (!countMinimized || onTimeUp === 'minimize') && (
+            {!windowControl && (
                 <Alert severity="info" sx={{ borderRadius: 2 }}>
-                    Seeing minimized windows and minimizing apps needs KDE Plasma. Here, all time counts and the app is quit.
+                    KDE Plasma is required to detect minimized windows and minimize apps when time runs out. On this desktop, time counts while the app process runs.
                 </Alert>
             )}
         </Box>

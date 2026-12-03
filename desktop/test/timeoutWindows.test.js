@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { timeoutPaths } = require('../src/timeouts/core/paths');
 const { appSettings, countdownDisplay, saveConfig, emptyConfig } = require('../src/timeouts/core/config');
-const { programWindows, isShowing, countsNow, showsCountdown } = require('../src/timeouts/core/windows');
+const { programWindows, isShowing, countsNow } = require('../src/timeouts/core/windows');
 const { addDailyUsage } = require('../src/timeouts/core/dailyUsage');
 const { appUsageToday, entryProgram, limitedApps } = require('../src/timeouts/core/appDailyLimits');
 const { runningProcesses } = require('../src/timeouts/core/processes');
@@ -71,8 +71,6 @@ function fakeWindows(showing) {
 }
 
 const popups = { show() {}, close() {} };
-// Tests must not leave systemd timers behind.
-const noBackstop = { schedule: async () => true, cancel() {} };
 
 function isRunning(child) {
     return child.exitCode === null && child.signalCode === null;
@@ -80,13 +78,11 @@ function isRunning(child) {
 
 // ---- Settings ----
 
-test('apps count minimized time and close when time is up unless told otherwise', () => {
+test('apps close when time is up unless told to minimize', () => {
     const defaults = appSettings({ delaySeconds: 5 });
-    assert.equal(defaults.countMinimized, true);
     assert.equal(defaults.onTimeUp, 'close');
 
     const custom = appSettings({ delaySeconds: 5, countMinimized: false, onTimeUp: 'minimize' });
-    assert.equal(custom.countMinimized, false);
     assert.equal(custom.onTimeUp, 'minimize');
 
     assert.throws(() => appSettings({ delaySeconds: 5, onTimeUp: 'explode' }), /closed or minimized/);
@@ -104,7 +100,6 @@ test('launchers of one program share the most demanding rule', () => {
         config.apps['music-alias.desktop'] = { ...entry, dailyLimitSeconds: 1200, countMinimized: true, onTimeUp: 'close' };
         const [app] = limitedApps(config);
         assert.equal(app.limitSeconds, 600);
-        assert.equal(app.countMinimized, true, 'one alias counting minimized time is enough');
         assert.equal(app.onTimeUp, 'close', 'one alias closing is enough');
     } finally {
         cleanup();
@@ -134,20 +129,11 @@ test('a Flatpak window matches by its app ID, whatever process drew it', () => {
     assert.equal(isShowing(snapshot, target, [{ pid: 1, instance: '7' }]), true);
 });
 
-test('minimized time is left out only when the rule says so and the app is known to be out of sight', () => {
-    assert.equal(countsNow({ countMinimized: true }, false), true);
-    assert.equal(countsNow({ countMinimized: false }, false), false);
-    assert.equal(countsNow({ countMinimized: false }, true), true);
-    assert.equal(countsNow({ countMinimized: false }, null), true, 'unknown windows count, as before');
+test('timers run for visible windows and fall back to process tracking when window state is unavailable', () => {
+    assert.equal(countsNow(true), true);
+    assert.equal(countsNow(false), false, 'minimized or hidden to the tray');
+    assert.equal(countsNow(null), true, 'no window list on this desktop');
 });
-
-test('a countdown shows only while the app is on screen, or when its windows are unknown', () => {
-    assert.equal(showsCountdown(true), true);
-    assert.equal(showsCountdown(false), false, 'minimized or hidden to the tray');
-    assert.equal(showsCountdown(null), true, 'no window list on this desktop');
-});
-
-// ---- Countdown display ----
 
 test('notification countdowns announce each deadline once, and again when it moves', () => {
     const notes = [];
@@ -177,8 +163,8 @@ test('notification countdowns announce each deadline once, and again when it mov
 
 // ---- Daily limits ----
 
-test('a daily limit that leaves out minimized time does not count while the app is minimized', async () => {
-    const { paths, entry, config, open, cleanup } = fakeApp({ dailyLimitSeconds: 3600, countMinimized: false });
+test('daily limits stay frozen while minimized even for old rules that opted in', async () => {
+    const { paths, entry, config, open, cleanup } = fakeApp({ dailyLimitSeconds: 3600, countMinimized: true });
     try {
         open();
         await sleep(200);
@@ -190,6 +176,8 @@ test('a daily limit that leaves out minimized time does not count while the app 
         assert.equal(appUsageToday(paths, entry).usedSeconds, 0);
 
         windows.showing = true;
+        await monitor.check();
+        assert.equal(appUsageToday(paths, entry).usedSeconds, 0, 'paused time is not charged when restored');
         await sleep(1100);
         await monitor.check();
         assert.ok(appUsageToday(paths, entry).usedSeconds >= 1, 'counts again once restored');
@@ -228,7 +216,7 @@ test('an app whose rule minimizes stays running when its daily time is used up, 
 
 function monitor(paths, windows) {
     return new AppSessionMonitor({
-        paths, command: ['claritard'], popups, notify() {}, appearance: () => null, onChange() {}, windows, backstop: noBackstop,
+        paths, popups, notify() {}, appearance: () => null, onChange() {}, windows,
     });
 }
 
@@ -242,22 +230,31 @@ async function timedSession(paths, target, seconds, rule) {
     return session;
 }
 
-test('an auto-close that leaves out minimized time moves its deadline while the app is minimized', async () => {
+test('the compositor pauses and resumes an auto-close session with the same remaining time', async () => {
     const { paths, target, open, cleanup } = fakeApp({});
+    const windows = fakeWindows(true);
+    const timing = monitor(paths, windows);
+    let session;
     try {
         open();
-        const session = await timedSession(paths, target, 60, { countMinimized: false });
-        const deadline = session.deadline;
-        const windows = fakeWindows(false);
-        const timing = monitor(paths, windows);
-        const watching = timing.watch(session);
-        await sleep(2200);
-        assert.ok(session.deadline - deadline >= 1500, `moved ${session.deadline - deadline} ms`);
-        assert.ok(readAppSession(paths, session.id), 'still timed');
-        session.deadline = Date.now();
+        session = await timedSession(paths, target, 60, {});
+        timing.resume();
+        assert.equal(timing.status(session.identity).state, 'running');
+
+        windows.showing = false;
+        timing.windowsChanged();
+        await waitFor(() => timing.status(session.identity).state === 'paused');
+        const paused = readAppSession(paths, session.id);
+        assert.equal(paused.deadline, null);
+        await sleep(1200);
+        assert.equal(readAppSession(paths, session.id).remainingMs, paused.remainingMs);
+
         windows.showing = true;
-        await watching;
+        timing.windowsChanged();
+        await waitFor(() => timing.status(session.identity).state === 'running');
+        assert.ok(timing.status(session.identity).deadline - Date.now() > paused.remainingMs - 100);
     } finally {
+        if (session) timing.forget(session.identity);
         cleanup();
     }
 });
