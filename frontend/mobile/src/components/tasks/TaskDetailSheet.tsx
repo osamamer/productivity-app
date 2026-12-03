@@ -21,6 +21,8 @@ import { AppText } from '../ui/AppText';
 import { ChoiceChips } from '../ui/ChoiceChips';
 import { ModalSheet } from '../ui/ModalSheet';
 import { SilentPressable } from '../ui/SilentPressable';
+import { StrikeThroughText } from './StrikeThroughText';
+import { TaskCheckbox } from './TaskCheckbox';
 import { TaskWhenField } from './when/TaskWhenField';
 import { CalendarDestinationField } from '../calendar/CalendarControls';
 
@@ -436,10 +438,7 @@ export function TaskDetailSheet({ task, onClose, onUpdated, onDeleted, onDeleted
           accessibilityState={{ checked: completed }}
           onPress={() => setCompleted(value => !value)}
           style={({ pressed }) => [styles.completeToggle, pressed && styles.pressed]}>
-          <Ionicons
-            name={completed ? 'checkbox' : 'square-outline'}
-            size={23}
-            color={taskPriorityColor(importance)} />
+          <TaskCheckbox checked={completed} color={taskPriorityColor(importance)} size={20} />
         </SilentPressable>
         <AppInput
           ref={taskNameInputRef}
@@ -494,8 +493,10 @@ export function TaskDetailSheet({ task, onClose, onUpdated, onDeleted, onDeleted
               onLongPress={() => { if (subtask.taskId !== pendingSubtaskId) toggleSubtaskSelection(subtask.taskId); }}
               accessibilityHint={selectedSubtasks.length ? 'Tap to select or deselect.' : 'Tap to update completion. Hold to select multiple.'}
               style={({ pressed }) => [styles.subtaskRow, { borderColor: colors.border, backgroundColor: selectedSubtaskIds.includes(subtask.taskId) ? colors.accentSoft : colors.background }, pressed && styles.pressed]}>
-              <Ionicons name={selectedSubtaskIds.includes(subtask.taskId) ? 'checkmark-circle' : subtask.completed ? 'checkmark-circle' : 'ellipse-outline'} size={20} color={selectedSubtaskIds.includes(subtask.taskId) ? colors.accent : subtask.completed ? colors.success : colors.textMuted} />
-              <AppText variant="label" numberOfLines={2} style={[styles.subtaskName, styles.taskNameDirection, subtask.completed && styles.completed]}>{subtask.name}</AppText>
+              {selectedSubtaskIds.includes(subtask.taskId)
+                ? <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
+                : <TaskCheckbox round checked={subtask.completed} color={colors.success} uncheckedColor={colors.textMuted} />}
+              <StrikeThroughText variant="label" completed={subtask.completed} containerStyle={styles.subtaskName} style={styles.taskNameDirection}>{subtask.name}</StrikeThroughText>
             </SilentPressable>
           ))}
           {subtaskComposerOpen ? (

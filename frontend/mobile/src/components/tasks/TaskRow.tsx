@@ -11,6 +11,8 @@ import { api } from '@/services/api';
 import type { Task } from '@/types/models';
 import { AppText } from '../ui/AppText';
 import { SilentPressable } from '../ui/SilentPressable';
+import { StrikeThroughText } from './StrikeThroughText';
+import { TaskCheckbox } from './TaskCheckbox';
 import { DRAG_HOLD_DURATION_MS, useLongPressDrag } from './useLongPressDrag';
 
 /** Left inset of a task row; group headers use it so their chevron sits over task checkboxes. */
@@ -41,19 +43,10 @@ function TaskRowBody({ task, onToggle, onPress, onLongPress, onSelectionToggle, 
         accessibilityRole="checkbox"
         accessibilityState={{ checked: task.completed }}
         onPress={event => { event.stopPropagation(); onToggle(); }}>
-        <View
-          style={[
-            styles.checkbox,
-            { borderColor: taskPriorityColor(task.importance) },
-            task.completed && { backgroundColor: taskPriorityColor(task.importance) },
-          ]}>
-          {task.completed && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
-        </View>
+        <TaskCheckbox checked={task.completed} color={taskPriorityColor(task.importance)} />
       </SilentPressable>
       <View style={styles.copy}>
-        <AppText variant="label" style={task.completed ? styles.completed : undefined} numberOfLines={2}>
-          {task.name}
-        </AppText>
+        <StrikeThroughText variant="label" completed={task.completed}>{task.name}</StrikeThroughText>
         <AppText variant="caption" color="muted">
           {formatShortDate(task.scheduledPerformDateTime)}{formatTime(task.scheduledPerformDateTime) ? ` · ${formatTime(task.scheduledPerformDateTime)}` : ''}
         </AppText>
@@ -212,14 +205,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  checkbox: {
-    width: 18,
-    height: 18,
-    borderWidth: 1.75,
-    borderRadius: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   copy: { flex: 1, gap: 4 },
-  completed: { textDecorationLine: 'line-through', opacity: 0.52 },
 });

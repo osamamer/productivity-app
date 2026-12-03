@@ -4,11 +4,15 @@ import { AppState } from 'react-native';
 
 import { setAudioFeedbackEnabled } from '@/lib/audioFeedback';
 import { api } from '@/services/api';
+import { useCompletedTaskPreferences } from '@/hooks/useCompletedTaskPreferences';
 import { useAuth } from './AuthProvider';
 
 type PreferencesValue = {
   showCompletedTasks: boolean;
-  setShowCompletedTasks: (value: boolean) => void;
+  setShowCompletedTasks: (value: boolean) => Promise<void>;
+  /** With completed tasks hidden, whether Home also hides those done today. */
+  hideTodayCompletedTasks: boolean;
+  setHideTodayCompletedTasks: (value: boolean) => Promise<void>;
   showClosedMentalThreads: boolean;
   setShowClosedMentalThreads: (value: boolean) => void;
   showTodaySnapshot: boolean;
@@ -24,10 +28,6 @@ type PreferencesValue = {
 };
 
 const PreferencesContext = createContext<PreferencesValue | null>(null);
-
-function storageKey(userId: string | undefined): string {
-  return `solife.${userId ?? 'signed-out'}.show-completed-tasks`;
-}
 
 function soundEffectsStorageKey(userId: string | undefined): string {
   return `solife.${userId ?? 'signed-out'}.sound-effects`;
@@ -49,7 +49,9 @@ export function PreferencesProvider({ children }: PropsWithChildren) {
   const { user } = useAuth();
   const todaySnapshotKey = showTodaySnapshotStorageKey(user?.id);
   const todayEventsKey = showTodayEventsStorageKey(user?.id);
-  const [showCompletedTasks, setShowCompletedTasksState] = useState(true);
+  const completedTaskPreferences = useCompletedTaskPreferences(user?.id);
+  const { applyFromAccount, latestCompletedChange } = completedTaskPreferences;
+  const { showCompletedTasks, setShowCompletedTasks, hideTodayCompletedTasks, setHideTodayCompletedTasks } = completedTaskPreferences;
   const [showClosedMentalThreads, setShowClosedMentalThreadsState] = useState(false);
   const [showTodaySnapshot, setShowTodaySnapshotState] = useState(true);
   const [showTodayEvents, setShowTodayEventsState] = useState(true);
@@ -82,7 +84,9 @@ export function PreferencesProvider({ children }: PropsWithChildren) {
       const requestId = ++homeDayEndHourRequestIdRef.current;
       try {
         await homeDayEndHourSaveQueueRef.current;
+        const completedChange = latestCompletedChange();
         const preferences = await api.preferences.get();
+        if (active) applyFromAccount(preferences, completedChange);
         if (active && homeDayEndHourRequestIdRef.current === requestId) {
           const value = preferences.homeDayEndHour ?? 0;
           confirmedHomeDayEndHourRef.current = value;
@@ -103,7 +107,7 @@ export function PreferencesProvider({ children }: PropsWithChildren) {
       homeDayEndHourRequestIdRef.current += 1;
       subscription.remove();
     };
-  }, [user?.id]);
+  }, [applyFromAccount, latestCompletedChange, user?.id]);
 
   useEffect(() => {
     let active = true;
@@ -124,14 +128,6 @@ export function PreferencesProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     let active = true;
-    void AsyncStorage.getItem(storageKey(user?.id)).then(value => {
-      if (active) setShowCompletedTasksState(value === null || value !== 'false');
-    }).catch(cause => console.warn('Could not load mobile task preferences:', cause));
-    return () => { active = false; };
-  }, [user?.id]);
-
-  useEffect(() => {
-    let active = true;
     void AsyncStorage.getItem(showClosedMentalThreadsStorageKey(user?.id)).then(value => {
       if (active) setShowClosedMentalThreadsState(value === 'true');
     }).catch(cause => console.warn('Could not load mobile mental thread preferences:', cause));
@@ -148,13 +144,6 @@ export function PreferencesProvider({ children }: PropsWithChildren) {
       setAudioFeedbackEnabled(enabled);
     }).catch(cause => console.warn('Could not load mobile sound effects preference:', cause));
     return () => { active = false; };
-  }, [user?.id]);
-
-  const setShowCompletedTasks = useCallback((value: boolean) => {
-    setShowCompletedTasksState(value);
-    void AsyncStorage.setItem(storageKey(user?.id), String(value)).catch(cause => {
-      console.warn('Could not save mobile task preferences:', cause);
-    });
   }, [user?.id]);
 
   const setShowClosedMentalThreads = useCallback((value: boolean) => {
@@ -213,6 +202,8 @@ export function PreferencesProvider({ children }: PropsWithChildren) {
   const value = useMemo(() => ({
     showCompletedTasks,
     setShowCompletedTasks,
+    hideTodayCompletedTasks,
+    setHideTodayCompletedTasks,
     showClosedMentalThreads,
     setShowClosedMentalThreads,
     showTodaySnapshot,
@@ -226,7 +217,7 @@ export function PreferencesProvider({ children }: PropsWithChildren) {
     setHomeDayEndHour,
     soundEffectsEnabled,
     setSoundEffectsEnabled,
-  }), [homeDayEndHour, loadedHomeDayEndHourUserId, loadedHomeDisplayPreferencesKey, setHomeDayEndHour, setShowClosedMentalThreads, setShowCompletedTasks, setSoundEffectsEnabled, setShowTodayEvents, setShowTodaySnapshot, showClosedMentalThreads, showCompletedTasks, showTodayEvents, showTodaySnapshot, soundEffectsEnabled, todaySnapshotKey, user?.id]);
+  }), [homeDayEndHour, loadedHomeDayEndHourUserId, loadedHomeDisplayPreferencesKey, hideTodayCompletedTasks, setHideTodayCompletedTasks, setHomeDayEndHour, setShowClosedMentalThreads, setShowCompletedTasks, setSoundEffectsEnabled, setShowTodayEvents, setShowTodaySnapshot, showClosedMentalThreads, showCompletedTasks, showTodayEvents, showTodaySnapshot, soundEffectsEnabled, todaySnapshotKey, user?.id]);
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
 }
 

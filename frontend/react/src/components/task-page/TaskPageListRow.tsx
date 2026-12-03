@@ -1,7 +1,10 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { alpha, Box, Checkbox, TextField, Typography, useTheme } from '@mui/material';
+import { alpha, Box, TextField, Typography, useTheme } from '@mui/material';
 import { Task } from '../../types/Task';
 import { getTextOffsetAtPoint } from '../task/taskTextCaret';
+import { StrikeThroughText } from '../task/StrikeThroughText';
+import { TaskCheckbox } from '../task/TaskCheckbox';
+import { STRIKE_DURATION_MS } from '../task/taskCompletionMotion';
 
 type TaskPageListRowProps = {
     task: Task;
@@ -150,8 +153,7 @@ export const TaskPageListRow = React.memo(function TaskPageListRow({
             }}
         >
             <Box sx={{ display: 'flex', alignItems: 'center', py: 0.75, px: 0.5 }}>
-                <Checkbox
-                    size="small"
+                <TaskCheckbox
                     checked={task.completed}
                     onChange={event => onToggle(task.taskId, event.currentTarget.parentElement ?? event.currentTarget)}
                     sx={{ color, '&.Mui-checked': { color }, mr: 0.5 }}
@@ -203,12 +205,12 @@ export const TaskPageListRow = React.memo(function TaskPageListRow({
                                 lineHeight: 1.5,
                                 whiteSpace: 'pre-wrap',
                                 color: task.completed ? 'text.disabled' : 'text.primary',
-                                textDecoration: task.completed ? 'line-through' : 'none',
+                                transition: `color ${STRIKE_DURATION_MS}ms`,
                                 visibility: editing ? 'hidden' : 'visible',
                                 textAlign: 'left',
                             }}
                         >
-                            {localName}
+                            <StrikeThroughText completed={task.completed}>{localName}</StrikeThroughText>
                         </Typography>
                     </Box>
                     {editing && (

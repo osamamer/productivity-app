@@ -332,6 +332,8 @@ export type NotificationType =
   | 'MEDITATION_COMPLETED';
 
 export interface UserPreferences {
+  showCompletedHomeTasks?: boolean | null;
+  excludeTodayCompletedTasks?: boolean | null;
   homeDayEndHour: number;
   includeUnloggedNumericDaysAsZero: boolean;
   checkupNotificationsEnabled: boolean;

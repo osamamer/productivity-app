@@ -2,9 +2,12 @@ import { createContext, PropsWithChildren, useCallback, useContext, useEffect, u
 import { AppState } from 'react-native';
 
 import { keepUnchanged } from '../../../shared/keepUnchanged';
+import { useSettlingCompletions } from '@/hooks/useSettlingCompletions';
+import { playAudioFeedback } from '@/lib/audioFeedback';
 import { displayDayDate, displayDayTailDate, localDate, nextDisplayDayBoundary, taskDateBucket } from '@/lib/date';
 import { reportError } from '@/lib/errors';
 import { animateLayout } from '@/lib/motion';
+import { PendingCompletions } from '@/lib/pendingCompletions';
 import { subscribeToResourceInvalidation } from '@/lib/resourceInvalidation';
 import { api, TASK_PAGE_BATCH_SIZE } from '@/services/api';
 import type { Task, TaskGroup } from '@/types/models';
@@ -30,6 +33,12 @@ type TaskWorkspaceValue = {
   addTask: (task: Task) => void;
   updateTask: (task: Task) => void;
   removeTask: (taskId: string) => void;
+  /** Just-completed tasks that keep their place while their animation plays. */
+  heldTaskIds: ReadonlySet<string>;
+  /** Shows the change and plays its sound at once, then saves; a failed save is undone and rethrown. */
+  setTasksCompleted: (taskIds: string[], completed: boolean) => Promise<void>;
+  /** Like `setTasksCompleted`, for the opposite of the task's current state. */
+  toggleTaskCompletion: (taskId: string) => Promise<void>;
   moveTask: (taskId: string, direction: 'up' | 'down') => Promise<void>;
   reorderTasks: (taskIds: string[]) => Promise<void>;
   moveTasksToToday: (taskIds: string[]) => Promise<void>;
@@ -109,6 +118,9 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
   const futureRequestRef = useRef<Promise<void> | null>(null);
   const pastRequestRef = useRef<Promise<void> | null>(null);
   const reorderVersionRef = useRef(0);
+  const { heldTaskIds, holdCompleted } = useSettlingCompletions();
+  const pendingCompletionsRef = useRef(new PendingCompletions());
+  const completionSavesRef = useRef(new Map<string, { latest: number; queue: Promise<void>; confirmed: boolean }>());
   const reorderSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
@@ -148,7 +160,7 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
       setError(null);
       try {
         const tailDate = displayDayTailDate(displayDayKey, homeDayEndHour);
-        const [today, calendarToday, future, past, futureProbe, pastProbe, undated, taskGroups] = await Promise.all([
+        const [today, calendarToday, future, past, futureProbe, pastProbe, undated, taskGroups, unfinishedPast] = await Promise.all([
           api.tasks.forDate(displayDayKey),
           // The calendar date after midnight, or before midnight the next morning's tasks before the day ends.
           displayDayKey !== localDate() ? api.tasks.today()
@@ -159,13 +171,12 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
           api.tasks.past(1, TASK_PAGE_BATCH_SIZE, completedFilter),
           api.tasks.undated(),
           includeGroups ? api.taskGroups.all() : Promise.resolve(null),
+          // Home lists only unfinished leftovers, which a page full of done tasks would push out.
+          showCompletedTasks ? api.tasks.past(TASK_PAGE_BATCH_SIZE, 0, false) : Promise.resolve([] as Task[]),
         ]);
         if (queryVersion !== taskPageQueryVersionRef.current) return;
-        const tasks = appendUniqueTasks(
-          appendUniqueTasks(appendUniqueTasks(appendUniqueTasks(today, calendarToday), future), past),
-          undated,
-        );
-        setAllTasks(current => keepUnchanged(current, tasks));
+        const tasks = [calendarToday, future, past, unfinishedPast, undated].reduce(appendUniqueTasks, today);
+        setAllTasks(current => keepUnchanged(current, pendingCompletionsRef.current.applyTo(tasks, queryVersion)));
         if (taskGroups) setGroups(current => keepUnchanged(current, usableGroups(taskGroups, tasks)));
         futureOffsetRef.current = future.length;
         pastOffsetRef.current = past.length;
@@ -201,6 +212,7 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
     if (!isAuthenticated) {
       const resetTimer = setTimeout(() => {
         taskPageQueryVersionRef.current += 1;
+        pendingCompletionsRef.current.clear();
         loadedAtRef.current = 0;
         loadedCompletedFilterRef.current = null;
         loadedDisplayDayKeyRef.current = null;
@@ -265,7 +277,7 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
             : await api.tasks.past(1, offset + TASK_PAGE_BATCH_SIZE, completedFilter)
           : [];
         if (queryVersion !== taskPageQueryVersionRef.current) return;
-        setAllTasks(previous => appendUniqueTasks(previous, results));
+        setAllTasks(previous => appendUniqueTasks(previous, pendingCompletionsRef.current.applyTo(results, queryVersion)));
         offsetReference.current = offset + results.length;
         const hasMore = results.length === TASK_PAGE_BATCH_SIZE && probe.length > 0;
         if (period === 'FUTURE') setHasMoreFutureTasks(hasMore);
@@ -305,6 +317,71 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
       .map(group => ({ ...group, taskIds: group.taskIds.filter(id => id !== taskId) }))));
   }, []);
 
+  /** A reply to another change can predate a completion that is still being saved. */
+  const withPendingCompletions = useCallback((tasks: Task[]) => pendingCompletionsRef.current.applyTo(tasks, 0), []);
+
+  const setCompletedLocally = useCallback((completedById: ReadonlyMap<string, boolean>) => {
+    const apply = (tasks: Task[]) => tasks.map(task => {
+      const completed = completedById.get(task.taskId);
+      return completed === undefined || completed === task.completed ? task : { ...task, completed };
+    });
+    // The next tap reads this, and can come before React re-renders.
+    allTasksRef.current = apply(allTasksRef.current);
+    setAllTasks(apply);
+  }, []);
+
+  const saveCompletion = useCallback(async (taskId: string, completed: boolean, previous: boolean) => {
+    const saves = completionSavesRef.current;
+    const state = saves.get(taskId) ?? { latest: 0, queue: Promise.resolve(), confirmed: previous };
+    saves.set(taskId, state);
+    const request = ++state.latest;
+    pendingCompletionsRef.current.start(taskId, completed);
+    // Taps on one task are saved in order, so the last one is what the server keeps.
+    const save = state.queue.then(() => api.tasks.update(taskId, { completed }));
+    state.queue = save.then(() => undefined, () => undefined);
+    try {
+      const updated = await save;
+      state.confirmed = updated.completed;
+      if (request !== state.latest) return;
+      pendingCompletionsRef.current.saved(taskId, taskPageQueryVersionRef.current);
+      setAllTasks(current => current.map(task => task.taskId === taskId
+        ? { ...task, completed: updated.completed, completionDateTime: updated.completionDateTime }
+        : task));
+    } catch (cause) {
+      if (request === state.latest) {
+        pendingCompletionsRef.current.discard(taskId);
+        animateLayout();
+        setCompletedLocally(new Map([[taskId, state.confirmed]]));
+      }
+      throw cause;
+    } finally {
+      if (request === state.latest) saves.delete(taskId);
+    }
+  }, [setCompletedLocally]);
+
+  const setTasksCompleted = useCallback(async (taskIds: string[], completed: boolean) => {
+    const ids = new Set(taskIds);
+    const changedIds = allTasksRef.current
+      .filter(task => ids.has(task.taskId) && task.completed !== completed)
+      .map(task => task.taskId);
+    if (changedIds.length === 0) return;
+    if (completed) {
+      holdCompleted(changedIds);
+      playAudioFeedback('taskCompleted');
+    } else {
+      animateLayout();
+    }
+    setCompletedLocally(new Map(changedIds.map(taskId => [taskId, completed])));
+    const results = await Promise.allSettled(changedIds.map(taskId => saveCompletion(taskId, completed, !completed)));
+    const failure = results.find(result => result.status === 'rejected');
+    if (failure) throw failure.reason;
+  }, [holdCompleted, saveCompletion, setCompletedLocally]);
+
+  const toggleTaskCompletion = useCallback(async (taskId: string) => {
+    const task = allTasksRef.current.find(candidate => candidate.taskId === taskId);
+    if (task) await setTasksCompleted([taskId], !task.completed);
+  }, [setTasksCompleted]);
+
   const moveTask = useCallback(async (taskId: string, direction: 'up' | 'down') => {
     const current = allTasks.filter(task => !task.parentId);
     const index = current.findIndex(task => task.taskId === taskId);
@@ -320,14 +397,14 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
       return newIndex === -1 ? task : { ...task, displayOrder: newIndex };
     }));
     try {
-      const saved = await api.tasks.reorder(reorderedIds);
+      const saved = withPendingCompletions(await api.tasks.reorder(reorderedIds));
       setAllTasks(previous => previous.map(task => saved.find(item => item.taskId === task.taskId) ?? task));
     } catch (cause) {
       console.error('Could not move mobile task:', cause);
       await load(true);
       throw cause;
     }
-  }, [allTasks, load]);
+  }, [allTasks, load, withPendingCompletions]);
 
   const reorderTasks = useCallback(async (taskIds: string[]) => {
     const reorderedIds = [...new Set(taskIds)];
@@ -353,7 +430,7 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
       .then(() => api.tasks.reorder(reorderedIds));
     reorderSaveQueueRef.current = save.then(() => undefined, () => undefined);
     try {
-      const saved = await save;
+      const saved = withPendingCompletions(await save);
       if (reorderVersion !== reorderVersionRef.current) return;
       setAllTasks(previous => previous.map(task => saved.find(item => item.taskId === task.taskId) ?? task));
     } catch (cause) {
@@ -361,7 +438,7 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
       if (reorderVersion === reorderVersionRef.current) await load(true);
       throw cause;
     }
-  }, [load]);
+  }, [load, withPendingCompletions]);
 
   const persistDateUpdates = useCallback(async (updates: TaskDateUpdate[], taskIdsToAppend: string[]) => {
     animateLayout();
@@ -379,7 +456,7 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
 
       if (taskIdsToAppend.length > 0) {
         const orderedIds = orderWithTasksAtEndOfToday(allTasks, taskIdsToAppend, displayDayKey, homeDayEndHour);
-        const reordered = await api.tasks.reorder(orderedIds);
+        const reordered = withPendingCompletions(await api.tasks.reorder(orderedIds));
         const reorderedById = new Map(reordered.map(task => [task.taskId, task]));
         setAllTasks(previous => previous.map(task => reorderedById.get(task.taskId) ?? task));
       }
@@ -388,7 +465,7 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
       await load(true);
       throw cause;
     }
-  }, [allTasks, displayDayKey, homeDayEndHour, load]);
+  }, [allTasks, displayDayKey, homeDayEndHour, load, withPendingCompletions]);
 
   const moveTasksToToday = useCallback(async (taskIds: string[]) => {
     const now = new Date();
@@ -484,6 +561,9 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
       addTask,
       updateTask,
       removeTask,
+      heldTaskIds,
+      setTasksCompleted,
+      toggleTaskCompletion,
       moveTask,
       reorderTasks,
       moveTasksToToday,
@@ -493,7 +573,7 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
       replaceGroupTasks,
       deleteGroup,
     };
-  }, [addTask, allTasks, createGroup, deleteGroup, displayDayKey, error, homeDayEndHour, groups, hasMoreFutureTasks, hasMorePastTasks, loadMoreFutureTasks, loadMorePastTasks, loading, moveTask, moveTasksToDate, moveTasksToToday, ready, refresh, removeTask, renameGroup, reorderTasks, replaceGroupTasks, updateTask]);
+  }, [addTask, allTasks, createGroup, deleteGroup, displayDayKey, error, homeDayEndHour, groups, hasMoreFutureTasks, hasMorePastTasks, heldTaskIds, loadMoreFutureTasks, loadMorePastTasks, loading, moveTask, moveTasksToDate, moveTasksToToday, ready, refresh, removeTask, renameGroup, reorderTasks, replaceGroupTasks, setTasksCompleted, toggleTaskCompletion, updateTask]);
 
   return <TaskWorkspaceContext.Provider value={value}>{children}</TaskWorkspaceContext.Provider>;
 }

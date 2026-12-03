@@ -1,5 +1,8 @@
-import { Box, Checkbox, TextField, Typography } from '@mui/material';
+import { Box, TextField, Typography } from '@mui/material';
 import { useState, type KeyboardEvent } from 'react';
+import { StrikeThroughText } from '../task/StrikeThroughText';
+import { TaskCheckbox } from '../task/TaskCheckbox';
+import { STRIKE_DURATION_MS } from '../task/taskCompletionMotion';
 import { taskService } from '../../services/api/taskService';
 import type { Task } from '../../types/Task';
 
@@ -13,6 +16,15 @@ interface Props {
 export function CheckpointTasks({ checkpointId, tasks, onChanged }: Props) {
     const [name, setName] = useState('');
     const [error, setError] = useState<string | null>(null);
+    /** What the user last ticked, shown until a refetch brings the task itself up to date. */
+    const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+    const isCompleted = (task: Task) => toggled.get(task.taskId) ?? task.completed;
+    const [shownTasks, setShownTasks] = useState(tasks);
+    if (shownTasks !== tasks) {
+        setShownTasks(tasks);
+        const completedById = new Map(tasks.map(task => [task.taskId, task.completed]));
+        setToggled(new Map([...toggled].filter(([taskId, completed]) => completedById.get(taskId) === !completed)));
+    }
 
     const add = async (event: KeyboardEvent) => {
         if (event.key !== 'Enter') return;
@@ -32,11 +44,14 @@ export function CheckpointTasks({ checkpointId, tasks, onChanged }: Props) {
     };
 
     const toggle = async (task: Task) => {
+        const completed = !isCompleted(task);
+        setToggled(previous => new Map(previous).set(task.taskId, completed));
         try {
-            await taskService.toggleTaskCompletion(task.taskId, !task.completed);
+            await taskService.toggleTaskCompletion(task.taskId, completed);
             onChanged();
         } catch (toggleError) {
             console.error('Could not update the task:', toggleError);
+            setToggled(previous => new Map(previous).set(task.taskId, !completed));
             setError('Could not update the task.');
         }
     };
@@ -45,9 +60,9 @@ export function CheckpointTasks({ checkpointId, tasks, onChanged }: Props) {
         <Box sx={{ pl: 1 }}>
             {tasks.map(task => (
                 <Box key={task.taskId} sx={{ display: 'flex', alignItems: 'center' }}>
-                    <Checkbox size="small" checked={task.completed} onChange={() => toggle(task)} inputProps={{ 'aria-label': `Done: ${task.name}` }} />
-                    <Typography variant="body2" sx={{ textDecoration: task.completed ? 'line-through' : 'none', color: task.completed ? 'text.secondary' : 'text.primary' }}>
-                        {task.name}
+                    <TaskCheckbox checked={isCompleted(task)} onChange={() => toggle(task)} inputProps={{ 'aria-label': `Done: ${task.name}` }} />
+                    <Typography variant="body2" sx={{ transition: `color ${STRIKE_DURATION_MS}ms`, color: isCompleted(task) ? 'text.secondary' : 'text.primary' }}>
+                        <StrikeThroughText completed={isCompleted(task)}>{task.name}</StrikeThroughText>
                     </Typography>
                 </Box>
             ))}

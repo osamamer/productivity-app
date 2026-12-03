@@ -19,7 +19,6 @@ import { SilentPressable } from '@/components/ui/SilentPressable';
 import { EmptyView, ErrorView, LoadingView } from '@/components/ui/StateView';
 import { reportError } from '@/lib/errors';
 import { compareMostRecentFirst, compareNearestFirst } from '@/lib/taskSchedulingOrder';
-import { playAudioFeedback } from '@/lib/audioFeedback';
 import { animateLayout } from '@/lib/motion';
 import { useAppPopup } from '@/providers/PopupProvider';
 import { usePreferences } from '@/providers/PreferencesProvider';
@@ -94,6 +93,9 @@ export default function TasksScreen() {
     addTask,
     updateTask: updateWorkspaceTask,
     removeTask: removeWorkspaceTask,
+    heldTaskIds,
+    setTasksCompleted,
+    toggleTaskCompletion,
     moveTask,
     moveTasksToToday,
     moveTasksToDate,
@@ -137,14 +139,15 @@ export default function TasksScreen() {
   }
 
   const sectionTasks = useMemo(() => {
-    const visible = (tasks: Task[]) => tasks.filter(task => !task.parentId && (showCompletedTasks || !task.completed));
+    const visible = (tasks: Task[]) => tasks.filter(task => !task.parentId
+      && (showCompletedTasks || !task.completed || heldTaskIds.has(task.taskId)));
     return {
       today: visible(todayTasks),
       comingUp: visible(futureTasks).sort(compareNearestFirst),
       leftovers: visible(pastTasks).sort(compareMostRecentFirst),
       undated: visible(undatedTasks),
     } satisfies Record<TaskSectionName, Task[]>;
-  }, [futureTasks, pastTasks, showCompletedTasks, todayTasks, undatedTasks]);
+  }, [futureTasks, heldTaskIds, pastTasks, showCompletedTasks, todayTasks, undatedTasks]);
 
   const sectionsToRender: TaskSectionName[] = filter === 'today'
     ? ['today']
@@ -201,19 +204,10 @@ export default function TasksScreen() {
     setSelected(updated);
   }
 
-  function updateList(updated: Task) {
-    updateWorkspaceTask(updated);
-  }
-
   async function toggle(task: Task) {
-    const optimistic = { ...task, completed: !task.completed };
-    updateList(optimistic);
     try {
-      const updated = await api.tasks.update(task.taskId, { completed: optimistic.completed });
-      updateList(updated);
-      if (optimistic.completed) playAudioFeedback('taskCompleted');
+      await toggleTaskCompletion(task.taskId);
     } catch (cause) {
-      updateList(task);
       void showError('Could not update task', reportError('Could not update task', cause));
     }
   }
@@ -247,10 +241,9 @@ export default function TasksScreen() {
       if (action === 'move-to-today') {
         await moveTasksToToday(selectedTasks.map(task => task.taskId));
       } else {
-        const tasksToComplete = selectedTasks.filter(task => !task.completed);
-        const updated = await Promise.all(selectedTasks.map(task => api.tasks.update(task.taskId, { completed: true })));
-        updated.forEach(updateList);
-        if (tasksToComplete.length > 0) playAudioFeedback('taskCompleted');
+        const save = setTasksCompleted(selectedTasks.map(task => task.taskId), true);
+        clearSelection();
+        await save;
       }
       clearSelection();
     } catch (cause) {

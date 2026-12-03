@@ -1,6 +1,7 @@
 import { isNormalCalendarEvent } from '../../../../shared/calendarEventKind';
-import { compareHomeTaskListItems, compareHomeTasks, orderHomeSchedule } from '../../../../shared/homeTaskOrdering';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { compareHomeTaskListItems, orderHomeSchedule } from '../../../../shared/homeTaskOrdering';
+import { COMPLETION_SETTLE_MS, settlingTaskIds, showSettlingAsDone, standInsForSettling } from '../../../../shared/settlingCompletions';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, unstable_batchedUpdates, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
@@ -25,7 +26,6 @@ import { Screen } from '@/components/ui/Screen';
 import { SilentPressable } from '@/components/ui/SilentPressable';
 import { formatCalendarTime, localDate } from '@/lib/date';
 import { datesCoveredByOccurrence, expandCalendarEvent, type CalendarEventOccurrence } from '@/lib/calendarRecurrence';
-import { playAudioFeedback } from '@/lib/audioFeedback';
 import { reportError } from '@/lib/errors';
 import { animateLayout } from '@/lib/motion';
 import { useAsyncData } from '@/hooks/useAsyncData';
@@ -358,6 +358,8 @@ export default function TodayScreen() {
     addTask,
     updateTask: updateTaskInWorkspace,
     removeTask: removeTaskFromWorkspace,
+    heldTaskIds,
+    setTasksCompleted,
     refresh: refreshTasks,
     moveTasksToDate,
     reorderTasks,
@@ -365,6 +367,7 @@ export default function TodayScreen() {
   } = useTaskWorkspace();
   const {
     showCompletedTasks,
+    hideTodayCompletedTasks,
     showTodaySnapshot,
     showTodayEvents,
     homeDisplayPreferencesReady,
@@ -393,6 +396,10 @@ export default function TodayScreen() {
   const dragSourceRef = useRef<DragSource | null>(null);
   const groupRefs = useRef(new Map<string, View>());
   const dragTargetRef = useRef<DragTarget>({ itemKey: null, edge: null, groupId: null });
+
+  // Reordering after a save must start from the tasks as they are by then.
+  const latestRef = useRef({ allTasks, groups, todayTasks });
+  useEffect(() => { latestRef.current = { allTasks, groups, todayTasks }; }, [allTasks, groups, todayTasks]);
 
   useFocusEffect(useCallback(() => {
     const refreshInterval = setInterval(() => void revalidateSnapshot(), 30_000);
@@ -672,39 +679,36 @@ export default function TodayScreen() {
     else taskRowRefs.current.delete(taskId);
   }, []);
 
-  async function performBulkCompletion(completed: boolean) {
-    if (bulkActionLoading || selectedTasks.length === 0) return;
-    const tasksToComplete = selectedTasks.filter(task => !task.completed);
-    const currentTaskOrder = allTasks.filter(task => !task.parentId).map(task => task.taskId);
-    const homeTaskIds = new Set(todayTasks.filter(task => !task.parentId).map(task => task.taskId));
+  async function changeCompletion(taskIds: string[], completed: boolean) {
+    // The saved order changes only once the rows are free to move.
+    const settled = new Promise(resolve => setTimeout(resolve, completed ? COMPLETION_SETTLE_MS : 0));
+    await Promise.all([setTasksCompleted(taskIds, completed), settled]);
+    const { allTasks: tasks, groups: currentGroups, todayTasks: today } = latestRef.current;
+    const unchangedSince = new Set(tasks.filter(task => task.completed === completed).map(task => task.taskId));
+    const currentTaskOrder = tasks.filter(task => !task.parentId).map(task => task.taskId);
     const nextTaskOrder = reorderTaskIdsForCompletionChanges(
       currentTaskOrder,
-      selectedTasks.map(task => ({ taskId: task.taskId, completed })),
-      allTasks,
-      groups,
-      homeTaskIds,
+      taskIds.filter(taskId => unchangedSince.has(taskId)).map(taskId => ({ taskId, completed })),
+      tasks,
+      currentGroups,
+      new Set(today.filter(task => !task.parentId).map(task => task.taskId)),
     );
-    setBulkActionLoading(true);
+    if (nextTaskOrder.every((taskId, index) => taskId === currentTaskOrder[index])) return;
     try {
-      const updated = await Promise.all(selectedTasks.map(task => api.tasks.update(task.taskId, { completed })));
-      updated.forEach(updateTask);
-      if (nextTaskOrder.some((taskId, index) => taskId !== currentTaskOrder[index])) {
-        try {
-          await reorderTasks(nextTaskOrder);
-        } catch (cause) {
-          await refreshTasks();
-          clearSelection();
-          void showError('Could not reorder tasks', reportError('Could not reorder tasks', cause));
-          return;
-        }
-      }
-      if (completed && tasksToComplete.length > 0) playAudioFeedback('taskCompleted');
-      clearSelection();
+      await reorderTasks(nextTaskOrder);
     } catch (cause) {
-      await refreshTasks();
+      void showError('Could not reorder tasks', reportError('Could not reorder tasks', cause));
+    }
+  }
+
+  async function performBulkCompletion(completed: boolean) {
+    if (bulkActionLoading || selectedTasks.length === 0) return;
+    const taskIds = selectedTasks.map(task => task.taskId);
+    clearSelection();
+    try {
+      await changeCompletion(taskIds, completed);
+    } catch (cause) {
       void showError('Could not update tasks', reportError('Could not update tasks', cause));
-    } finally {
-      setBulkActionLoading(false);
     }
   }
 
@@ -737,57 +741,27 @@ export default function TodayScreen() {
   }
 
   async function toggle(task: Task) {
-    const optimistic = { ...task, completed: !task.completed };
-    const currentTaskOrder = allTasks.filter(candidate => !candidate.parentId).map(candidate => candidate.taskId);
-    const homeTaskIds = new Set(todayTasks.filter(candidate => !candidate.parentId).map(candidate => candidate.taskId));
-    const nextTaskOrder = reorderTaskIdsForCompletion(
-      currentTaskOrder,
-      task.taskId,
-      optimistic.completed,
-      allTasks,
-      groups,
-      homeTaskIds,
-    );
-    const orderChanged = nextTaskOrder.some((taskId, index) => taskId !== currentTaskOrder[index]);
-    updateTask(optimistic);
-    const reorderPromise = orderChanged ? reorderTasks(nextTaskOrder) : null;
     try {
-      const updated = await api.tasks.update(task.taskId, { completed: optimistic.completed });
-      updateTask(updated);
-      if (reorderPromise) {
-        try {
-          await reorderPromise;
-        } catch (cause) {
-          void showError('Could not reorder tasks', reportError('Could not reorder tasks', cause));
-          return;
-        }
-      }
-      if (optimistic.completed) playAudioFeedback('taskCompleted');
+      await changeCompletion([task.taskId], !task.completed);
     } catch (cause) {
-      if (reorderPromise) {
-        const orderResult = await Promise.allSettled([reorderPromise]);
-        if (orderResult[0].status === 'fulfilled') {
-          try {
-            await reorderTasks(currentTaskOrder);
-          } catch {
-            await refreshTasks();
-          }
-        }
-      }
-      updateTask(task);
       void showError('Could not update task', reportError('Could not update task', cause));
     }
   }
 
-  const homeSchedule = useMemo(() => orderHomeSchedule(todayTasks), [todayTasks]);
-  const listItems = buildTaskListItems(
-    homeSchedule.filter(task => !task.parentId && (showCompletedTasks || !task.completed)),
+  const showCompletedToday = showCompletedTasks || !hideTodayCompletedTasks;
+  const settlingToday = settlingTaskIds(todayTasks, heldTaskIds);
+  const homeSchedule = useMemo(
+    () => orderHomeSchedule(standInsForSettling(todayTasks, settlingTaskIds(todayTasks, heldTaskIds))),
+    [heldTaskIds, todayTasks],
+  );
+  const listItems = showSettlingAsDone(buildTaskListItems(
+    homeSchedule.filter(task => !task.parentId && (showCompletedToday || !task.completed)),
     groups,
     homeSchedule,
-  );
+  ), settlingToday);
+  // Like the web, done tasks from earlier days are not leftovers.
   const leftoverTasks = useMemo(() => pastTasks
-    .filter(task => !task.parentId && (showCompletedTasks || !task.completed))
-    .sort(compareHomeTasks), [pastTasks, showCompletedTasks]);
+    .filter(task => !task.parentId && (!task.completed || heldTaskIds.has(task.taskId))), [heldTaskIds, pastTasks]);
   const loadMoreLeftovers = async () => {
     if (loadingMoreLeftovers) return;
     setLoadingMoreLeftovers(true);
@@ -800,7 +774,7 @@ export default function TodayScreen() {
     }
   };
   const groupableTodayTasks = todayTasks.filter(
-    task => !task.parentId && !task.mentalThreadId && (showCompletedTasks || !task.completed),
+    task => !task.parentId && !task.mentalThreadId && (showCompletedToday || !task.completed),
   );
   const selectionActive = selectedTaskIds.length > 0 || selectedGroupIds.length > 0;
   const draggedTaskId = dragSource?.kind === 'task' ? dragSource.id : null;

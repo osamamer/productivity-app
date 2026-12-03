@@ -61,6 +61,8 @@ export default function SettingsScreen() {
   const {
     showCompletedTasks,
     setShowCompletedTasks,
+    hideTodayCompletedTasks,
+    setHideTodayCompletedTasks,
     showClosedMentalThreads,
     setShowClosedMentalThreads,
     showTodaySnapshot,
@@ -177,6 +179,12 @@ export default function SettingsScreen() {
     if (await confirm('Sign out?', 'You can sign back in at any time.', 'Sign out')) await logout();
   }
 
+  function saveCompletedTaskSetting(save: Promise<void>) {
+    void save.catch(cause => {
+      void showError('Could not save setting', reportError('Could not save completed task setting', cause));
+    });
+  }
+
   return (
     <Screen back>
       <Card style={styles.section}>
@@ -207,7 +215,13 @@ export default function SettingsScreen() {
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <SettingRow label="Count unlogged days as zero" detail="Include empty days when calculating numeric averages." value={resource.data?.includeUnloggedNumericDaysAsZero ?? false} disabled={!resource.data} onChange={value => void updatePreference('includeUnloggedNumericDaysAsZero', value)} />
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
-        <SettingRow label="Show completed tasks" detail="Keep completed tasks visible on Today and Tasks." value={showCompletedTasks} onChange={setShowCompletedTasks} />
+        <SettingRow label="Hide completed tasks" detail="Hide completed tasks on the Tasks page. Calendar uses its own status filter." value={!showCompletedTasks} onChange={value => saveCompletedTaskSetting(setShowCompletedTasks(!value))} />
+        {!showCompletedTasks && (
+          <>
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            <SettingRow label="Hide today’s completed tasks in Home page" detail="Also hide completed tasks scheduled for today from the Home page." value={hideTodayCompletedTasks} onChange={value => saveCompletedTaskSetting(setHideTodayCompletedTasks(value))} />
+          </>
+        )}
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <SettingRow label="Show closed threads" detail="Keep closed threads visible in the mental threads list." value={showClosedMentalThreads} onChange={setShowClosedMentalThreads} />
       </Card>

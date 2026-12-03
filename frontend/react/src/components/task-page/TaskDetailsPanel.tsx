@@ -46,6 +46,9 @@ import {
     recurrenceDraftFromSeries,
     repeatRuleFromDraft,
 } from '../../services/utils/taskRecurrenceDraft';
+import { StrikeThroughText } from '../task/StrikeThroughText';
+import { TaskCheckbox } from '../task/TaskCheckbox';
+import { STRIKE_DURATION_MS } from '../task/taskCompletionMotion';
 
 type TaskDetailsPanelProps = {
     task: Task;
@@ -369,8 +372,7 @@ const SubtaskList = React.memo(function SubtaskList({
                             '&:hover': { backgroundColor: 'action.hover' },
                         }, selection.rowSx(index)].flat()}
                     >
-                        <Checkbox
-                            size="small"
+                        <TaskCheckbox
                             checked={subtask.completed}
                             onChange={() => void onToggle(subtask)}
                             sx={{ p: 0.5, mr: 0.75 }}
@@ -1138,8 +1140,7 @@ export const TaskDetailsPanel = React.memo(function TaskDetailsPanel({
             </Box>
 
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 3, minWidth: 0 }}>
-                <Checkbox
-                    size="small"
+                <TaskCheckbox
                     checked={task.completed}
                     onChange={() => onToggleCompletion(task.taskId)}
                     sx={{
@@ -1223,11 +1224,11 @@ export const TaskDetailsPanel = React.memo(function TaskDetailsPanel({
                                 wordBreak: 'break-word',
                                 whiteSpace: 'normal',
                                 color: task.completed ? 'text.disabled' : 'text.primary',
-                                textDecoration: task.completed ? 'line-through' : 'none',
+                                transition: `color ${STRIKE_DURATION_MS}ms`,
                                 cursor: 'text',
                             }}
                         >
-                            {localTaskName}
+                            <StrikeThroughText completed={task.completed}>{localTaskName}</StrikeThroughText>
                         </Typography>
                     )}
                 </Box>

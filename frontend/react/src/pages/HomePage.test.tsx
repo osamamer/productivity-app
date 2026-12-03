@@ -72,6 +72,22 @@ describe('Home (labor)', () => {
         await waitFor(() => expect(backend.tasks.find(task => task.name === 'Write report')?.completed).toBe(false));
     });
 
+    it('marks a task done at once, and only then hides it when done tasks are hidden', async () => {
+        const user = userEvent.setup();
+        await renderHome({ tasks: [todayTask('Write report'), todayTask('Call mum')] });
+        const checkbox = await screen.findByRole('checkbox', { name: 'Complete task Write report' });
+        const { updateRuntimeUserPreferences } = await import('../services/userPreferenceStore');
+        updateRuntimeUserPreferences({ showCompletedHomeTasks: false, excludeTodayCompletedTasks: true });
+        server.use(http.patch(`${API}/api/v1/tasks/:taskId`, () => new Promise<never>(() => undefined)));
+
+        await user.click(checkbox);
+
+        expect(screen.getByText('Write report')).toHaveAttribute('data-struck', 'true');
+        expect(checkbox).toBeChecked();
+        await waitFor(() => expect(screen.queryByText('Write report')).not.toBeInTheDocument(), { timeout: 2000 });
+        expect(screen.getByText('Call mum')).toBeInTheDocument();
+    });
+
     it('asks before deleting a task, then deletes it and can restore it', async () => {
         const user = userEvent.setup();
         const backend = await renderHome({ tasks: [todayTask('Write report'), todayTask('Stretch')] });

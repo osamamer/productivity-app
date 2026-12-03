@@ -43,7 +43,7 @@ export function ThreadTasksSection({
     onUpdate,
     onDelete,
 }: ThreadTasksSectionProps) {
-    const [pendingTaskId, setPendingTaskId] = useState<string | null>(null);
+    const pendingTaskIdsRef = useRef(new Set<string>());
     const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
     const [deleteRequest, setDeleteRequest] = useState<{ task: Task; anchorEl: HTMLElement } | null>(null);
     const [deleteSubmitting, setDeleteSubmitting] = useState(false);
@@ -63,15 +63,15 @@ export function ThreadTasksSection({
     };
 
     const handleToggle = async (task: Task) => {
-        if (readOnly || pendingTaskId) return;
-        setPendingTaskId(task.taskId);
+        if (readOnly || pendingTaskIdsRef.current.has(task.taskId)) return;
+        pendingTaskIdsRef.current.add(task.taskId);
         setError(null);
         try {
             await onToggle(task);
         } catch (caughtError) {
             setError(caughtError instanceof Error ? caughtError.message : 'Could not update the task.');
         } finally {
-            setPendingTaskId(null);
+            pendingTaskIdsRef.current.delete(task.taskId);
         }
     };
 

@@ -126,6 +126,9 @@ import {
     isDragOverTask,
     taskDropEdge,
 } from './home/homeDragDrop';
+import { orderHomeSchedule } from '../../../shared/homeTaskOrdering';
+import { settlingTaskIds, showSettlingAsDone, standInsForSettling } from '../../../shared/settlingCompletions';
+import { useSettlingCompletions } from '../hooks/useSettlingCompletions';
 import { AnimatedGroupTaskRows, AnimatedTaskList } from './home/AnimatedTaskList';
 import {
     removeTaskIdFromGroup,
@@ -224,6 +227,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
     const activeDragRef = useRef<ActiveDrag | null>(null);
     const taskRenderKeysRef = useRef(new Map<string, string>());
     const { captureHomeTaskLayout, todayLayoutSnapshotRef, olderLayoutSnapshotRef } = useHomeTaskLayoutSnapshot();
+    const { heldTaskIds, holdCompleted } = useSettlingCompletions(captureHomeTaskLayout);
 
     const rememberTaskRenderKey = useCallback((taskId: string, renderKey: string) => {
         if (!taskRenderKeysRef.current.has(taskId)) {
@@ -361,6 +365,18 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
     )), [homeDayEndHour, homeDisplayDayKey, homeTodayTasks, pendingDeletedTaskIdSet]);
     const allTodayTasksComplete = todayTasksForCompletion.length > 0
         && todayTasksForCompletion.every(task => task.completed);
+    // The last task of the day makes way for the completion card at once.
+    const settlingTodayIds = useMemo(
+        () => settlingTaskIds(allTodayTasksComplete ? [] : homeTodayTasks, heldTaskIds),
+        [allTodayTasksComplete, heldTaskIds, homeTodayTasks],
+    );
+    const settlingOlderIds = useMemo(() => settlingTaskIds(pastTasks, heldTaskIds), [heldTaskIds, pastTasks]);
+    const laidOutTodayTasks = useMemo(
+        () => settlingTodayIds.size > 0
+            ? orderHomeSchedule(standInsForSettling(homeTodayTasks, settlingTodayIds))
+            : homeTodayTasks,
+        [homeTodayTasks, settlingTodayIds],
+    );
 
     useLayoutEffect(() => {
         if (!allTodayTasksComplete) {
@@ -371,7 +387,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
 
     const visibleTasks = useMemo(
         () => visibleHomeTasks({
-            todayTasks: homeTodayTasks,
+            todayTasks: laidOutTodayTasks,
             allTasks,
             showCompleted: allTodayTasksComplete
                 ? showCompletionDetails
@@ -381,12 +397,12 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
             pendingDeletedTaskIds: pendingDeletedTaskIdSet,
             activeTaskId: activePomodoroTaskIdForHome,
         }),
-        [activePomodoroTaskIdForHome, allTasks, allTodayTasksComplete, homeTodayTasks,
+        [activePomodoroTaskIdForHome, allTasks, allTodayTasksComplete, laidOutTodayTasks,
             pendingDeletedTaskIdSet, pendingHomeDateTaskIds, showCompletionDetails],
     );
     const olderTasks = useMemo(
-        () => olderHomeTasks(pastTasks, homeDisplayDayKey, homeDayEndHour, pendingDeletedTaskIdSet),
-        [homeDayEndHour, homeDisplayDayKey, pastTasks, pendingDeletedTaskIdSet],
+        () => olderHomeTasks(standInsForSettling(pastTasks, settlingOlderIds), homeDisplayDayKey, homeDayEndHour, pendingDeletedTaskIdSet),
+        [homeDayEndHour, homeDisplayDayKey, pastTasks, pendingDeletedTaskIdSet, settlingOlderIds],
     );
     const selectedTaskIdSet = useMemo(() => new Set(selectedTaskIds), [selectedTaskIds]);
     const selectedGroupIdSet = useMemo(() => new Set(selectedGroupIds), [selectedGroupIds]);
@@ -520,12 +536,18 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
         [focusedPomodoroTask, visibleTasks],
     );
     const taskListItems = useMemo(
-        () => buildTaskListItems(tasksBelowFocus, groups ?? [], getTaskRenderKey, 'today', homeTodayTasks),
-        [getTaskRenderKey, groups, homeTodayTasks, tasksBelowFocus],
+        () => showSettlingAsDone(
+            buildTaskListItems(tasksBelowFocus, groups ?? [], getTaskRenderKey, 'today', laidOutTodayTasks),
+            settlingTodayIds,
+        ),
+        [getTaskRenderKey, groups, laidOutTodayTasks, settlingTodayIds, tasksBelowFocus],
     );
     const olderTaskListItems = useMemo(
-        () => buildTaskListItems(olderTasks, groups ?? [], getTaskRenderKey, 'older', pastTasks),
-        [getTaskRenderKey, groups, olderTasks, pastTasks],
+        () => showSettlingAsDone(
+            buildTaskListItems(olderTasks, groups ?? [], getTaskRenderKey, 'older', pastTasks),
+            settlingOlderIds,
+        ),
+        [getTaskRenderKey, groups, olderTasks, pastTasks, settlingOlderIds],
     );
     const renderedSelectionEntities = useMemo(() => {
         const entities: SelectionEntity[] = focusedPomodoroTask
@@ -765,6 +787,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
             updateTasksInState([{ taskId, updates: { completed } }]);
         }
         if (!wasCompleted) {
+            holdCompleted([taskId]);
             celebrateStatLogged(completionOrigin ?? anchorEl);
             playAudioFeedback(taskCompletionFeedbackKind(
                 tasksBeforeCompletion,
@@ -850,7 +873,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
                 completionConfirmedStateRef.current.delete(taskId);
             }
         });
-    }, [captureHomeTaskLayout, refreshTaskBuckets, showUndoFeedback, updateTasksInState]);
+    }, [captureHomeTaskLayout, holdCompleted, refreshTaskBuckets, showUndoFeedback, updateTasksInState]);
 
     function removeTasksFromGroups(taskIds: string[]) {
         const taskIdSet = new Set(taskIds);
@@ -1058,7 +1081,15 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
         const previousCompletion = new Map(tasksToUpdate.map(task => [task.taskId, task.completed]));
 
         setBulkActionLoading(true);
+        if (action === 'complete' || action === 'reopen') {
+            captureHomeTaskLayout();
+            updateTasksInState(tasksToUpdate.map(task => ({
+                taskId: task.taskId,
+                updates: { completed: action === 'complete' },
+            })));
+        }
         if (action === 'complete' && tasksToCelebrate.length > 0) {
+            holdCompleted(tasksToCelebrate.map(task => task.taskId));
             completionOrigins.forEach(origin => celebrateStatLogged(origin));
             playAudioFeedback(taskCompletionFeedbackKind(
                 allTasks,
@@ -1091,7 +1122,6 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
                     { notifyResource: action !== 'complete' && action !== 'reopen' },
                 );
             }));
-            if (action === 'complete' || action === 'reopen') captureHomeTaskLayout();
             updateTasksInState(updatedTasks.map(updatedTask => ({
                 taskId: updatedTask.taskId,
                 updates: updatedTask,
@@ -1130,6 +1160,13 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
             clearSelection();
         } catch (err) {
             console.error(`Error applying bulk task action (${action}):`, err);
+            if (action === 'complete' || action === 'reopen') {
+                captureHomeTaskLayout();
+                updateTasksInState(tasksToUpdate.map(task => ({
+                    taskId: task.taskId,
+                    updates: { completed: task.completed },
+                })));
+            }
             await refreshTaskBuckets(true);
         } finally {
             setBulkActionLoading(false);

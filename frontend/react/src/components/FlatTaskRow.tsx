@@ -97,6 +97,9 @@ import {
     sortSubtasks,
 } from './task-row/taskRowHelpers';
 import { pomodoroPanelReveal, subtaskFadeIn } from './task-row/taskRowMotion';
+import { StrikeThroughText } from './task/StrikeThroughText';
+import { TaskCheckbox } from './task/TaskCheckbox';
+import { STRIKE_DURATION_MS } from './task/taskCompletionMotion';
 // ─── types ─────────────────────────────────────────────────────────────────
 
 export type FlatTaskRowProps = {
@@ -1477,8 +1480,7 @@ export const FlatTaskRow = React.memo(function FlatTaskRow({
         >
             {/* ── Main row ── */}
             <Box sx={{ display: 'flex', alignItems: 'center', py: 0.75, px: 0.5 }}>
-                <Checkbox
-                    size="small"
+                <TaskCheckbox
                     checked={task.completed}
                     disabled={readOnly}
                     inputProps={{ 'aria-label': `Complete task ${task.name}` }}
@@ -1537,11 +1539,11 @@ export const FlatTaskRow = React.memo(function FlatTaskRow({
                                 lineHeight: 1.5,
                                 whiteSpace: 'pre-wrap',
                                 color: task.completed ? 'text.disabled' : 'text.primary',
-                                textDecoration: task.completed ? 'line-through' : 'none',
+                                transition: `color ${STRIKE_DURATION_MS}ms`,
                                 visibility: isEditingName ? 'hidden' : 'visible',
                             }}
                         >
-                            {localName}
+                            <StrikeThroughText completed={task.completed}>{localName}</StrikeThroughText>
                             <TaskOriginAdornment kind={originKind} />
                         </Typography>
                     </Box>
@@ -1876,8 +1878,7 @@ export const FlatTaskRow = React.memo(function FlatTaskRow({
                                             : undefined,
                                     }, subtaskSelection.rowSx(subtaskIndex)].flat()}
                                 >
-                                    <Checkbox
-                                        size="small"
+                                    <TaskCheckbox
                                         checked={subtask.completed}
                                         inputProps={{ 'aria-label': `Complete subtask ${subtask.name}` }}
                                         onClick={event => event.stopPropagation()}

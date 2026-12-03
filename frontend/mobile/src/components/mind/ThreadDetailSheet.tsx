@@ -5,7 +5,6 @@ import { TaskRow } from '@/components/tasks/TaskRow';
 import { TaskDetailSheet } from '@/components/tasks/TaskDetailSheet';
 import { threadStateColors } from '@/lib/mentalThreadPresentation';
 import { reportError } from '@/lib/errors';
-import { playAudioFeedback } from '@/lib/audioFeedback';
 import { useTaskWorkspace } from '@/providers/TaskWorkspaceProvider';
 import { useAppTheme } from '@/providers/ThemeProvider';
 import { api } from '@/services/api';
@@ -35,7 +34,7 @@ export function ThreadDetailSheet({ thread, onClose, onUpdated }: {
   const [taskSaving, setTaskSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statePickerOpen, setStatePickerOpen] = useState(false);
-  const { allTasks, addTask, updateTask, removeTask, refresh } = useTaskWorkspace();
+  const { allTasks, addTask, updateTask, removeTask, refresh, toggleTaskCompletion } = useTaskWorkspace();
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const { colors } = useAppTheme();
   const editable = thread?.status === 'OPEN';
@@ -95,14 +94,9 @@ export function ThreadDetailSheet({ thread, onClose, onUpdated }: {
   }
 
   async function toggleTask(task: typeof threadTasks[number]) {
-    const optimistic = { ...task, completed: !task.completed };
-    updateTask(optimistic);
     try {
-      const updated = await api.tasks.update(task.taskId, { completed: optimistic.completed });
-      updateTask(updated);
-      if (optimistic.completed) playAudioFeedback('taskCompleted');
+      await toggleTaskCompletion(task.taskId);
     } catch (cause) {
-      updateTask(task);
       setError(reportError('Could not update task', cause));
     }
   }

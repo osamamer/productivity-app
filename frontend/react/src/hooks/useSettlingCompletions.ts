@@ -1,0 +1,30 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { COMPLETION_SETTLE_MS } from '../../../shared/settlingCompletions';
+
+/** Holds just-completed tasks in place while their animation plays; `beforeRelease` runs right before rows move. */
+export function useSettlingCompletions(beforeRelease?: () => void) {
+    const [heldTaskIds, setHeldTaskIds] = useState<ReadonlySet<string>>(() => new Set());
+    const timersRef = useRef(new Map<string, number>());
+    const beforeReleaseRef = useRef(beforeRelease);
+    useEffect(() => { beforeReleaseRef.current = beforeRelease; }, [beforeRelease]);
+
+    useEffect(() => {
+        const timers = timersRef.current;
+        return () => timers.forEach(timer => window.clearTimeout(timer));
+    }, []);
+
+    const holdCompleted = useCallback((taskIds: string[]) => {
+        if (taskIds.length === 0) return;
+        setHeldTaskIds(previous => new Set([...previous, ...taskIds]));
+        taskIds.forEach(taskId => {
+            window.clearTimeout(timersRef.current.get(taskId));
+            timersRef.current.set(taskId, window.setTimeout(() => {
+                timersRef.current.delete(taskId);
+                beforeReleaseRef.current?.();
+                setHeldTaskIds(previous => new Set([...previous].filter(id => id !== taskId)));
+            }, COMPLETION_SETTLE_MS));
+        });
+    }, []);
+
+    return { heldTaskIds, holdCompleted };
+}

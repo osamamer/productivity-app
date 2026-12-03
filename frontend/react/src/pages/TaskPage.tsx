@@ -36,6 +36,7 @@ import { buildTaskListItems } from '../components/task-page/taskPageSectionUtils
 import { TaskDetailsPanel } from '../components/task-page/TaskDetailsPanel';
 import { Task } from '../types/Task';
 import { TaskGroup } from '../types/TaskGroup';
+import { useSettlingCompletions } from '../hooks/useSettlingCompletions';
 import { getShowCompletedHomeTasks } from '../services/utils/homePreferences';
 import { playAudioFeedback } from '../services/audioFeedback';
 import { taskCompletionFeedbackKind } from '../services/utils/taskCompletionFeedback';
@@ -160,6 +161,7 @@ export function TaskPage() {
     const completionRequestIdRef = useRef<Map<string, number>>(new Map());
     const completionConfirmedStateRef = useRef<Map<string, boolean>>(new Map());
     const showCompletedTasks = getShowCompletedHomeTasks();
+    const { heldTaskIds, holdCompleted } = useSettlingCompletions();
     allTasksRef.current = allTasks;
 
     useEffect(() => {
@@ -240,7 +242,10 @@ export function TaskPage() {
             candidate.taskId === taskId ? { ...candidate, completed } : candidate
         ));
         updateTasksInState([{ taskId, updates: { completed } }]);
-        if (!previousCompleted) playAudioFeedback(taskCompletionFeedbackKind(tasksBeforeCompletion, new Set([taskId])));
+        if (!previousCompleted) {
+            holdCompleted([taskId]);
+            playAudioFeedback(taskCompletionFeedbackKind(tasksBeforeCompletion, new Set([taskId])));
+        }
 
         const persist = async () => {
             try {
@@ -291,7 +296,7 @@ export function TaskPage() {
                 completionConfirmedStateRef.current.delete(taskId);
             }
         });
-    }, [updateTasksInState]);
+    }, [holdCompleted, updateTasksInState]);
 
     const showTaskFeedback = useCallback((severity: TaskFeedback['severity'], message: string) => {
         taskFeedbackIdRef.current += 1;
@@ -480,15 +485,15 @@ export function TaskPage() {
     const matchesSearch = useMemo(() => createTaskSearchMatcher(searchQuery), [searchQuery]);
     const visibleTodayTasks = useMemo(
         () => todayTasks.filter(task => !task.parentId
-            && (showCompletedTasks || !task.completed)
+            && (showCompletedTasks || !task.completed || heldTaskIds.has(task.taskId))
             && matchesSearch(task)),
-        [matchesSearch, showCompletedTasks, todayTasks],
+        [heldTaskIds, matchesSearch, showCompletedTasks, todayTasks],
     );
     const visibleFutureTasks = useMemo(
         () => futureTasks.filter(task => !task.parentId
-            && (showCompletedTasks || !task.completed)
+            && (showCompletedTasks || !task.completed || heldTaskIds.has(task.taskId))
             && matchesSearch(task)),
-        [futureTasks, matchesSearch, showCompletedTasks],
+        [heldTaskIds, futureTasks, matchesSearch, showCompletedTasks],
     );
     const futureTasksToShow = useMemo(() => {
         const sortedTasks = [...visibleFutureTasks].sort(compareUpcomingTasks);
@@ -500,9 +505,9 @@ export function TaskPage() {
         : TASK_PAGE_BATCH_SIZE;
     const filteredPastTasks = useMemo(
         () => pastTasks.filter(task => !task.parentId
-            && (showCompletedTasks || !task.completed)
+            && (showCompletedTasks || !task.completed || heldTaskIds.has(task.taskId))
             && matchesSearch(task)),
-        [matchesSearch, pastTasks, showCompletedTasks],
+        [heldTaskIds, matchesSearch, pastTasks, showCompletedTasks],
     );
     const visiblePastTasks = useMemo(
         () => [...filteredPastTasks]
@@ -516,9 +521,9 @@ export function TaskPage() {
         : TASK_PAGE_BATCH_SIZE;
     const visibleUndatedTasks = useMemo(
         () => undatedTasks.filter(task => !task.parentId
-            && (showCompletedTasks || !task.completed)
+            && (showCompletedTasks || !task.completed || heldTaskIds.has(task.taskId))
             && matchesSearch(task)),
-        [matchesSearch, showCompletedTasks, undatedTasks],
+        [heldTaskIds, matchesSearch, showCompletedTasks, undatedTasks],
     );
 
     const renderedTaskLists = useMemo(
@@ -945,7 +950,15 @@ export function TaskPage() {
 
         const completingTaskIds = new Set(selectedTasks.filter(task => !task.completed).map(task => task.taskId));
         const tasksBeforeCompletion = allTasksRef.current;
+        const changesCompletion = action === 'complete' || action === 'reopen';
         setBulkActionLoading(true);
+        if (changesCompletion) {
+            updateTasksInState(selectedTasks.map(task => ({
+                taskId: task.taskId,
+                updates: { completed: action === 'complete' },
+            })));
+        }
+        if (action === 'complete') holdCompleted([...completingTaskIds]);
         try {
             const updatedTasks = await Promise.all(selectedTasks.map(task => {
                 if (action === 'move-to-date') {
@@ -971,12 +984,19 @@ export function TaskPage() {
             clearSelection();
         } catch (error) {
             console.error(`Error applying bulk task action (${action}):`, error);
+            if (changesCompletion) {
+                updateTasksInState(selectedTasks.map(task => ({
+                    taskId: task.taskId,
+                    updates: { completed: task.completed },
+                })));
+            }
             await refreshTaskBuckets(true, 'taskPage');
             showTaskFeedback('error', 'Could not update the selected tasks');
         } finally {
             setBulkActionLoading(false);
         }
-    }, [bulkActionLoading, clearSelection, refreshTaskBuckets, selectedTasks, showTaskFeedback, updateTaskInState]);
+    }, [bulkActionLoading, clearSelection, holdCompleted, refreshTaskBuckets, selectedTasks, showTaskFeedback,
+        updateTaskInState, updateTasksInState]);
 
     const openBulkDatePicker = useCallback((anchorEl: HTMLElement) => {
         const firstScheduledDate = selectedTasks
