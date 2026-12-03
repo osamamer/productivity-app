@@ -365,10 +365,10 @@ ipcMain.on('desktop:get-bridge', event => {
         event.returnValue = null;
         return;
     }
-    const version = app.getVersion();
+    const common = { version: app.getVersion(), platform: process.platform };
     event.returnValue = runtime.mode === 'local'
-        ? { mode: 'local', localToken: runtime.localToken, version }
-        : { mode: 'cloud', cloudUrl: runtime.cloudUrl, version };
+        ? { ...common, mode: 'local', localToken: runtime.localToken }
+        : { ...common, mode: 'cloud', cloudUrl: runtime.cloudUrl };
 });
 
 ipcMain.on('desktop:open-mode-chooser', () => openChooser());

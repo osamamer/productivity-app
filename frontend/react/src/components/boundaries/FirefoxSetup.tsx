@@ -3,7 +3,7 @@ import { Box, Button, Typography } from '@mui/material';
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 import ExtensionRoundedIcon from '@mui/icons-material/ExtensionRounded';
 import FolderOpenRoundedIcon from '@mui/icons-material/FolderOpenRounded';
-import type { DesktopTimeouts, TimeoutState } from '../../services/desktop';
+import { desktopBridge, type DesktopTimeouts, type TimeoutState } from '../../services/desktop';
 
 interface FirefoxSetupProps {
     browser: TimeoutState['browser'];
@@ -70,6 +70,7 @@ export function FirefoxSetup({ browser, timeouts, onChanged, onError }: FirefoxS
             </Box>
             <Typography variant="caption" color="text.secondary">
                 Site timer changes reach the extension automatically. It tells Claritard which timed sites you open, and that information stays on this device.
+                {desktopBridge?.platform === 'win32' && ' Keep Claritard running in the Windows system tray while you use site timers.'}
             </Typography>
         </Box>
     );

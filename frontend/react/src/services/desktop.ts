@@ -1,4 +1,4 @@
-// The Linux desktop shell exposes this bridge from its preload script. It is absent in browsers.
+// The desktop shell exposes this bridge from its preload script. It is absent in browsers.
 export type DesktopStorageMode = 'local' | 'cloud';
 
 export interface DesktopNotification {
@@ -97,7 +97,7 @@ export interface TimeoutState {
     countdownDisplay?: CountdownDisplay;
     // Soonest first. Absent in desktop builds that show them in windows of their own.
     countdowns?: BoundaryCountdown[];
-    // Whether minimized windows can be seen and apps minimized (KDE Plasma only).
+    // Whether the desktop can see minimized windows and can minimize apps.
     windowControl?: boolean;
     browser: {
         hostInstalled: boolean;
@@ -215,6 +215,7 @@ export interface DesktopUsage {
 
 export interface DesktopBridge {
     mode: DesktopStorageMode;
+    platform?: 'linux' | 'win32';
     // A token for the single local user, signed with a secret the shell regenerates every launch.
     localToken?: string;
     cloudUrl?: string;

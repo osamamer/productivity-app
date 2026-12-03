@@ -4,6 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createAuthSecret } = require('../src/localToken');
 const { LocalBackend } = require('../src/localBackend');
+const windows = require('../src/platform/windows');
 
 async function smoke() {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'Claritard smoke '));
@@ -14,6 +15,10 @@ async function smoke() {
         port: 47830,
     });
     try {
+        await windows.observe();
+        const sample = windows.currentSample();
+        assert.ok(Array.isArray(sample.windows));
+        assert.ok(Array.isArray(sample.processes));
         // Boot twice against the same database to catch a Windows shutdown leaving PostgreSQL locked.
         for (let boot = 0; boot < 2; boot++) {
             await backend.start(createAuthSecret());
@@ -26,6 +31,7 @@ async function smoke() {
         console.error(await fs.readFile(backend.logFile, 'utf8').catch(() => 'No backend log was written.'));
         throw error;
     } finally {
+        windows.stop();
         await backend.stop();
         await fs.rm(directory, { recursive: true, force: true });
     }

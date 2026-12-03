@@ -4,7 +4,7 @@ import {
 } from '@mui/material';
 import LockClockRoundedIcon from '@mui/icons-material/LockClockRounded';
 import { AppNumberField } from '../input/AppNumberField';
-import type { AppTimeUpAction, DesktopTimeouts, TimedApp } from '../../services/desktop';
+import { desktopBridge, type AppTimeUpAction, type DesktopTimeouts, type TimedApp } from '../../services/desktop';
 import { DEFAULT_PAUSE_MESSAGE, describeDailyLimit, parseWholeNumber } from './boundaryText';
 
 const LOCK_POLL_MS = 1000;
@@ -16,7 +16,7 @@ interface AppPauseEditorProps {
     app: TimedApp;
     timeouts: DesktopTimeouts;
     locked: boolean;
-    // KDE Plasma only: minimized windows can be seen, and apps minimized.
+    // Whether the desktop can see minimized windows and can minimize apps.
     windowControl: boolean;
     onSaved: (message: string) => void;
     onError: (message: string) => void;
@@ -43,6 +43,7 @@ function useLockReason(timeouts: DesktopTimeouts, appId: string) {
 
 /** Pause and auto-close settings for one app (and every launcher alias of it). */
 export function AppPauseEditor({ app, timeouts, locked, windowControl, onSaved, onError }: AppPauseEditorProps) {
+    const windows = desktopBridge?.platform === 'win32';
     const settings = app.settings;
     const [delay, setDelay] = useState(String(settings?.delaySeconds ?? 30));
     const [autoOpen, setAutoOpen] = useState(settings?.autoOpen ?? true);
@@ -196,7 +197,9 @@ export function AppPauseEditor({ app, timeouts, locked, windowControl, onSaved, 
                         color="inherit"
                         variant="outlined"
                         disabled={!editable}
-                        onClick={() => void run(() => timeouts.removeApp(app.id), `Restored the original launcher for ${app.name}.`)}
+                        onClick={() => void run(() => timeouts.removeApp(app.id), windows
+                            ? `Removed the Claritard pause for ${app.name}.`
+                            : `Restored the original launcher for ${app.name}.`)}
                         sx={{ borderRadius: 2, textTransform: 'none' }}
                     >
                         Turn off
@@ -205,7 +208,9 @@ export function AppPauseEditor({ app, timeouts, locked, windowControl, onSaved, 
             </Box>
 
             <Typography variant="caption" color="text.secondary">
-                Applies to the app's launchers and their shortcuts. Apps that are already running, or started from a terminal, skip the pause.
+                {windows
+                    ? 'Open the app from the Claritard Boundaries folder in Start to use its pause. Auto-close and daily limits also apply to supported apps opened directly.'
+                    : "Applies to the app's launchers and their shortcuts. Apps that are already running, or started from a terminal, skip the pause."}
                 The daily limit applies however the app was started. {windowControl && 'Timers pause when all windows are minimized or hidden.'}
             </Typography>
         </Box>
@@ -243,7 +248,9 @@ function TimeUpOptions({ onTimeUp, windowControl, disabled, setOnTimeUp }: TimeU
             </Box>
             {!windowControl && (
                 <Alert severity="info" sx={{ borderRadius: 2 }}>
-                    KDE Plasma is required to detect minimized windows and minimize apps when time runs out. On this desktop, time counts while the app process runs.
+                    {windows
+                        ? 'The Windows window monitor is unavailable. Restart Claritard to restore app limits.'
+                        : 'KDE Plasma is required to detect minimized windows and minimize apps when time runs out. On this desktop, time counts while the app process runs.'}
                 </Alert>
             )}
         </Box>

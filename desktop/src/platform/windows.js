@@ -61,6 +61,10 @@ function currentSample() {
     return sample;
 }
 
+function stop() {
+    observer?.kill();
+}
+
 function processesFor(target) {
     const wanted = target.executable?.toLowerCase();
     if (!wanted) return [];
@@ -81,4 +85,4 @@ function act(action, processes) {
     });
 }
 
-module.exports = { observe, subscribe, currentSample, processesFor, act };
+module.exports = { observe, subscribe, currentSample, processesFor, act, stop };
