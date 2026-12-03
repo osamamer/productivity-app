@@ -6,6 +6,7 @@ import { setAudioFeedbackEnabled } from '@/lib/audioFeedback';
 import { api } from '@/services/api';
 import { useCompletedTaskPreferences } from '@/hooks/useCompletedTaskPreferences';
 import { useAuth } from './AuthProvider';
+import { DEFAULT_TASK_TIME } from '../../../shared/whenDraft';
 
 type PreferencesValue = {
   showCompletedTasks: boolean;
@@ -23,6 +24,9 @@ type PreferencesValue = {
   homeDayEndHour: number;
   homeDayEndHourReady: boolean;
   setHomeDayEndHour: (value: number) => Promise<void>;
+  /** `HH:mm` a task gets when it is given a day but no time. */
+  defaultTaskTime: string;
+  setDefaultTaskTime: (value: string) => Promise<void>;
   soundEffectsEnabled: boolean;
   setSoundEffectsEnabled: (value: boolean) => void;
 };
@@ -58,6 +62,7 @@ export function PreferencesProvider({ children }: PropsWithChildren) {
   const [loadedHomeDisplayPreferencesKey, setLoadedHomeDisplayPreferencesKey] = useState<string | null>(null);
   const [soundEffectsEnabled, setSoundEffectsEnabledState] = useState(true);
   const [homeDayEndHour, setHomeDayEndHourState] = useState(0);
+  const [defaultTaskTime, setDefaultTaskTimeState] = useState(DEFAULT_TASK_TIME);
   const [loadedHomeDayEndHourUserId, setLoadedHomeDayEndHourUserId] = useState<string | null>(null);
   const homeDayEndHourRequestIdRef = useRef(0);
   const confirmedHomeDayEndHourRef = useRef(0);
@@ -75,6 +80,7 @@ export function PreferencesProvider({ children }: PropsWithChildren) {
       homeDayEndHourRequestIdRef.current += 1;
       const resetTimer = setTimeout(() => {
         setHomeDayEndHourState(0);
+        setDefaultTaskTimeState(DEFAULT_TASK_TIME);
         confirmedHomeDayEndHourRef.current = 0;
         setLoadedHomeDayEndHourUserId(null);
       }, 0);
@@ -87,6 +93,7 @@ export function PreferencesProvider({ children }: PropsWithChildren) {
         const completedChange = latestCompletedChange();
         const preferences = await api.preferences.get();
         if (active) applyFromAccount(preferences, completedChange);
+        if (active) setDefaultTaskTimeState(preferences.defaultTaskTime?.slice(0, 5) || DEFAULT_TASK_TIME);
         if (active && homeDayEndHourRequestIdRef.current === requestId) {
           const value = preferences.homeDayEndHour ?? 0;
           confirmedHomeDayEndHourRef.current = value;
@@ -191,6 +198,18 @@ export function PreferencesProvider({ children }: PropsWithChildren) {
     }
   }, [user?.id]);
 
+  const setDefaultTaskTime = useCallback(async (value: string) => {
+    const previous = defaultTaskTime;
+    setDefaultTaskTimeState(value);
+    try {
+      const updated = await api.preferences.update({ defaultTaskTime: value });
+      setDefaultTaskTimeState(updated.defaultTaskTime?.slice(0, 5) || value);
+    } catch (cause) {
+      setDefaultTaskTimeState(previous);
+      throw cause;
+    }
+  }, [defaultTaskTime]);
+
   const setSoundEffectsEnabled = useCallback((value: boolean) => {
     setSoundEffectsEnabledState(value);
     setAudioFeedbackEnabled(value);
@@ -215,9 +234,11 @@ export function PreferencesProvider({ children }: PropsWithChildren) {
     homeDayEndHour,
     homeDayEndHourReady: Boolean(user?.id) && loadedHomeDayEndHourUserId === user?.id,
     setHomeDayEndHour,
+    defaultTaskTime,
+    setDefaultTaskTime,
     soundEffectsEnabled,
     setSoundEffectsEnabled,
-  }), [homeDayEndHour, loadedHomeDayEndHourUserId, loadedHomeDisplayPreferencesKey, hideTodayCompletedTasks, setHideTodayCompletedTasks, setHomeDayEndHour, setShowClosedMentalThreads, setShowCompletedTasks, setSoundEffectsEnabled, setShowTodayEvents, setShowTodaySnapshot, showClosedMentalThreads, showCompletedTasks, showTodayEvents, showTodaySnapshot, soundEffectsEnabled, todaySnapshotKey, user?.id]);
+  }), [defaultTaskTime, setDefaultTaskTime, homeDayEndHour, loadedHomeDayEndHourUserId, loadedHomeDisplayPreferencesKey, hideTodayCompletedTasks, setHideTodayCompletedTasks, setHomeDayEndHour, setShowClosedMentalThreads, setShowCompletedTasks, setSoundEffectsEnabled, setShowTodayEvents, setShowTodaySnapshot, showClosedMentalThreads, showCompletedTasks, showTodayEvents, showTodaySnapshot, soundEffectsEnabled, todaySnapshotKey, user?.id]);
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
 }
 

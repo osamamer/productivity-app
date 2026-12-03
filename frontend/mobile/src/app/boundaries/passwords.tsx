@@ -1,18 +1,16 @@
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
-import { BoundariesCountdown } from '@/components/boundaries/BoundariesCountdown';
 import { PasswordField } from '@/components/boundaries/PasswordField';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppText } from '@/components/ui/AppText';
 import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
-import { usePasswordWait } from '@/components/boundaries/usePasswordWait';
 import { Boundaries } from '@/services/boundaries';
 
 const MIN_LENGTH = 8;
 
-/** Changing either password first needs the current master password and a ten second wait. */
+/** Changing either password first needs the current master password. */
 export default function BoundaryPasswords() {
   const [master, setMaster] = useState('');
   const [unlocked, setUnlocked] = useState(false);
@@ -20,7 +18,6 @@ export default function BoundaryPasswords() {
   const [newMaster, setNewMaster] = useState('');
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-  const wait = usePasswordWait();
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -36,8 +33,7 @@ export default function BoundaryPasswords() {
   };
 
   const verify = () => run(async () => {
-    if (wait.waiting) return;
-    if (await Boundaries?.verifyMasterPassword(master)) wait.start(() => setUnlocked(true));
+    if (await Boundaries?.verifyMasterPassword(master)) setUnlocked(true);
     else setMessage({ text: 'Master password incorrect.', error: true });
   });
 
@@ -66,10 +62,8 @@ export default function BoundaryPasswords() {
           <AppButton
             label="Continue"
             loading={busy}
-            disabled={wait.waiting}
             onPress={() => void verify()}
           />
-          {wait.waiting && <BoundariesCountdown label="Applying in" seconds={wait.remaining} />}
         </Card>
       ) : (
         <>

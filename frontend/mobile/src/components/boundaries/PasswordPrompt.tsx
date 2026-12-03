@@ -4,9 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppPopup } from '@/components/ui/AppPopup';
 import { AppText } from '@/components/ui/AppText';
-import { BoundariesCountdown } from './BoundariesCountdown';
 import { PasswordField } from './PasswordField';
-import { usePasswordWait } from './usePasswordWait';
 
 interface Props {
   visible: boolean;
@@ -17,13 +15,13 @@ interface Props {
   incorrectMessage: string;
   onCancel: () => void;
   verify: (password: string) => Promise<boolean>;
-  /** Runs once the password was right and the wait has ended. */
+  /** Runs once the password was right. */
   onConfirmed: (password: string) => Promise<void>;
 }
 
 /**
- * Asks for the unlock or master password before a loosening action, then waits ten seconds
- * before doing it. Starts empty each time it opens.
+ * Asks for the unlock or master password before a loosening action, then does it at once.
+ * Starts empty each time it opens.
  */
 export function PasswordPrompt(props: Props) {
   return props.visible ? <OpenPasswordPrompt {...props} /> : null;
@@ -33,12 +31,17 @@ function OpenPasswordPrompt({ title, message, placeholder, submitLabel, incorrec
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const wait = usePasswordWait();
 
-  const confirm = async () => {
+  const submit = async () => {
+    if (!password) {
+      setError('Enter the password');
+      return;
+    }
     setBusy(true);
+    setError(null);
     try {
-      await onConfirmed(password);
+      if (await verify(password)) await onConfirmed(password);
+      else setError(incorrectMessage);
     } catch (cause) {
       console.error(`${title} failed:`, cause);
       setError(cause instanceof Error ? cause.message : 'Something went wrong.');
@@ -47,42 +50,20 @@ function OpenPasswordPrompt({ title, message, placeholder, submitLabel, incorrec
     }
   };
 
-  const submit = async () => {
-    if (wait.waiting) return;
-    if (!password) {
-      setError('Enter the password');
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      if (await verify(password)) wait.start(() => void confirm());
-      else setError(incorrectMessage);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const cancel = () => {
-    wait.cancel();
-    onCancel();
-  };
-
   return (
     <AppPopup
       visible
       title={title}
       message={message}
-      onClose={cancel}
+      onClose={onCancel}
       dismissOnBackdrop={!busy}
       footer={(
         <View style={styles.actions}>
-          <AppButton style={styles.action} variant="secondary" label="Cancel" disabled={busy} onPress={cancel} />
+          <AppButton style={styles.action} variant="secondary" label="Cancel" disabled={busy} onPress={onCancel} />
           <AppButton
             style={styles.action}
             label={submitLabel}
             loading={busy}
-            disabled={wait.waiting}
             onPress={() => void submit()}
           />
         </View>
@@ -92,10 +73,8 @@ function OpenPasswordPrompt({ title, message, placeholder, submitLabel, incorrec
         onChangeText={setPassword}
         placeholder={placeholder}
         autoFocus
-        editable={!wait.waiting}
         onSubmitEditing={() => void submit()}
       />
-      {wait.waiting ? <BoundariesCountdown label="Applying in" seconds={wait.remaining} /> : null}
       {error ? <AppText variant="caption" color="danger">{error}</AppText> : null}
     </AppPopup>
   );

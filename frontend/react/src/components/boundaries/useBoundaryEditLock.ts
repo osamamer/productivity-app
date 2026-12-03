@@ -16,7 +16,7 @@ export function isEditable(status: BoundaryEditStatus | null, now: number): bool
 }
 
 /**
- * The desktop shell's password-and-wait lock on Boundaries. The shell enforces it; this mirrors
+ * The desktop shell's password lock on Boundaries. The shell enforces it; this mirrors
  * it so the page can disable its controls, and locks again when the page closes.
  */
 export function useBoundaryEditLock(timeouts: DesktopTimeouts): BoundaryEditLock {
@@ -32,7 +32,7 @@ export function useBoundaryEditLock(timeouts: DesktopTimeouts): BoundaryEditLock
         };
     }, [timeouts]);
 
-    // Re-render when the wait ends and when the unlock lapses.
+    // Re-render when the unlock lapses (and when an older shell's wait ends).
     useEffect(() => {
         if (!status) return undefined;
         const upcoming = [status.readyAt, status.unlockedUntil].filter(time => time > now);

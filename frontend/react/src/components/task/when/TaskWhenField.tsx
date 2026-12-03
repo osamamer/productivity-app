@@ -12,6 +12,7 @@ import { RepeatEditor } from './RepeatEditor';
 import { ReminderChoice } from './ReminderChoice';
 import { ScopeChoice } from './ScopeChoice';
 import { useWhenRowFit } from './useWhenRowFit';
+import { useDefaultTaskTime } from '../../../hooks/useDefaultTaskTime';
 import {
     describeChange,
     reminderLabel,
@@ -73,6 +74,7 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
     const [open, setOpen] = useState(false);
     const [tab, setTab] = useState<'when' | 'repeat'>('when');
     const [draft, setDraft] = useState(value);
+    const defaultTaskTime = useDefaultTaskTime();
     const [scheduleScope, setScheduleScope] = useState<ChangeScope>('occurrence');
     const [reminderScope, setReminderScope] = useState<ChangeScope>('occurrence');
     const [saving, setSaving] = useState(false);
@@ -245,7 +247,7 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
                                 clearable={false}
                                 value={draft.time}
                                 disabled={!draft.date}
-                                onChange={time => update({ time: time || '09:00' })}
+                                onChange={time => update({ time: time || defaultTaskTime })}
                             />
                         </Box>
                         {askScope && change.scheduleChanged && draft.date && (

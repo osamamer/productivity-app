@@ -34,8 +34,16 @@ export const REMINDER_PRESETS = [
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
-export function emptyWhenDraft(): WhenDraft {
-    return { date: '', time: '09:00', reminderMinutesBefore: null, repeat: NO_REPEAT, repeatSubtasks: false };
+/** `HH:mm` a task gets when it is given a day but no time; the account's own choice comes from its preferences. */
+export const DEFAULT_TASK_TIME = '10:00';
+
+/** `YYYY-MM-DDTHH:mm:00` for a day at the account's default task time. */
+export function atDefaultTaskTime(date: string, defaultTime: string = DEFAULT_TASK_TIME): string {
+    return `${date}T${defaultTime}:00`;
+}
+
+export function emptyWhenDraft(defaultTime: string = DEFAULT_TASK_TIME): WhenDraft {
+    return { date: '', time: defaultTime, reminderMinutesBefore: null, repeat: NO_REPEAT, repeatSubtasks: false };
 }
 
 /** Splits a local `YYYY-MM-DDTHH:mm[:ss]` schedule (or any date string) into the popup's date and time. */
@@ -44,9 +52,10 @@ export function whenDraftFromSchedule(
     reminderMinutesBefore: number | null | undefined,
     repeat: RepeatRule,
     repeatSubtasks: boolean,
+    defaultTime: string = DEFAULT_TASK_TIME,
 ): WhenDraft {
     let date = '';
-    let time = '09:00';
+    let time = defaultTime;
     const match = scheduled ? /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?$/.exec(scheduled) : null;
     if (match) {
         [, date, time] = match;
@@ -62,7 +71,7 @@ export function whenDraftFromSchedule(
 
 /** `YYYY-MM-DDTHH:mm:00`, or empty when there is no date. */
 export function scheduleOf(draft: WhenDraft): string {
-    return draft.date ? `${draft.date}T${draft.time || '09:00'}:00` : '';
+    return draft.date ? `${draft.date}T${draft.time || DEFAULT_TASK_TIME}:00` : '';
 }
 
 export function describeChange(initial: WhenDraft, next: WhenDraft, scopes: {

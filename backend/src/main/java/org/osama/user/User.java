@@ -21,6 +21,7 @@ import java.time.ZoneId;
 @Table(name = "app_user")
 @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class User {
+    public static final LocalTime DEFAULT_TASK_TIME = LocalTime.of(10, 0);
 
     @Column(name = "soft_deleted", nullable = false)
     private boolean softDeleted;
@@ -59,6 +60,11 @@ public class User {
 
     @Column(name = "exclude_today_completed_tasks")
     private Boolean excludeTodayCompletedTasks;
+
+    /** The time a task gets when something gives it a day but no time, such as "plan it for tomorrow". */
+    @Builder.Default
+    @Column(name = "default_task_time", nullable = false)
+    private LocalTime defaultTaskTime = DEFAULT_TASK_TIME;
 
     @Builder.Default
     @Column(name = "home_day_end_hour", nullable = false)

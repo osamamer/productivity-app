@@ -4,6 +4,8 @@ import { addDays, format, parseISO } from 'date-fns';
 import { useFieldErrors } from '../../hooks/useFieldErrors';
 import { useGlobalTasks } from '../../hooks/useGlobalTasks';
 import { taskService } from '../../services/api/taskService';
+import { useDefaultTaskTime } from '../../hooks/useDefaultTaskTime';
+import { plannedForTomorrowText, plannedNotice } from '../../services/plannedNotice';
 import { activityTimerStore } from '../../services/cache/activityTimerStore';
 import { nudgeStore } from '../../services/cache/nudgeStore';
 import type { Nudge } from '../../types/Nudge';
@@ -43,6 +45,7 @@ function ShrinkForm({ task, busy, onSave }: { task: Task; busy: boolean; onSave:
 function StartButtons({ task, kind, date, update, actions: { busy, answer, run } }: {
     task: Task; kind: 'FOR_ME' | 'DRIFT'; date: string; update: (updates: TaskUpdate) => Promise<void>; actions: Actions;
 }) {
+    const defaultTaskTime = useDefaultTaskTime();
     const start = async () => {
         await activityTimerStore.start({
             title: task.name, targetEndAt: new Date(Date.now() + START_MINUTES * 60_000).toISOString(),
@@ -50,9 +53,12 @@ function StartButtons({ task, kind, date, update, actions: { busy, answer, run }
         await answer('STARTED');
     };
     const move = async () => {
-        const time = task.scheduledPerformDateTime?.slice(11) || '00:00:00';
-        await update({ scheduledPerformDateTime: `${format(addDays(parseISO(date), 1), 'yyyy-MM-dd')}T${time}` });
+        const kept = task.scheduledPerformDateTime?.slice(11, 16);
+        const time = kept && kept !== '00:00' ? kept : defaultTaskTime;
+        const scheduledPerformDateTime = `${format(addDays(parseISO(date), 1), 'yyyy-MM-dd')}T${time}:00`;
+        await update({ scheduledPerformDateTime });
         await answer('MOVED');
+        plannedNotice.show(plannedForTomorrowText(task.name, scheduledPerformDateTime));
     };
     return (
         <>

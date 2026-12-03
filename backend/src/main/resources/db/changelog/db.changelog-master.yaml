@@ -338,3 +338,6 @@ databaseChangeLog:
 
   - include:
       file: db/changelog/changes/105-nudges.yaml
+
+  - include:
+      file: db/changelog/changes/106-default-task-time.yaml

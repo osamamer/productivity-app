@@ -194,7 +194,9 @@ public class UserController {
             Integer meditationDurationMinutes,
             Integer meditationIntervalBells,
             String meditationSound,
-            Integer homeDayEndHour
+            Integer homeDayEndHour,
+            @JsonFormat(pattern = "HH:mm")
+            LocalTime defaultTaskTime
     ) {
         UserPreferenceUpdates toUpdates() {
             return new UserPreferenceUpdates(autoStartPomodoroSessions,
@@ -205,7 +207,8 @@ public class UserController {
                     pomodoroShortBreakDuration, pomodoroLongBreakDuration, pomodoroNumFocuses,
                     pomodoroTimeAdjustmentMinutes,
                     themeMode, accentColor,
-                    meditationDurationMinutes, meditationIntervalBells, meditationSound, homeDayEndHour);
+                    meditationDurationMinutes, meditationIntervalBells, meditationSound, homeDayEndHour,
+                    defaultTaskTime);
         }
     }
 
@@ -237,7 +240,9 @@ public class UserController {
             Integer meditationDurationMinutes,
             Integer meditationIntervalBells,
             String meditationSound,
-            int homeDayEndHour
+            int homeDayEndHour,
+            @JsonFormat(pattern = "HH:mm")
+            LocalTime defaultTaskTime
     ) {
         static UserPreferencesResponse from(User user) {
             return new UserPreferencesResponse(
@@ -267,7 +272,8 @@ public class UserController {
                     user.getMeditationDurationMinutes(),
                     user.getMeditationIntervalBells(),
                     user.getMeditationSound(),
-                    user.getHomeDayEndHour() == null ? 0 : user.getHomeDayEndHour()
+                    user.getHomeDayEndHour() == null ? 0 : user.getHomeDayEndHour(),
+                    user.getDefaultTaskTime() == null ? User.DEFAULT_TASK_TIME : user.getDefaultTaskTime()
             );
         }
     }

@@ -24,6 +24,7 @@ import { SilentPressable } from '../ui/SilentPressable';
 import { StrikeThroughText } from './StrikeThroughText';
 import { TaskCheckbox } from './TaskCheckbox';
 import { TaskWhenField } from './when/TaskWhenField';
+import { usePreferences } from '@/providers/PreferencesProvider';
 import { CalendarDestinationField } from '../calendar/CalendarControls';
 
 function titleSize(name: string) {
@@ -44,6 +45,7 @@ export function TaskDetailSheet({ task, onClose, onUpdated, onDeleted, onDeleted
   const { confirm } = useAppPopup();
   const { colors } = useAppTheme();
   const { refresh: refreshWorkspace } = useTaskWorkspace();
+  const { defaultTaskTime } = usePreferences();
   const [name, setName] = useState(task?.name ?? '');
   const [scheduledPerformDateTime, setScheduledPerformDateTime] = useState(task?.scheduledPerformDateTime ?? '');
   const [reminderMinutesBefore, setReminderMinutesBefore] = useState<number | null>(task?.reminderMinutesBefore ?? null);
@@ -357,6 +359,7 @@ export function TaskDetailSheet({ task, onClose, onUpdated, onDeleted, onDeleted
     reminderMinutesBefore,
     series?.active ? repeatRuleFromFields(series) : NO_REPEAT,
     series?.active ? Boolean(series.repeatSubtasks) : false,
+    defaultTaskTime,
   );
 
   /** Saves the When sheet at once, like the web: a series change cannot wait for "Save changes". */

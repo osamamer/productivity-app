@@ -30,10 +30,10 @@ async function renderEvening(time: string, { evening = null, previous = null, ev
         previous: saved['2026-11-25'] ?? previous,
     });
     const backend = await renderPage(async () => {
-        const [{ HomePage }, { EveningCheck }] = await Promise.all([
-            import('../../pages/HomePage'), import('./EveningCheck'),
+        const [{ HomePage }, { EveningCheck }, { PlannedSnackbar }] = await Promise.all([
+            import('../../pages/HomePage'), import('./EveningCheck'), import('../planning/PlannedSnackbar'),
         ]);
-        return <><HomePage /><EveningCheck focusRunning={false} /></>;
+        return <><HomePage /><EveningCheck focusRunning={false} /><PlannedSnackbar /></>;
     }, {
         now: `${TODAY}T${time}:00`,
         path: '/home',
@@ -62,7 +62,7 @@ describe('Evening', () => {
         await waitFor(() => expect(screen.queryByText('How was today?')).not.toBeInTheDocument());
     });
 
-    it('needs the one thing before planning it, then makes it a task for tomorrow', async () => {
+    it('needs the one thing before planning it, then makes it a task for tomorrow at the default task time', async () => {
         const user = userEvent.setup();
         const { saved, backend } = await renderEvening('20:05');
         await user.click(await screen.findByRole('button', { name: 'Didn’t get to what I wanted' }, OPENS_BY_ITSELF));
@@ -74,7 +74,8 @@ describe('Evening', () => {
         await user.click(screen.getByRole('button', { name: 'Plan it for tomorrow' }));
 
         await waitFor(() => expect(saved[TODAY]).toMatchObject({ oneThing: 'Guitar', oneThingPlan: 'TOMORROW' }));
-        expect(backend.tasks.find(task => task.name === 'Guitar')?.scheduledPerformDateTime).toBe('2026-11-27T16:00:00');
+        expect(backend.tasks.find(task => task.name === 'Guitar')?.scheduledPerformDateTime).toBe('2026-11-27T10:00:00');
+        expect(await screen.findByText('“Guitar” is planned for tomorrow at 10:00.')).toBeInTheDocument();
     });
 
     it('puts tasks away in the evening and brings them back on request', async () => {

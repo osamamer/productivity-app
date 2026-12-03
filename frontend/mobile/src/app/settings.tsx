@@ -10,6 +10,7 @@ import { AppText } from '@/components/ui/AppText';
 import { Card } from '@/components/ui/Card';
 import { ChoiceChips } from '@/components/ui/ChoiceChips';
 import { TimePicker } from '@/components/tasks/TaskScheduleField';
+import { DefaultTaskTimeRow } from '@/components/settings/DefaultTaskTimeRow';
 import { Screen } from '@/components/ui/Screen';
 import { SilentPressable } from '@/components/ui/SilentPressable';
 import { useAsyncData } from '@/hooks/useAsyncData';
@@ -73,6 +74,8 @@ export default function SettingsScreen() {
     homeDayEndHour,
     homeDayEndHourReady,
     setHomeDayEndHour,
+    defaultTaskTime,
+    setDefaultTaskTime,
     soundEffectsEnabled,
     setSoundEffectsEnabled,
   } = usePreferences();
@@ -246,6 +249,14 @@ export default function SettingsScreen() {
           />
         )}
         <AppText variant="caption" color="muted">Home and Tasks keep the previous date active until this hour.</AppText>
+        {homeDayEndHourReady && (
+          <DefaultTaskTimeRow
+            value={defaultTaskTime}
+            onChange={value => void setDefaultTaskTime(value).catch(cause => {
+              void showError('Could not save setting', reportError('Could not save default task time', cause));
+            })}
+          />
+        )}
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <SettingRow label="Show mental state" detail="Display your current mental state on Today." value={showTodaySnapshot} disabled={!homeDisplayPreferencesReady} onChange={setShowTodaySnapshot} />
         <View style={[styles.divider, { backgroundColor: colors.border }]} />

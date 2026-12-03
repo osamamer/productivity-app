@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Box, Button, LinearProgress, Paper, TextField } from '@mui/material';
+import { useState, type FormEvent } from 'react';
+import { Box, Button, Paper, TextField } from '@mui/material';
 import LockRoundedIcon from '@mui/icons-material/LockRounded';
 import LockOpenRoundedIcon from '@mui/icons-material/LockOpenRounded';
 import { BoundarySectionHeader } from './BoundarySection';
@@ -19,13 +19,12 @@ function messageOf(error: unknown) {
     return error instanceof Error ? error.message : String(error);
 }
 
-/** Set the first password, unlock with the password and a ten second wait, or lock again. */
+/** Set the first password, unlock with the password, or lock again. */
 export function BoundaryEditLockCard({ lock, onError }: BoundaryEditLockCardProps) {
     const { status } = lock;
     if (!lock.supported || !status) return null;
     if (!status.hasPassword) return <NewPassword lock={lock} onError={onError} />;
     if (lock.editable) return <Unlocked lock={lock} onError={onError} />;
-    if (status.readyAt > Date.now()) return <Waiting readyAt={status.readyAt} waitMs={status.waitMs} />;
     return <Locked lock={lock} onError={onError} />;
 }
 
@@ -91,7 +90,7 @@ function NewPassword({ lock }: BoundaryEditLockCardProps) {
             <BoundarySectionHeader
                 Icon={LockRoundedIcon}
                 title="Protect your boundaries"
-                description="Choose a password. From then on, changing a boundary needs the password and a ten second wait."
+                description="Choose a password. From then on, changing a boundary needs the password."
             />
             <PasswordForm label="New password" submitLabel="Set password" confirm onSubmit={lock.setPassword} />
         </Paper>
@@ -104,28 +103,9 @@ function Locked({ lock }: BoundaryEditLockCardProps) {
             <BoundarySectionHeader
                 Icon={LockRoundedIcon}
                 title="Boundaries are locked"
-                description="Enter your password, then wait ten seconds, to change them."
+                description="Enter your password to change them."
             />
             <PasswordForm label="Password" submitLabel="Unlock" onSubmit={lock.unlock} />
-        </Paper>
-    );
-}
-
-function Waiting({ readyAt, waitMs }: { readyAt: number; waitMs: number }) {
-    const [now, setNow] = useState(() => Date.now());
-    useEffect(() => {
-        const timer = window.setInterval(() => setNow(Date.now()), 100);
-        return () => window.clearInterval(timer);
-    }, []);
-    const left = Math.max(0, readyAt - now);
-    return (
-        <Paper elevation={0} sx={sectionPaperSx}>
-            <BoundarySectionHeader
-                Icon={LockRoundedIcon}
-                title={`Unlocking in ${Math.ceil(left / 1000)} s`}
-                description="A moment to be sure you want to change this."
-            />
-            <LinearProgress variant="determinate" value={100 * (1 - left / waitMs)} sx={{ borderRadius: 1, height: 6 }} />
         </Paper>
     );
 }

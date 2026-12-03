@@ -2,7 +2,6 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const WAIT_MS = 10_000;
 const UNLOCKED_MS = 15 * 60_000;
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -11,8 +10,8 @@ function hash(password, salt) {
 }
 
 /**
- * Boundaries can only be changed after entering the password and then waiting ten seconds, so a
- * limit is never loosened on impulse. The unlock then lasts fifteen minutes or until `lock()`.
+ * Boundaries can only be changed after entering the password. The unlock lasts fifteen minutes
+ * or until `lock()`.
  *
  * Limitation: this is friction, not security. Anyone with this account can edit timeouts.json
  * directly, or delete password.json to set a new password.
@@ -43,9 +42,12 @@ class EditLock {
         return this.hasPassword && this.readyAt <= now && now < this.unlockedUntil;
     }
 
-    /** What the page shows: epoch ms the wait ends and the unlock lapses (0 while locked). */
+    /**
+     * What the page shows: epoch ms the unlock started and lapses (0 while locked). `readyAt` stays
+     * for pages from builds that still waited after the password; it is now the unlock time.
+     */
     status() {
-        return { hasPassword: this.hasPassword, readyAt: this.readyAt, unlockedUntil: this.unlockedUntil, waitMs: WAIT_MS };
+        return { hasPassword: this.hasPassword, readyAt: this.readyAt, unlockedUntil: this.unlockedUntil, waitMs: 0 };
     }
 
     /** Sets the first password (which unlocks at once), or a new one while unlocked. */
@@ -64,7 +66,7 @@ class EditLock {
         return this.status();
     }
 
-    /** Checks the password and starts the wait; edits work once it ends. */
+    /** Checks the password and unlocks editing at once. */
     unlock(password) {
         const stored = this.stored();
         if (!stored) throw new Error('Set a password first.');
@@ -73,7 +75,7 @@ class EditLock {
         if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) {
             throw new Error('Incorrect password.');
         }
-        this.readyAt = this.now() + WAIT_MS;
+        this.readyAt = this.now();
         this.unlockedUntil = this.readyAt + UNLOCKED_MS;
         return this.status();
     }
@@ -86,9 +88,8 @@ class EditLock {
 
     assertUnlocked() {
         if (!this.hasPassword) throw new Error('Set a Boundaries password first.');
-        if (this.now() < this.readyAt) throw new Error('Wait for the countdown to finish before changing boundaries.');
         if (!this.unlocked) throw new Error('Enter your password to change boundaries.');
     }
 }
 
-module.exports = { EditLock, WAIT_MS, UNLOCKED_MS, MIN_PASSWORD_LENGTH };
+module.exports = { EditLock, UNLOCKED_MS, MIN_PASSWORD_LENGTH };

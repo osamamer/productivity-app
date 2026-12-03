@@ -103,6 +103,7 @@ import { ActivitiesSection } from '../components/settings/ActivitiesSection';
 import { sectionCardSx, sectionHeadingSx } from '../components/settings/settingsStyles';
 import { EveningSection } from '../components/settings/EveningSection';
 import { NudgesSection } from '../components/settings/NudgesSection';
+import { DefaultTaskTimeSetting } from '../components/settings/DefaultTaskTimeSetting';
 import { CheckupSettingsSection } from '../components/settings/CheckupSettingsSection';
 import { BrowserNotificationsSection } from '../components/settings/BrowserNotificationsSection';
 
@@ -709,6 +710,8 @@ export function SettingsPage() {
                                             ))}
                                         </TextField>
                                     </Box>
+
+                                    <DefaultTaskTimeSetting disabled={userPreferencesLoading} onError={setUserPreferenceError} />
 
                                     {hideCompletedTasks && (
                                         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, mt: 2 }}>

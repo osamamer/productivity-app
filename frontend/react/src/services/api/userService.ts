@@ -25,6 +25,8 @@ export interface UserPreferences {
     showCompletedHomeTasks?: boolean | null;
     excludeTodayCompletedTasks?: boolean | null;
     homeDayEndHour?: number | null;
+    /** `HH:mm` */
+    defaultTaskTime?: string | null;
     showClosedMentalThreads?: boolean | null;
     soundEffectsEnabled?: boolean | null;
     whiteNoiseEnabled?: boolean | null;

@@ -4,6 +4,8 @@ import { addDays, format, parseISO } from 'date-fns';
 import { useGlobalTasks } from '../../hooks/useGlobalTasks';
 import { useFieldErrors } from '../../hooks/useFieldErrors';
 import { taskService } from '../../services/api/taskService';
+import { useDefaultTaskTime } from '../../hooks/useDefaultTaskTime';
+import { plannedForTomorrowText, plannedNotice } from '../../services/plannedNotice';
 import { activityTimerStore } from '../../services/cache/activityTimerStore';
 import { eveningStore } from '../../services/cache/eveningStore';
 import { EveningAnswer, EveningEntry, OneThingPlan } from '../../types/Evening';
@@ -59,7 +61,8 @@ function StressfulStep({ evening, saving, save }: { evening: EveningEntry | null
 
 function MissedStep({ date, saving, save }: { date: string; saving: boolean; save: Save }) {
     const [thing, setThing] = useState('');
-    const [time, setTime] = useState('16:00');
+    const defaultTaskTime = useDefaultTaskTime();
+    const [time, setTime] = useState(defaultTaskTime);
     const { errorFor, touch, touchAll } = useFieldErrors({
         thing: thing.trim() ? '' : 'Write the one thing first',
         time: time ? '' : 'Pick a time',
@@ -77,9 +80,9 @@ function MissedStep({ date, saving, save }: { date: string; saving: boolean; sav
             await activityTimerStore.start({ title: name, targetEndAt });
         } else {
             const tomorrow = format(addDays(parseISO(date), 1), 'yyyy-MM-dd');
-            addTaskToState(await taskService.createTask({
-                name, description: '', tag: '', importance: 0, scheduledPerformDateTime: `${tomorrow}T${time}:00`,
-            }));
+            const scheduledPerformDateTime = `${tomorrow}T${time}:00`;
+            addTaskToState(await taskService.createTask({ name, description: '', tag: '', importance: 0, scheduledPerformDateTime }));
+            plannedNotice.show(plannedForTomorrowText(name, scheduledPerformDateTime));
         }
         planned.current = key;
     };

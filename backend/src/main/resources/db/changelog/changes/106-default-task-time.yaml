@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 106-default-task-time
+      author: osama
+      comment: The time a task gets when it is given a day but no time
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE app_user
+              ADD COLUMN default_task_time TIME NOT NULL DEFAULT '10:00:00';
+      rollback:
+        - dropColumn:
+            tableName: app_user
+            columnName: default_task_time

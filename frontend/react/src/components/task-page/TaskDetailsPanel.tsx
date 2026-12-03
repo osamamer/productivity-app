@@ -25,6 +25,7 @@ import { TaskPomodoroStats } from '../../types/TaskPomodoroStats';
 import { taskService } from '../../services/api';
 import { TaskWhenField } from '../task/when/TaskWhenField';
 import { scheduleOf, whenDraftFromSchedule, type WhenChange } from '../task/when/whenModel';
+import { useDefaultTaskTime } from '../../hooks/useDefaultTaskTime';
 import { SubtaskNameField } from '../task/SubtaskNameField';
 import { SubtaskBulkActions } from '../task/SubtaskSelection';
 import { useSubtaskSelection } from '../task/useSubtaskSelection';
@@ -905,11 +906,13 @@ export const TaskDetailsPanel = React.memo(function TaskDetailsPanel({
         await onRefreshTasks?.();
     };
 
+    const defaultTaskTime = useDefaultTaskTime();
     const whenValue = whenDraftFromSchedule(
         scheduledPerformDateTime,
         task.reminderMinutesBefore ?? null,
         repeatRuleFromDraft(recurrenceDraft),
         repeatSubtasks,
+        defaultTaskTime,
     );
 
     const handleWhenSave = async (change: WhenChange) => {

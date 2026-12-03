@@ -3,6 +3,9 @@ import { addDays, format, parseISO } from 'date-fns';
 import { useGlobalTasks } from '../../hooks/useGlobalTasks';
 import { usePathsOverview } from '../../hooks/usePathsOverview';
 import { taskService } from '../../services/api/taskService';
+import { useDefaultTaskTime } from '../../hooks/useDefaultTaskTime';
+import { plannedForTomorrowText, plannedNotice } from '../../services/plannedNotice';
+import { atDefaultTaskTime } from '../../../../shared/whenDraft';
 import { nudgeStore } from '../../services/cache/nudgeStore';
 import type { Nudge } from '../../types/Nudge';
 import { inputName } from '../paths/signalText';
@@ -15,6 +18,7 @@ export function PathNudge({ nudge }: { nudge: Nudge }) {
     const { overview } = usePathsOverview();
     const { addTaskToState } = useGlobalTasks({ homeMode: true });
     const { busy, failed, run } = useNudgeAction();
+    const defaultTaskTime = useDefaultTaskTime();
     const road = overview?.paths.find(candidate => candidate.path.id === nudge.subject);
     const gap = road && pathGap(road);
     if (!road || !gap) return null;
@@ -23,10 +27,10 @@ export function PathNudge({ nudge }: { nudge: Nudge }) {
     const answer = (response: string) => nudgeStore.answer(nudge.date, nudge.kind, response);
     const plan = async () => {
         const tomorrow = format(addDays(parseISO(nudge.date), 1), 'yyyy-MM-dd');
-        addTaskToState(await taskService.createTask({
-            name, description: '', tag: '', importance: 0, scheduledPerformDateTime: `${tomorrow}T00:00:00`,
-        }));
+        const scheduledPerformDateTime = atDefaultTaskTime(tomorrow, defaultTaskTime);
+        addTaskToState(await taskService.createTask({ name, description: '', tag: '', importance: 0, scheduledPerformDateTime }));
         await answer('PLANNED');
+        plannedNotice.show(plannedForTomorrowText(name, scheduledPerformDateTime));
     };
     return (
         <NudgeCardShell

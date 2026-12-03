@@ -335,6 +335,8 @@ export interface UserPreferences {
   showCompletedHomeTasks?: boolean | null;
   excludeTodayCompletedTasks?: boolean | null;
   homeDayEndHour: number;
+  /** `HH:mm` a task gets when it is given a day but no time */
+  defaultTaskTime?: string;
   includeUnloggedNumericDaysAsZero: boolean;
   checkupNotificationsEnabled: boolean;
   repeatCheckupNotificationsEnabled: boolean;

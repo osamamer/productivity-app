@@ -12,6 +12,7 @@ import { isFocusNavigationLocked } from '../services/utils/focusNavigation';
 import { ActivityTimerAlert } from './activity/ActivityTimerAlert';
 import { EveningCheck } from './evening/EveningCheck';
 import { NudgeWatcher } from './nudges/NudgeWatcher';
+import { PlannedSnackbar } from './planning/PlannedSnackbar';
 
 const rejectNavigationShake = keyframes`
     0%, 100% { transform: translateX(0); }
@@ -143,6 +144,7 @@ export function AppShell() {
                 </Box>
                 <EveningCheck focusRunning={pomodoroActive} />
                 <NudgeWatcher focusRunning={pomodoroActive} />
+                <PlannedSnackbar />
                 <Snackbar
                     open={blockedNoticeOpen}
                     autoHideDuration={3600}

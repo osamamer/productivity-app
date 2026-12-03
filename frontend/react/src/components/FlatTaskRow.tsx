@@ -65,6 +65,7 @@ import { useSubtaskSelection } from './task/useSubtaskSelection';
 import { getTextOffsetAtPoint } from './task/taskTextCaret';
 import { TaskWhenField } from './task/when/TaskWhenField';
 import { scheduleOf, whenDraftFromSchedule, type WhenChange } from './task/when/whenModel';
+import { useDefaultTaskTime } from '../hooks/useDefaultTaskTime';
 import { createAuthenticatedStompClient } from '../services/authenticatedStompClient';
 import { usePomodoroActions } from '../hooks/usePomodoro';
 import { getRuntimeUserPreferences, subscribeToUserPreferences } from '../services/userPreferenceStore';
@@ -1264,11 +1265,13 @@ export const FlatTaskRow = React.memo(function FlatTaskRow({
         await onRefreshTasks?.();
     };
 
+    const defaultTaskTime = useDefaultTaskTime();
     const whenValue = whenDraftFromSchedule(
         formatTaskDateTime(scheduledDraft),
         task.reminderMinutesBefore ?? null,
         repeatRuleFromDraft(recurrenceDraft),
         repeatSubtasks,
+        defaultTaskTime,
     );
 
     const handleWhenSave = async (change: WhenChange) => {
