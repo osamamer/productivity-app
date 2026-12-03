@@ -71,7 +71,7 @@ export function AppPausesSection({ apps, timeouts, locked, windowControl, onChan
                                     primary={app.name}
                                     secondary={describeAppPause(app.settings, app.usedTodaySeconds)}
                                     primaryTypographyProps={{ noWrap: true, fontWeight: app.settings ? 600 : 400 }}
-                                    secondaryTypographyProps={{ noWrap: true, color: app.settings ? 'primary.main' : 'text.secondary' }}
+                                    secondaryTypographyProps={{ color: app.settings ? 'primary.main' : 'text.secondary' }}
                                 />
                             </ListItemButton>
                         ))}

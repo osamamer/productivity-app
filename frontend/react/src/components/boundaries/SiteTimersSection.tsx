@@ -128,7 +128,6 @@ export function SiteTimersSection({ urls, browser, timeouts, locked, onChanged, 
                                         primary={displayUrl(timer.url)}
                                         secondary={browser.unlockedUrls.includes(timer.url) ? 'Open in this Firefox session' : describeSiteTimer(timer)}
                                         primaryTypographyProps={{ noWrap: true, fontWeight: 600 }}
-                                        secondaryTypographyProps={{ noWrap: true }}
                                     />
                                 </ListItemButton>
                             </ListItem>

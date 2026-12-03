@@ -4,9 +4,9 @@ ARG APP_VERSION=1.2.0
 
 WORKDIR /workspace
 
-COPY backend/mvnw backend/pom.xml ./
+COPY backend/mvnw backend/install-maven.sh backend/pom.xml ./
 COPY backend/.mvn ./.mvn
-RUN chmod +x mvnw
+RUN chmod +x mvnw install-maven.sh && ./install-maven.sh
 
 COPY backend/src ./src
 RUN ./mvnw -B clean package -DskipTests "-Drevision=${APP_VERSION}"

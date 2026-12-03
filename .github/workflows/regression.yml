@@ -24,6 +24,8 @@ jobs:
           distribution: temurin
           cache: maven
           cache-dependency-path: backend/pom.xml
+      - name: Install Maven
+        run: ./backend/install-maven.sh
       - name: Run focused backend regressions
         working-directory: backend
         run: >-

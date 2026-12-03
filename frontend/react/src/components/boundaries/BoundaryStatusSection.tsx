@@ -9,11 +9,14 @@ import { boundaryStatusRows, type BoundaryStatusRow } from './boundaryStatus';
 import { formatDuration } from './boundaryText';
 
 const TICK_MS = 1000;
+// The side navigation takes a varying share of the window, so columns depend on the list's own width.
+const WIDE = '@container (min-width: 760px)';
 // Rows share the list's columns (subgrid), so each column lines up whatever its text says.
-const STATUS_COLUMNS = {
-    xs: '36px minmax(0, 1fr)',
-    md: '36px minmax(140px, 1fr) minmax(220px, 1.4fr) minmax(160px, 1.2fr) minmax(130px, 1fr)',
-};
+const STATUS_COLUMNS = 'minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(180px, 1fr) minmax(80px, max-content)';
+const ICON_SIZE = 30;
+const ICON_GAP = 12;
+// Narrow rows stack under the name instead of under the icon.
+const cellSx = { minWidth: 0, pl: `${ICON_SIZE + ICON_GAP}px`, [WIDE]: { pl: 0 } } as const;
 
 /** Where every limited app and site stands today: time left, the running session, opens. */
 export function BoundaryStatusSection({ state }: { state: TimeoutState }) {
@@ -32,12 +35,26 @@ export function BoundaryStatusSection({ state }: { state: TimeoutState }) {
                 title="Today"
                 description="Time left today, the session running now and how many sessions started, for every app and site with a limit."
             />
-            <Box
-                component="ul"
-                aria-label="Boundary status"
-                sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gridTemplateColumns: STATUS_COLUMNS, rowGap: 1, columnGap: 1.5 }}
-            >
-                {rows.map(row => <StatusRow key={row.key} row={row} />)}
+            <Box sx={{ containerType: 'inline-size' }}>
+                <Box
+                    component="ul"
+                    aria-label="Boundary status"
+                    sx={{
+                        listStyle: 'none',
+                        m: 0,
+                        p: 0,
+                        border: 1,
+                        borderColor: 'divider',
+                        borderRadius: 2,
+                        display: 'grid',
+                        gridTemplateColumns: 'minmax(0, 1fr)',
+                        // Raleway's default figures vary in height and width.
+                        fontVariantNumeric: 'lining-nums tabular-nums',
+                        [WIDE]: { gridTemplateColumns: STATUS_COLUMNS, columnGap: 4 },
+                    }}
+                >
+                    {rows.map(row => <StatusRow key={row.key} row={row} />)}
+                </Box>
             </Box>
         </Paper>
     );
@@ -53,57 +70,53 @@ function StatusRow({ row }: { row: BoundaryStatusRow }) {
                 gridColumn: '1 / -1',
                 gridTemplateColumns: 'subgrid',
                 alignItems: 'center',
-                rowGap: 0.5,
-                p: 1.25,
-                border: 1,
-                borderColor: 'divider',
-                borderRadius: 2,
+                rowGap: 0.75,
+                px: 2,
+                py: 1.5,
+                '& + &': { borderTop: 1, borderColor: 'divider' },
+                [WIDE]: { minHeight: 64 },
             }}
         >
-            <Avatar variant="rounded" src={row.icon ?? undefined} alt="" sx={{ width: 30, height: 30, bgcolor: 'action.hover', color: 'text.secondary', fontSize: 14, borderRadius: 1.5 }}>
-                {row.key.startsWith('site:') ? <LanguageRoundedIcon fontSize="small" /> : row.name.slice(0, 1)}
-            </Avatar>
-            <Typography fontWeight={600} noWrap>{row.name}</Typography>
-            <Box sx={{ gridColumn: { xs: '2', md: 'auto' }, minWidth: 0, fontVariantNumeric: 'tabular-nums' }}>
-                {row.daily ? (
-                    <>
-                        <Typography variant="body2" color="text.secondary" noWrap>
-                            {row.daily.leftSeconds > 0
-                                ? `${formatDuration(Math.ceil(row.daily.leftSeconds))} left of ${formatDuration(row.daily.limitSeconds)} today`
-                                : 'Done for today'}
-                        </Typography>
-                        <LinearProgress
-                            variant="determinate"
-                            value={Math.min(100, (row.daily.usedSeconds / row.daily.limitSeconds) * 100)}
-                            aria-label={`${row.name} daily time used`}
-                            sx={{ mt: 0.5, height: 6, borderRadius: 3 }}
-                        />
-                    </>
-                ) : (
-                    <Typography variant="body2" color="text.secondary">No daily limit</Typography>
-                )}
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: `${ICON_GAP}px`, minWidth: 0 }}>
+                <Avatar variant="rounded" src={row.icon ?? undefined} alt="" sx={{ width: ICON_SIZE, height: ICON_SIZE, bgcolor: 'action.hover', color: 'text.secondary', fontSize: 14, borderRadius: 1.5 }}>
+                    {row.key.startsWith('site:') ? <LanguageRoundedIcon fontSize="small" /> : row.name.slice(0, 1)}
+                </Avatar>
+                <Typography fontWeight={600} noWrap title={row.name}>{row.name}</Typography>
+            </Box>
+            <Box sx={cellSx}>
+                <DailyTime row={row} />
             </Box>
             <Typography
                 variant="body2"
-                component="div"
+                noWrap
                 color={row.clock ? 'primary.main' : 'text.secondary'}
-                sx={{
-                    gridColumn: { xs: '2', md: 'auto' },
-                    display: 'grid',
-                    gridTemplateColumns: row.clock ? 'minmax(0, 1fr) 8ch' : 'minmax(0, 1fr)',
-                    gap: 0.5,
-                    fontVariantNumeric: 'tabular-nums',
-                    fontWeight: row.clock ? 600 : 400,
-                }}
+                sx={{ ...cellSx, fontWeight: row.clock ? 600 : 400 }}
             >
-                <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {row.session ?? 'No session timer'}
-                </Box>
-                {row.clock && <Box component="span" sx={{ textAlign: 'right' }}>{row.clock}</Box>}
+                {row.session ?? 'No session timer'}{row.clock && ` ${row.clock}`}
             </Typography>
-            <Typography variant="body2" color="text.secondary" noWrap sx={{ gridColumn: { xs: '2', md: 'auto' }, textAlign: { md: 'center' } }}>
-                {row.opensLabel} today
+            <Typography variant="body2" color="text.secondary" noWrap sx={{ ...cellSx, [WIDE]: { pl: 0, textAlign: 'right' } }}>
+                {row.opensLabel}
             </Typography>
         </Box>
+    );
+}
+
+function DailyTime({ row }: { row: BoundaryStatusRow }) {
+    if (!row.daily) return <Typography variant="body2" color="text.secondary">No daily limit</Typography>;
+    const { leftSeconds, limitSeconds, usedSeconds } = row.daily;
+    return (
+        <>
+            <Typography variant="body2" color="text.secondary" noWrap>
+                {leftSeconds > 0
+                    ? `${formatDuration(Math.ceil(leftSeconds))} left of ${formatDuration(limitSeconds)}`
+                    : 'Done for today'}
+            </Typography>
+            <LinearProgress
+                variant="determinate"
+                value={Math.min(100, (usedSeconds / limitSeconds) * 100)}
+                aria-label={`${row.name} daily time used`}
+                sx={{ mt: 0.75, height: 6, borderRadius: 3 }}
+            />
+        </>
     );
 }

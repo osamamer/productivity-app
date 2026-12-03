@@ -54,6 +54,9 @@ jobs:
           npm ci --prefix frontend/react
           npm ci --prefix desktop
 
+      - name: Install Maven
+        run: ./backend/install-maven.sh
+
       - name: Build bundled resources
         working-directory: desktop
         env:

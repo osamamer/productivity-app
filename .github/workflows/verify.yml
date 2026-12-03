@@ -28,6 +28,8 @@ jobs:
           distribution: temurin
           cache: maven
           cache-dependency-path: backend/pom.xml
+      - name: Install Maven
+        run: ./backend/install-maven.sh
       - name: Verify with Maven
         working-directory: backend
         run: ./mvnw -B -ntp clean verify
