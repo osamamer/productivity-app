@@ -1,6 +1,6 @@
 import { isNormalCalendarEvent } from '../../../../shared/calendarEventKind';
 import { compareHomeTaskListItems, orderHomeSchedule } from '../../../../shared/homeTaskOrdering';
-import { COMPLETION_SETTLE_MS, settlingTaskIds, showSettlingAsDone, standInsForSettling } from '../../../../shared/settlingCompletions';
+import { replaceStandIns, settlingTaskIds, standInsForSettling } from '../../../../shared/settlingCompletions';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, unstable_batchedUpdates, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,6 +13,7 @@ import { TaskBulkDateSheet } from '@/components/tasks/TaskBulkDateSheet';
 import { TaskGroupComposerSheet } from '@/components/tasks/TaskGroupComposerSheet';
 import { TaskSelectionActionsPopup } from '@/components/tasks/TaskSelectionActionsPopup';
 import { TASK_ROW_INSET, TaskRow, type TaskDragLayout } from '@/components/tasks/TaskRow';
+import { RowMotion } from '@/components/tasks/RowMotion';
 import { TaskSection } from '@/components/tasks/TaskSection';
 import { DraggableTaskGroup } from '@/components/tasks/DraggableTaskGroup';
 import { GroupChevron, GroupConnector } from '@/components/tasks/GroupChevron';
@@ -270,6 +271,15 @@ function buildTaskListItems(tasks: Task[], groups: TaskGroup[], anchorTasks: Tas
     .map(({ item }) => item);
 }
 
+const groupTaskKey = (groupId: string, taskId: string) => `${groupItemKey(groupId)}/${taskId}`;
+
+/** Every row of the list, so a row that the next layout drops can be told apart from one that moves. */
+function rowKeys(items: TaskListItem[]): Set<string> {
+  return new Set(items.flatMap(item => item.kind === 'task'
+    ? [taskItemKey(item.task.taskId)]
+    : [groupItemKey(item.group.groupId), ...item.tasks.map(task => groupTaskKey(item.group.groupId, task.taskId))]));
+}
+
 function insertAtCompletionBoundary(
   remainingTaskIds: string[],
   movedTaskIds: string[],
@@ -358,7 +368,7 @@ export default function TodayScreen() {
     addTask,
     updateTask: updateTaskInWorkspace,
     removeTask: removeTaskFromWorkspace,
-    heldTaskIds,
+    heldCompletions,
     setTasksCompleted,
     refresh: refreshTasks,
     moveTasksToDate,
@@ -680,24 +690,31 @@ export default function TodayScreen() {
   }, []);
 
   async function changeCompletion(taskIds: string[], completed: boolean) {
-    // The saved order changes only once the rows are free to move.
-    const settled = new Promise(resolve => setTimeout(resolve, completed ? COMPLETION_SETTLE_MS : 0));
-    await Promise.all([setTasksCompleted(taskIds, completed), settled]);
-    const { allTasks: tasks, groups: currentGroups, todayTasks: today } = latestRef.current;
-    const unchangedSince = new Set(tasks.filter(task => task.completed === completed).map(task => task.taskId));
-    const currentTaskOrder = tasks.filter(task => !task.parentId).map(task => task.taskId);
-    const nextTaskOrder = reorderTaskIdsForCompletionChanges(
-      currentTaskOrder,
-      taskIds.filter(taskId => unchangedSince.has(taskId)).map(taskId => ({ taskId, completed })),
-      tasks,
-      currentGroups,
-      new Set(today.filter(task => !task.parentId).map(task => task.taskId)),
-    );
-    if (nextTaskOrder.every((taskId, index) => taskId === currentTaskOrder[index])) return;
+    let previousOrder: string[] | null = null;
+    // The saved order changes as the rows are released, so they move once.
+    const reorder = () => {
+      const { allTasks: tasks, groups: currentGroups, todayTasks: today } = latestRef.current;
+      const unchangedSince = new Set(tasks.filter(task => task.completed === completed).map(task => task.taskId));
+      const currentTaskOrder = tasks.filter(task => !task.parentId).map(task => task.taskId);
+      const nextTaskOrder = reorderTaskIdsForCompletionChanges(
+        currentTaskOrder,
+        taskIds.filter(taskId => unchangedSince.has(taskId)).map(taskId => ({ taskId, completed })),
+        tasks,
+        currentGroups,
+        new Set(today.filter(task => !task.parentId).map(task => task.taskId)),
+      );
+      if (nextTaskOrder.every((taskId, index) => taskId === currentTaskOrder[index])) return;
+      previousOrder = currentTaskOrder;
+      void reorderTasks(nextTaskOrder).catch(cause => {
+        void showError('Could not reorder tasks', reportError('Could not reorder tasks', cause));
+      });
+    };
     try {
-      await reorderTasks(nextTaskOrder);
+      await setTasksCompleted(taskIds, completed, reorder);
     } catch (cause) {
-      void showError('Could not reorder tasks', reportError('Could not reorder tasks', cause));
+      // reorderTasks reloads the saved order itself when this fails too.
+      if (previousOrder) void reorderTasks(previousOrder).catch(() => undefined);
+      throw cause;
     }
   }
 
@@ -749,19 +766,21 @@ export default function TodayScreen() {
   }
 
   const showCompletedToday = showCompletedTasks || !hideTodayCompletedTasks;
-  const settlingToday = settlingTaskIds(todayTasks, heldTaskIds);
-  const homeSchedule = useMemo(
-    () => orderHomeSchedule(standInsForSettling(todayTasks, settlingTaskIds(todayTasks, heldTaskIds))),
-    [heldTaskIds, todayTasks],
-  );
-  const listItems = showSettlingAsDone(buildTaskListItems(
-    homeSchedule.filter(task => !task.parentId && (showCompletedToday || !task.completed)),
-    groups,
-    homeSchedule,
-  ), settlingToday);
+  const settlingToday = useMemo(() => settlingTaskIds(todayTasks, heldCompletions), [heldCompletions, todayTasks]);
+  const layOutToday = (tasks: Task[]) => {
+    const schedule = orderHomeSchedule(tasks);
+    return buildTaskListItems(
+      schedule.filter(task => !task.parentId && (showCompletedToday || !task.completed)),
+      groups,
+      schedule,
+    );
+  };
+  const listItems = replaceStandIns(layOutToday(standInsForSettling(todayTasks, settlingToday)), settlingToday);
+  const remainingRows = settlingToday.size > 0 ? rowKeys(layOutToday(todayTasks)) : null;
+  const isLeaving = (rowKey: string) => remainingRows !== null && !remainingRows.has(rowKey);
   // Like the web, done tasks from earlier days are not leftovers.
   const leftoverTasks = useMemo(() => pastTasks
-    .filter(task => !task.parentId && (!task.completed || heldTaskIds.has(task.taskId))), [heldTaskIds, pastTasks]);
+    .filter(task => !task.parentId && (!task.completed || heldCompletions.has(task.taskId))), [heldCompletions, pastTasks]);
   const loadMoreLeftovers = async () => {
     if (loadingMoreLeftovers) return;
     setLoadingMoreLeftovers(true);
@@ -881,9 +900,13 @@ export default function TodayScreen() {
           <View style={styles.list}>
             {listItems.length ? listItems.map(item => {
               const itemKey = item.kind === 'task' ? taskItemKey(item.task.taskId) : groupItemKey(item.group.groupId);
-              return item.kind === 'task' ? (
+              const rowDragged = item.kind === 'task'
+                ? draggedTaskId === item.task.taskId
+                : draggedGroupId === item.group.groupId;
+              return (
+              <RowMotion key={itemKey} leaving={isLeaving(itemKey)} style={rowDragged && styles.draggedRow}>
+              {item.kind === 'task' ? (
               <TaskRow
-                key={itemKey}
                 task={item.task}
                 prefetchDetails
                 onToggle={() => void toggle(item.task)}
@@ -906,7 +929,6 @@ export default function TodayScreen() {
               />
               ) : (
               <DraggableTaskGroup
-                key={itemKey}
                 groupId={item.group.groupId}
                 enabled={!selectionActive && !item.group.isStatGroup}
                 dragging={draggedGroupId === item.group.groupId}
@@ -995,8 +1017,12 @@ export default function TodayScreen() {
                       { borderLeftColor: colors.border },
                     ]}>
                     {item.tasks.map(task => (
-                        <TaskRow
+                        <RowMotion
                         key={task.taskId}
+                        leaving={isLeaving(groupTaskKey(item.group.groupId, task.taskId))}
+                        style={draggedTaskId === task.taskId && styles.draggedRow}
+                        >
+                        <TaskRow
                         task={task}
                         prefetchDetails
                         onToggle={() => void toggle(task)}
@@ -1020,6 +1046,7 @@ export default function TodayScreen() {
                         groupLast={task.taskId === item.tasks[item.tasks.length - 1]?.taskId}
                         showSelectionBorder={!selectedGroupIdSet.has(item.group.groupId)}
                         />
+                        </RowMotion>
                     ))}
                   </View>
                 </Collapsible>
@@ -1034,6 +1061,8 @@ export default function TodayScreen() {
                   />
                 )}
               </DraggableTaskGroup>
+              )}
+              </RowMotion>
               );
             }) : (
               <Card style={styles.emptyCard}>
@@ -1043,6 +1072,7 @@ export default function TodayScreen() {
             )}
           </View>
           {leftoverTasks.length > 0 && (
+            <RowMotion>
             <TaskSection
               title="Leftovers"
               count={leftoverTasks.length}
@@ -1058,8 +1088,8 @@ export default function TodayScreen() {
             >
               <View style={styles.list}>
                 {leftoverTasks.map(task => (
+                  <RowMotion key={task.taskId} leaving={task.completed}>
                   <TaskRow
-                    key={task.taskId}
                     task={task}
                     prefetchDetails
                     onToggle={() => void toggle(task)}
@@ -1068,11 +1098,14 @@ export default function TodayScreen() {
                     onSelectionToggle={selectedTaskIds.length || selectedGroupIds.length ? () => toggleSelection(task.taskId) : undefined}
                     selected={selectedTaskIdSet.has(task.taskId)}
                   />
+                  </RowMotion>
                 ))}
               </View>
             </TaskSection>
+            </RowMotion>
           )}
           {showTodayEvents && (
+            <RowMotion>
             <Card style={[styles.flatCard, styles.eventsCard]}>
               <View style={styles.spaceBetween}>
                 <AppText variant="heading">Today’s events</AppText>
@@ -1107,6 +1140,7 @@ export default function TodayScreen() {
                 </View>
               )}
             </Card>
+            </RowMotion>
           )}
 
         </>
@@ -1182,6 +1216,8 @@ const styles = StyleSheet.create({
   spaceBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14 },
   taskActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   list: { gap: TASK_LIST_GAP },
+  // Siblings are stacked by their wrappers, so the dragged row's own zIndex is not enough.
+  draggedRow: { zIndex: 20 },
   group: { borderWidth: 0, borderRadius: 0, overflow: 'visible' },
   groupHeader: { minHeight: 64, borderTopLeftRadius: 19, borderTopRightRadius: 19, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: TASK_ROW_INSET, paddingRight: 14 },
   groupHeaderCollapsed: { borderBottomLeftRadius: 19, borderBottomRightRadius: 19 },

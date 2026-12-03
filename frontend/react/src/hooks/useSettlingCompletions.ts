@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { COMPLETION_SETTLE_MS } from '../../../shared/settlingCompletions';
+import { COMPLETION_SETTLE_MS, type HeldCompletions } from '../../../shared/settlingCompletions';
 
 /** Holds just-completed tasks in place while their animation plays; `beforeRelease` runs right before rows move. */
 export function useSettlingCompletions(beforeRelease?: () => void) {
-    const [heldTaskIds, setHeldTaskIds] = useState<ReadonlySet<string>>(() => new Set());
+    const [heldCompletions, setHeldCompletions] = useState<HeldCompletions>(() => new Map());
     const timersRef = useRef(new Map<string, number>());
     const beforeReleaseRef = useRef(beforeRelease);
     useEffect(() => { beforeReleaseRef.current = beforeRelease; }, [beforeRelease]);
@@ -15,16 +15,16 @@ export function useSettlingCompletions(beforeRelease?: () => void) {
 
     const holdCompleted = useCallback((taskIds: string[]) => {
         if (taskIds.length === 0) return;
-        setHeldTaskIds(previous => new Set([...previous, ...taskIds]));
+        setHeldCompletions(previous => new Map([...previous, ...taskIds.map(taskId => [taskId, false] as const)]));
         taskIds.forEach(taskId => {
             window.clearTimeout(timersRef.current.get(taskId));
             timersRef.current.set(taskId, window.setTimeout(() => {
                 timersRef.current.delete(taskId);
                 beforeReleaseRef.current?.();
-                setHeldTaskIds(previous => new Set([...previous].filter(id => id !== taskId)));
+                setHeldCompletions(previous => new Map([...previous].filter(([id]) => id !== taskId)));
             }, COMPLETION_SETTLE_MS));
         });
     }, []);
 
-    return { heldTaskIds, holdCompleted };
+    return { heldCompletions, holdCompleted };
 }

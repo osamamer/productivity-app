@@ -1,6 +1,6 @@
 import { keyframes } from '@mui/system';
 
-export const STRIKE_DURATION_MS = 320;
+export const STRIKE_DURATION_MS = 220;
 
 export const checkPop = keyframes`
     0% { transform: scale(0.7); }

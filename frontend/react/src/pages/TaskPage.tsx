@@ -161,7 +161,7 @@ export function TaskPage() {
     const completionRequestIdRef = useRef<Map<string, number>>(new Map());
     const completionConfirmedStateRef = useRef<Map<string, boolean>>(new Map());
     const showCompletedTasks = getShowCompletedHomeTasks();
-    const { heldTaskIds, holdCompleted } = useSettlingCompletions();
+    const { heldCompletions, holdCompleted } = useSettlingCompletions();
     allTasksRef.current = allTasks;
 
     useEffect(() => {
@@ -485,15 +485,15 @@ export function TaskPage() {
     const matchesSearch = useMemo(() => createTaskSearchMatcher(searchQuery), [searchQuery]);
     const visibleTodayTasks = useMemo(
         () => todayTasks.filter(task => !task.parentId
-            && (showCompletedTasks || !task.completed || heldTaskIds.has(task.taskId))
+            && (showCompletedTasks || !task.completed || heldCompletions.has(task.taskId))
             && matchesSearch(task)),
-        [heldTaskIds, matchesSearch, showCompletedTasks, todayTasks],
+        [heldCompletions, matchesSearch, showCompletedTasks, todayTasks],
     );
     const visibleFutureTasks = useMemo(
         () => futureTasks.filter(task => !task.parentId
-            && (showCompletedTasks || !task.completed || heldTaskIds.has(task.taskId))
+            && (showCompletedTasks || !task.completed || heldCompletions.has(task.taskId))
             && matchesSearch(task)),
-        [heldTaskIds, futureTasks, matchesSearch, showCompletedTasks],
+        [heldCompletions, futureTasks, matchesSearch, showCompletedTasks],
     );
     const futureTasksToShow = useMemo(() => {
         const sortedTasks = [...visibleFutureTasks].sort(compareUpcomingTasks);
@@ -505,9 +505,9 @@ export function TaskPage() {
         : TASK_PAGE_BATCH_SIZE;
     const filteredPastTasks = useMemo(
         () => pastTasks.filter(task => !task.parentId
-            && (showCompletedTasks || !task.completed || heldTaskIds.has(task.taskId))
+            && (showCompletedTasks || !task.completed || heldCompletions.has(task.taskId))
             && matchesSearch(task)),
-        [heldTaskIds, matchesSearch, pastTasks, showCompletedTasks],
+        [heldCompletions, matchesSearch, pastTasks, showCompletedTasks],
     );
     const visiblePastTasks = useMemo(
         () => [...filteredPastTasks]
@@ -521,9 +521,9 @@ export function TaskPage() {
         : TASK_PAGE_BATCH_SIZE;
     const visibleUndatedTasks = useMemo(
         () => undatedTasks.filter(task => !task.parentId
-            && (showCompletedTasks || !task.completed || heldTaskIds.has(task.taskId))
+            && (showCompletedTasks || !task.completed || heldCompletions.has(task.taskId))
             && matchesSearch(task)),
-        [heldTaskIds, matchesSearch, showCompletedTasks, undatedTasks],
+        [heldCompletions, matchesSearch, showCompletedTasks, undatedTasks],
     );
 
     const renderedTaskLists = useMemo(

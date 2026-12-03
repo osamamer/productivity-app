@@ -8,6 +8,7 @@ import { TaskBulkDateSheet } from '@/components/tasks/TaskBulkDateSheet';
 import { TaskSelectionActionsPopup } from '@/components/tasks/TaskSelectionActionsPopup';
 import { TaskDetailSheet } from '@/components/tasks/TaskDetailSheet';
 import { TASK_ROW_INSET, TaskRow } from '@/components/tasks/TaskRow';
+import { RowMotion } from '@/components/tasks/RowMotion';
 import { TaskSection } from '@/components/tasks/TaskSection';
 import { GroupChevron, GroupConnector } from '@/components/tasks/GroupChevron';
 import { animateCollapse, Collapsible } from '@/components/ui/Collapsible';
@@ -93,7 +94,7 @@ export default function TasksScreen() {
     addTask,
     updateTask: updateWorkspaceTask,
     removeTask: removeWorkspaceTask,
-    heldTaskIds,
+    heldCompletions,
     setTasksCompleted,
     toggleTaskCompletion,
     moveTask,
@@ -140,14 +141,14 @@ export default function TasksScreen() {
 
   const sectionTasks = useMemo(() => {
     const visible = (tasks: Task[]) => tasks.filter(task => !task.parentId
-      && (showCompletedTasks || !task.completed || heldTaskIds.has(task.taskId)));
+      && (showCompletedTasks || !task.completed || heldCompletions.has(task.taskId)));
     return {
       today: visible(todayTasks),
       comingUp: visible(futureTasks).sort(compareNearestFirst),
       leftovers: visible(pastTasks).sort(compareMostRecentFirst),
       undated: visible(undatedTasks),
     } satisfies Record<TaskSectionName, Task[]>;
-  }, [futureTasks, heldTaskIds, pastTasks, showCompletedTasks, todayTasks, undatedTasks]);
+  }, [futureTasks, heldCompletions, pastTasks, showCompletedTasks, todayTasks, undatedTasks]);
 
   const sectionsToRender: TaskSectionName[] = filter === 'today'
     ? ['today']
@@ -320,8 +321,8 @@ export default function TasksScreen() {
 
   function renderListItems(tasks: Task[]) {
     return buildTaskListItems(tasks, groups).map(item => item.kind === 'task' ? renderTask(item.task) : (
+      <RowMotion key={item.group.groupId}>
       <View
-        key={item.group.groupId}
         style={[styles.group, { borderWidth: selectedGroupIdSet.has(item.group.groupId) ? 2 : 0, borderColor: selectedGroupIdSet.has(item.group.groupId) ? colors.accent : colors.border, backgroundColor: 'transparent' }]}
       >
         <SilentPressable
@@ -372,14 +373,15 @@ export default function TasksScreen() {
           </View>
         </Collapsible>
       </View>
+      </RowMotion>
     ));
   }
 
   function renderTask(task: Task, inGroup = false, groupLast = false, groupSelected = false) {
     const selectionMode = selectedTaskIds.length > 0 || selectedGroupIds.length > 0;
     return (
+      <RowMotion key={task.taskId} leaving={task.completed && !showCompletedTasks}>
       <TaskRow
-        key={task.taskId}
         task={task}
         prefetchDetails
         onToggle={() => void toggle(task)}
@@ -391,6 +393,7 @@ export default function TasksScreen() {
         groupLast={groupLast}
         showSelectionBorder={!groupSelected}
       />
+      </RowMotion>
     );
   }
 
@@ -451,8 +454,8 @@ export default function TasksScreen() {
                 ? 'Leftovers'
                 : 'No date';
           return (
+            <RowMotion key={section}>
             <TaskSection
-              key={section}
               title={title}
               count={tasks.length}
               completedCount={tasks.filter(task => task.completed).length}
@@ -468,6 +471,7 @@ export default function TasksScreen() {
             >
               <View style={styles.list}>{renderListItems(tasks)}</View>
             </TaskSection>
+            </RowMotion>
           );
         })}
       </View>

@@ -7,8 +7,8 @@ function CheckedIcon({ animate }: { animate: boolean }) {
         <SvgIcon
             fontSize="small"
             sx={animate ? {
-                animation: `${checkPop} 300ms cubic-bezier(0.22, 1, 0.36, 1)`,
-                '& .check-mark': { animation: `${checkDraw} 220ms 70ms ease-out backwards` },
+                animation: `${checkPop} 240ms cubic-bezier(0.22, 1, 0.36, 1)`,
+                '& .check-mark': { animation: `${checkDraw} 170ms 40ms ease-out backwards` },
                 '@media (prefers-reduced-motion: reduce)': { animation: 'none', '& .check-mark': { animation: 'none' } },
             } : undefined}
         >
