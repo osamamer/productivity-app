@@ -12,7 +12,7 @@ export type TaskContextMenuState = { task: Task; top: number; left: number; anch
 export type TaskReminderEditorState = { taskId: string; top: number; left: number };
 export type TaskFeedback = {
     id: number;
-    severity: 'success' | 'error';
+    severity: 'success' | 'error' | 'deletion';
     message: string;
     undo?: () => void | Promise<void>;
 };

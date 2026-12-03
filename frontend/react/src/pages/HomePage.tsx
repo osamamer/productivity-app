@@ -934,7 +934,7 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
                         return next;
                     });
                     setSelectedGroupIds(previous => previous.filter(groupId => groupId !== request.group.groupId));
-                    showTaskFeedback('success', 'Statistic group removed');
+                    showTaskFeedback('deletion', 'Statistic group removed');
                     await refreshGroups(true);
                 } catch (error) {
                     console.error('Error removing statistic group:', error);
@@ -1035,9 +1035,9 @@ function LaborHome({ modeSwitch }: { modeSwitch: ReactNode }) {
                         taskGroupService.clearCache();
                         void Promise.allSettled([refreshTaskBuckets(true), refreshGroups()]);
                         invalidateResource('tasks');
-                    }, () => {}, 'success');
+                    }, () => {}, 'deletion');
                 } else {
-                    showTaskFeedback('success', message);
+                    showTaskFeedback('deletion', message);
                 }
             } catch (err) {
                 console.error(`Error deleting ${request.kind === 'group' ? 'group' : request.kind === 'bulk' ? 'selected tasks' : 'task'}:`, err);

@@ -28,7 +28,8 @@ export function HomeTaskFeedbackSnackbar({ feedback, onUndo, onDismiss }: HomeTa
         >
             {feedback ? (
                 <Alert
-                    severity={feedback.severity}
+                    severity={feedback.severity === 'deletion' ? 'success' : feedback.severity}
+                    color={feedback.severity === 'deletion' ? 'error' : undefined}
                     variant="outlined"
                     icon={<InfoOutlinedIcon fontSize="small" />}
                     action={feedback.undo ? (

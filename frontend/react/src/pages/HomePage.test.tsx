@@ -100,6 +100,7 @@ describe('Home (labor)', () => {
         expect(backend.tasks.map(task => task.name)).toEqual(['Stretch']);
         const feedback = await screen.findByRole('alert');
         expect(feedback).toHaveTextContent('Task deleted');
+        expect(feedback).toHaveClass('MuiAlert-colorError');
 
         await user.click(within(feedback).getByRole('button', { name: 'Undo' }));
 
@@ -210,9 +211,9 @@ function dragAbove(name: string, targetName: string) {
 describe('Home task sorting', () => {
     const NAMES = ['Early', 'Important', 'Evening'];
     const tasks = () => [
-        todayTask('Evening', { scheduledPerformDateTime: `${TODAY}T18:00:00`, displayOrder: 0 }),
+        todayTask('Evening', { scheduledPerformDateTime: `${TODAY}T18:00:00`, importance: 3, displayOrder: 0 }),
         todayTask('Early', { scheduledPerformDateTime: `${TODAY}T09:00:00`, importance: 1, displayOrder: 1 }),
-        todayTask('Important', { scheduledPerformDateTime: `${TODAY}T10:00:00`, importance: 9, displayOrder: 2 }),
+        todayTask('Important', { scheduledPerformDateTime: `${TODAY}T16:00:00`, importance: 9, displayOrder: 2 }),
     ];
 
     it('starts by priority, sorts by time from the pill, and offers custom only after a drag', async () => {
@@ -226,6 +227,11 @@ describe('Home task sorting', () => {
         await user.click(screen.getByRole('menuitemradio', { name: /Sort by time/ }));
 
         await waitFor(() => expect(taskNamesInOrder(NAMES)).toEqual(['Early', 'Important', 'Evening']));
+
+        await user.click(screen.getByRole('button', { name: 'Task order: Time' }));
+        await user.click(screen.getByRole('menuitemradio', { name: /Sort by priority/ }));
+
+        await waitFor(() => expect(taskNamesInOrder(NAMES)).toEqual(['Important', 'Early', 'Evening']));
     });
 
     it('switches to custom on a drag, keeping the rest as it was shown, and can return to it', async () => {

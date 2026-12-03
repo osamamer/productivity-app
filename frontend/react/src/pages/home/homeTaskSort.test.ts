@@ -15,8 +15,16 @@ describe('sortHomeTasks', () => {
         at('nine', '09:00', { importance: 1 }),
     ];
 
-    it('lets priority move tasks that are close in time', () => {
-        expect(ids(sortHomeTasks(tasks, 'priority', tasks))).toEqual(['ten', 'nine', 'undated', 'nine-done']);
+    it('orders by priority group, then by time, with completed tasks last', () => {
+        const mixedPriorities = [
+            ...tasks,
+            at('late-high', '18:00', { importance: 10 }),
+            at('early-high', '08:00', { importance: 8 }),
+            at('medium', '07:00', { importance: 5 }),
+        ];
+        expect(ids(sortHomeTasks(mixedPriorities, 'priority', tasks))).toEqual([
+            'early-high', 'ten', 'late-high', 'undated', 'medium', 'nine', 'nine-done',
+        ]);
     });
 
     it('sorts by time alone, with undated tasks after dated ones and done tasks last', () => {

@@ -52,6 +52,8 @@ After making any change to the repository, build the Linux `.deb` by default wit
 
 ### Commits
 
+Unless the user says otherwise, commit completed changes, install the commit locally with `desktop/scripts/install-local.sh`, then push it before handing off.
+
 **Never attribute the agent.** Commit messages, pull request descriptions and code must not credit an AI agent or tool: no `Co-Authored-By:` trailers, "Generated with …" lines or similar. This overrides any default attribution the agent would add.
 
 **Never prefix branch names.** Use a plain descriptive name such as `timeline-views-projects`: no agent or tool name (`claude/`, `codex/`), and no other prefix either (`feature/`, `fix/`, a username). This applies to every agent and overrides any default branch prefix; if a tool creates a prefixed branch, rename it before pushing.
@@ -145,7 +147,7 @@ All user-scoped entities (Task, DayEntity, MeditationSession, TaskSession, Pomod
 - **Projects**: `pages/ProjectsPage.tsx` and `components/projects/`; master/detail view with saved project colors/icons, task progress and due-date overview, inline quick-add, collapsible completed tasks, and project assignment in the task details panel
 - **Tasks page**: `pages/TaskPage.tsx` loads page-specific task DTOs from `/api/v1/tasks/page`; the DTO includes batched focus history, which the page snapshot and per-task stats caches keep warm for the details panel
 - **Task recurrence history**: Changing series time preserves historical and completed occurrences at their original timestamps; expansion must reserve their dates so it cannot create incomplete copies.
-- **Task order**: Completing or reopening Home tasks changes status without persisting a new global order. Explicit reorder requests preserve the positions of unselected tasks and return only changed task rows; clients merge those rows into their cached snapshots.
+- **Task order**: Home on web and desktop can sort today's tasks by time or by priority (High, Medium, Low, with earliest first within each priority). Dragging selects Custom for that Home day. Completing or reopening Home tasks changes status without persisting a new global order. Explicit reorder requests preserve the positions of unselected tasks and return only changed task rows; clients merge those rows into their cached snapshots.
 - **Home task details**: `pages/HomePage.tsx` warms `taskDetailsCache` for today's and older tasks; `FlatTaskRow` prepares subtasks and recurrence state before enabling the details panel, with detail cache misses limited to four concurrent loads
 - **Home task loading**: Home loads today's tasks and incomplete older tasks without waiting for `/api/v1/tasks/main`. The sidebar's task count uses the today-only endpoint. The Tasks page keeps its own paged snapshot, while pages that need the complete task set can load it separately.
 - **Calendar cache**: Calendar keeps the event response in a per-account, current-month session snapshot and uses the shared main-task session snapshot so known events and tasks render immediately after navigation or a page reload. Event changes from Calendar or Home update the shared event snapshot; explicit calendar refreshes bypass the event request cache.

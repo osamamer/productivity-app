@@ -55,7 +55,7 @@ export const PRIORITY_OPTIONS = [
     { label: 'High',   value: 9, color: '#ef4444' },
 ];
 
-export function currentPriorityLabel(importance: number): string {
+export function currentPriorityLabel(importance: number): 'High' | 'Medium' | 'Low' {
     if (importance > 7) return 'High';
     if (importance > 4) return 'Medium';
     return 'Low';

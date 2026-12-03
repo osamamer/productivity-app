@@ -1,4 +1,5 @@
-import { compareHomeTasks, orderHomeByTime, orderHomeSchedule } from '../../../../shared/homeTaskOrdering';
+import { compareHomeTasks, orderHomeByTime } from '../../../../shared/homeTaskOrdering';
+import { currentPriorityLabel } from '../../components/task-row/taskRowHelpers';
 import { getAuthCacheScope } from '../../services/utils/authHeaders';
 import type { Task } from '../../types/Task';
 import type { TaskGroup } from '../../types/TaskGroup';
@@ -14,6 +15,8 @@ export type HomeTaskSortState = {
     customDayKey: string | null;
     customSelected: boolean;
 };
+
+const PRIORITY_RANK = { High: 0, Medium: 1, Low: 2 };
 
 const DEFAULT_STATE: HomeTaskSortState = { automatic: 'priority', customDayKey: null, customSelected: false };
 
@@ -49,7 +52,10 @@ export function homeTaskSortFor(state: HomeTaskSortState, homeDayKey: string): H
 
 /** `savedOrder` is the full task list, whose order is the one the person last dragged into place. */
 export function sortHomeTasks(tasks: Task[], sort: HomeTaskSort, savedOrder: Task[]): Task[] {
-    if (sort === 'priority') return orderHomeSchedule(tasks);
+    if (sort === 'priority') {
+        return orderHomeByTime(tasks).sort((first, second) => compareHomeTasks(first, second)
+            || PRIORITY_RANK[currentPriorityLabel(first.importance)] - PRIORITY_RANK[currentPriorityLabel(second.importance)]);
+    }
     if (sort === 'time') return orderHomeByTime(tasks);
 
     const savedIndex = new Map(savedOrder.map((task, index) => [task.taskId, index] as const));

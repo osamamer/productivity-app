@@ -8,7 +8,7 @@ import ScheduleRoundedIcon from '@mui/icons-material/ScheduleRounded';
 import type { HomeTaskSort } from './homeTaskSort';
 
 const OPTIONS = [
-    { sort: 'priority', shortLabel: 'Priority', label: 'Sort by priority', hint: 'Important first among tasks close in time', Icon: FlagOutlinedIcon },
+    { sort: 'priority', shortLabel: 'Priority', label: 'Sort by priority', hint: 'High to low, earliest first within each priority', Icon: FlagOutlinedIcon },
     { sort: 'time', shortLabel: 'Time', label: 'Sort by time', hint: 'Earliest first', Icon: ScheduleRoundedIcon },
     { sort: 'custom', shortLabel: 'Custom', label: 'Custom', hint: 'Your order, for today', Icon: DragIndicatorRoundedIcon },
 ] as const;
