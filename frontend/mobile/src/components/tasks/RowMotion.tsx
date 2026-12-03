@@ -24,13 +24,15 @@ export const RowsMovingContext = createContext(false);
  * - The transition must be in place one render before the move, which is why rows are held for a moment after a tap.
  * - Removing a transition while it runs freezes the row halfway, so each row keeps it until its own slide is over.
  */
-export function RowMotion({ leaving = false, style, children }: PropsWithChildren<{
+export function RowMotion({ leaving = false, groupId, style, children }: PropsWithChildren<{
   /** The row is about to be removed: fade it out while it is held. */
   leaving?: boolean;
+  groupId?: string;
   style?: StyleProp<ViewStyle>;
 }>) {
   const completing = useContext(RowsMovingContext);
-  const movingGroup = useContext(GroupCollapseContext);
+  const movingGroups = useContext(GroupCollapseContext);
+  const movingGroup = movingGroups !== null && (!groupId || !movingGroups.has(groupId));
   const moving = completing || movingGroup;
   const sliding = useSharedValue(false);
   const [active, setActive] = useState(moving);

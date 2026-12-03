@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
+import { BoundariesCountdown } from '@/components/boundaries/BoundariesCountdown';
 import { PasswordField } from '@/components/boundaries/PasswordField';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppText } from '@/components/ui/AppText';
@@ -63,11 +64,12 @@ export default function BoundaryPasswords() {
           <AppText color="muted">Enter your master password to change either password.</AppText>
           <PasswordField value={master} onChangeText={setMaster} placeholder="Master password" autoFocus onSubmitEditing={() => void verify()} />
           <AppButton
-            label={wait.waiting ? `Wait ${wait.remaining} s` : 'Continue'}
+            label="Continue"
             loading={busy}
             disabled={wait.waiting}
             onPress={() => void verify()}
           />
+          {wait.waiting && <BoundariesCountdown label="Applying in" seconds={wait.remaining} />}
         </Card>
       ) : (
         <>

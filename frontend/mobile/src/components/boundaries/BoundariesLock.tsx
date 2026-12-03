@@ -8,13 +8,9 @@ import { Card } from '@/components/ui/Card';
 import { boundariesUnlockRemaining } from '@/lib/boundariesSession';
 import { useAppTheme } from '@/providers/ThemeProvider';
 import { Boundaries } from '@/services/boundaries';
+import { BoundariesCountdown } from './BoundariesCountdown';
 import { useBoundariesAccess } from './BoundariesGate';
 import { PasswordPrompt } from './PasswordPrompt';
-
-function formatCountdown(ms: number): string {
-  const total = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
-}
 
 /** Whether Boundaries can be changed right now, with Unlock (password, then ten seconds) or Lock now. */
 export function BoundariesLockCard() {
@@ -37,11 +33,9 @@ export function BoundariesLockCard() {
       </View>
       <View style={styles.copy}>
         <AppText variant="label">{access.editable ? 'Unlocked' : 'Locked'}</AppText>
-        <AppText variant="caption" color="muted">
-          {access.editable
-            ? `Changes allowed · locks again in ${formatCountdown(remaining)}`
-            : 'Look at everything freely. Unlock to change anything.'}
-        </AppText>
+        {access.editable
+          ? <BoundariesCountdown label="Locks again in" seconds={Math.ceil(remaining / 1_000)} />
+          : <AppText variant="caption" color="muted">Look at everything freely. Unlock to change anything.</AppText>}
       </View>
       {access.editable
         ? <AppButton compact variant="secondary" label="Lock now" onPress={access.lock} />

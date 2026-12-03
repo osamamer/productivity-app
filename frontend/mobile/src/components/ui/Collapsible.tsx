@@ -4,11 +4,11 @@ import Reanimated, { Easing, withSequence, withTiming, type LayoutAnimationFunct
 
 export const COLLAPSE_DURATION_MS = 340;
 
-export const GroupCollapseContext = createContext(false);
+export const GroupCollapseContext = createContext<ReadonlySet<string> | null>(null);
 
 export function useTaskGroupCollapse() {
   const [collapsedGroupIds, setCollapsedGroupIds] = useState<Set<string>>(() => new Set());
-  const [groupMoving, setGroupMoving] = useState(false);
+  const [movingGroups, setMovingGroups] = useState<ReadonlySet<string> | null>(null);
   const [motionRequest, setMotionRequest] = useState(0);
   const pending = useRef<string[]>([]);
 
@@ -26,7 +26,7 @@ export function useTaskGroupCollapse() {
         }
         return next;
       });
-      settled = setTimeout(() => setGroupMoving(false), COLLAPSE_DURATION_MS + 100);
+      settled = setTimeout(() => setMovingGroups(null), COLLAPSE_DURATION_MS + 100);
     });
     return () => {
       cancelAnimationFrame(frame);
@@ -36,11 +36,11 @@ export function useTaskGroupCollapse() {
 
   function toggleGroup(id: string) {
     pending.current.push(id);
-    setGroupMoving(true);
+    setMovingGroups(previous => new Set([...(previous ?? []), id]));
     setMotionRequest(request => request + 1);
   }
 
-  return { collapsedGroupIds, groupMoving, toggleGroup };
+  return { collapsedGroupIds, movingGroups, toggleGroup };
 }
 
 const reveal: LayoutAnimationFunction = values => {
@@ -60,8 +60,8 @@ const reveal: LayoutAnimationFunction = values => {
   };
 };
 
-export function Collapsible({ expanded, children }: PropsWithChildren<{ expanded: boolean }>) {
-  const moving = useContext(GroupCollapseContext);
+export function Collapsible({ expanded, groupId, children }: PropsWithChildren<{ expanded: boolean; groupId: string }>) {
+  const moving = useContext(GroupCollapseContext)?.has(groupId);
 
   // Native layout supplies the height before paint. Keep the content mounted at full size and clip
   // its wrapper at the same rate as the rows below move, so it cannot draw over those rows.
@@ -74,7 +74,9 @@ export function Collapsible({ expanded, children }: PropsWithChildren<{ expanded
       importantForAccessibility={expanded ? 'auto' : 'no-hide-descendants'}
       style={[(!expanded || moving) && styles.clip, !expanded && styles.collapsed]}
     >
-      <View style={styles.content}>{children}</View>
+      <GroupCollapseContext.Provider value={null}>
+        <View style={styles.content}>{children}</View>
+      </GroupCollapseContext.Provider>
     </Reanimated.View>
   );
 }

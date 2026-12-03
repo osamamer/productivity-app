@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppPopup } from '@/components/ui/AppPopup';
 import { AppText } from '@/components/ui/AppText';
+import { BoundariesCountdown } from './BoundariesCountdown';
 import { PasswordField } from './PasswordField';
 import { usePasswordWait } from './usePasswordWait';
 
@@ -79,7 +80,7 @@ function OpenPasswordPrompt({ title, message, placeholder, submitLabel, incorrec
           <AppButton style={styles.action} variant="secondary" label="Cancel" disabled={busy} onPress={cancel} />
           <AppButton
             style={styles.action}
-            label={wait.waiting ? `Wait ${wait.remaining} s` : submitLabel}
+            label={submitLabel}
             loading={busy}
             disabled={wait.waiting}
             onPress={() => void submit()}
@@ -94,7 +95,7 @@ function OpenPasswordPrompt({ title, message, placeholder, submitLabel, incorrec
         editable={!wait.waiting}
         onSubmitEditing={() => void submit()}
       />
-      {wait.waiting ? <AppText variant="caption" color="muted">A moment to be sure. This goes through in {wait.remaining} s.</AppText> : null}
+      {wait.waiting ? <BoundariesCountdown label="Applying in" seconds={wait.remaining} /> : null}
       {error ? <AppText variant="caption" color="danger">{error}</AppText> : null}
     </AppPopup>
   );
