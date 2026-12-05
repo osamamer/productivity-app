@@ -119,6 +119,7 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "4780:4780"
     volumes:
       - caddy_data:/data
       - caddy_config:/config

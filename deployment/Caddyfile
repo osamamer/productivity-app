@@ -65,3 +65,8 @@
     rewrite * /auth{uri}
     reverse_proxy keycloak:8080
 }
+
+{$APP_DOMAIN}:4780 {
+    encode zstd gzip
+    reverse_proxy nuclear-sync:4780
+}
