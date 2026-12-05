@@ -1,20 +1,6 @@
-import { Task } from '../../types/Task';
 import { PomodoroStatus } from '../../types/PomodoroStatus';
 
-export function sortSubtasks(items: Task[]): Task[] {
-    return [...items].sort((first, second) => {
-        const firstCreated = Date.parse(first.creationDateTime);
-        const secondCreated = Date.parse(second.creationDateTime);
-        if (Number.isFinite(firstCreated) && Number.isFinite(secondCreated)
-            && firstCreated !== secondCreated) {
-            return firstCreated - secondCreated;
-        }
-        if (first.displayOrder !== second.displayOrder) {
-            return first.displayOrder - second.displayOrder;
-        }
-        return first.taskId.localeCompare(second.taskId);
-    });
-}
+export { sortSubtasks } from '../../../../shared/subtaskOrdering';
 
 export function checkboxColor(importance: number): string {
     if (importance > 7) return '#ef4444';

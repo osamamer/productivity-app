@@ -59,6 +59,7 @@ import {
     updateCachedTaskDetails,
     type TaskDetailsCacheEntry,
 } from '../services/cache/taskDetailsCache';
+import { nextSubtaskDisplayOrder } from '../../../shared/subtaskOrdering';
 import { SubtaskNameField } from './task/SubtaskNameField';
 import { SubtaskBulkActions } from './task/SubtaskSelection';
 import { useSubtaskSelection } from './task/useSubtaskSelection';
@@ -1071,7 +1072,7 @@ export const FlatTaskRow = React.memo(function FlatTaskRow({
             parentId: task.taskId,
             tag: '',
             importance: 0,
-            displayOrder: subtasks.length,
+            displayOrder: nextSubtaskDisplayOrder(subtasks),
             mentalThreadId: null,
             projectId: task.projectId,
             taskSeriesId: null,

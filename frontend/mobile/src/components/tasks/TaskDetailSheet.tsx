@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
+import { nextSubtaskDisplayOrder } from '../../../../shared/subtaskOrdering';
 import { titleFontSize } from '../../../../shared/titleFontSize';
 import { fieldsFromRepeatRule, NO_REPEAT, repeatRuleFromFields } from '../../../../shared/repeatRule';
 import { scheduleOf, seriesStartFor, whenDraftFromSchedule, type WhenChange } from '../../../../shared/whenDraft';
@@ -226,7 +227,7 @@ export function TaskDetailSheet({ task, onClose, onUpdated, onDeleted, onDeleted
       parentId: task.taskId,
       tag: task.tag ?? '',
       importance: task.importance,
-      displayOrder: subtasks.length,
+      displayOrder: nextSubtaskDisplayOrder(subtasks),
       mentalThreadId: task.mentalThreadId ?? null,
       taskSeriesId: null,
       seriesOccurrenceAt: null,

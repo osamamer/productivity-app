@@ -99,24 +99,11 @@ const PRIORITY_OPTIONS = [
     { label: 'High', value: 9, color: '#ef4444' },
 ];
 
+import { nextSubtaskDisplayOrder, sortSubtasks } from '../../../../shared/subtaskOrdering';
+
 const EMPTY_SUBTASKS: Task[] = [];
 const TASK_NAME_SCALE_START = 48;
 const TASK_NAME_SCALE_END = 240;
-
-function sortSubtasks(items: Task[]): Task[] {
-    return [...items].sort((first, second) => {
-        const firstCreated = Date.parse(first.creationDateTime);
-        const secondCreated = Date.parse(second.creationDateTime);
-        if (Number.isFinite(firstCreated) && Number.isFinite(secondCreated)
-            && firstCreated !== secondCreated) {
-            return firstCreated - secondCreated;
-        }
-        if (first.displayOrder !== second.displayOrder) {
-            return first.displayOrder - second.displayOrder;
-        }
-        return first.taskId.localeCompare(second.taskId);
-    });
-}
 
 function areSubtasksEqual(previous: Task[], next: Task[]): boolean {
     if (previous.length !== next.length) return false;
@@ -962,7 +949,7 @@ export const TaskDetailsPanel = React.memo(function TaskDetailsPanel({
             parentId: task.taskId,
             tag: '',
             importance: 0,
-            displayOrder: visibleSubtaskState.items.length,
+            displayOrder: nextSubtaskDisplayOrder(visibleSubtaskState.items),
             mentalThreadId: null,
             projectId: task.projectId,
             taskSeriesId: null,
@@ -1005,7 +992,7 @@ export const TaskDetailsPanel = React.memo(function TaskDetailsPanel({
             setSubtaskError('Unable to create subtask.');
             throw error;
         }
-    }, [onCreateSubtask, task, visibleSubtaskState.items.length]);
+    }, [onCreateSubtask, task, visibleSubtaskState.items]);
 
     const handleDeleteSubtask = useCallback(async (subtask: Task) => {
         setSubtaskState(previous => {
