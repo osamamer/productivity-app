@@ -18,6 +18,7 @@ import { useTheme } from "@mui/material";
 import {
     DayCellContentArg,
     DayCellMountArg,
+    DayHeaderContentArg,
     DatesSetArg,
     EventApi,
     EventClickArg,
@@ -992,6 +993,16 @@ export function MonthCalendar({
             </Box>
         );
     }, [dayTemplateByDate, handleDayTemplateClick]);
+
+    const renderDayHeaderContent = useCallback((arg: DayHeaderContentArg) => {
+        if (arg.view.type !== 'dayGridWeek') return arg.text;
+        return (
+            <Box component="span" className="calendar-week-header">
+                <Box component="span" className="calendar-week-header-weekday">{format(arg.date, 'EEE')}</Box>
+                <Box component="span" className="calendar-week-header-date">{format(arg.date, 'd')}</Box>
+            </Box>
+        );
+    }, []);
 
     const handleSaveTemplate = useCallback(async (request: DayTemplateRequest) => {
         if (templateEditTarget) {
@@ -2333,28 +2344,85 @@ export function MonthCalendar({
                             padding: '4px',
                         },
                         '& .fc-dayGridWeek-view .fc-daygrid-day-frame': {
-                            minHeight: '96px',
+                            minHeight: '120px',
+                            padding: '2px 0 8px',
                         },
                         '& .fc-dayGridWeek-view': {
                             width: '100%',
                             maxWidth: 'none',
                             margin: 0,
                         },
+                        // Week view: open columns split by hairlines, today marked by a filled date
+                        // circle and a faint column tint rather than a box.
                         '& .fc-dayGridWeek-view .fc-col-header-cell': {
-                            padding: '6px 4px 8px',
-                        },
-                        '& .fc-dayGridWeek-view .fc-col-header-cell.fc-day-today': {
-                            backgroundColor: `${theme.palette.mode === 'dark'
-                                ? 'rgba(255, 255, 255, 0.06)'
-                                : 'rgba(0, 0, 0, 0.04)'} !important`,
-                            boxShadow: `inset 0 -3px 0 ${theme.palette.text.primary}`,
                             opacity: 1,
+                            padding: '8px 4px 10px',
+                            borderBottom: `1px solid ${alpha(theme.palette.text.primary, theme.palette.mode === 'dark' ? 0.08 : 0.07)}`,
+                            textTransform: 'none',
                         },
-                        '& .fc-dayGridWeek-view .fc-col-header-cell.fc-day-today .fc-col-header-cell-cushion': {
-                            color: `${theme.palette.text.primary} !important`,
-                            fontWeight: 800,
+                        '& .fc-dayGridWeek-view .fc-col-header-cell-cushion': {
+                            padding: 0,
+                            color: theme.palette.text.primary,
+                            textDecoration: 'none',
+                        },
+                        '& .calendar-week-header': {
+                            alignItems: 'center',
+                            display: 'inline-flex',
+                            flexDirection: 'column',
+                            gap: '4px',
+                        },
+                        '& .calendar-week-header-weekday': {
+                            color: theme.palette.text.secondary,
+                            fontSize: '0.7rem',
+                            fontWeight: 600,
+                            letterSpacing: '0.08em',
+                            textTransform: 'uppercase',
+                        },
+                        '& .calendar-week-header-date': {
+                            alignItems: 'center',
+                            borderRadius: '50%',
+                            display: 'inline-flex',
+                            fontSize: '1.05rem',
+                            fontWeight: 500,
+                            height: '32px',
+                            justifyContent: 'center',
+                            width: '32px',
+                        },
+                        '& .fc-dayGridWeek-view .fc-col-header-cell.fc-day-today .calendar-week-header-weekday': {
+                            color: theme.palette.primary.main,
+                        },
+                        '& .fc-dayGridWeek-view .fc-col-header-cell.fc-day-today .calendar-week-header-date': {
+                            backgroundColor: theme.palette.primary.main,
+                            color: theme.palette.primary.contrastText,
+                            fontWeight: 700,
+                        },
+                        '& .fc-dayGridWeek-view .fc-col-header-cell.fc-day-past .calendar-week-header-date': {
+                            color: theme.palette.text.secondary,
+                        },
+                        '& .fc-dayGridWeek-view .fc-daygrid-day': {
+                            background: 'transparent',
+                            margin: 0,
+                            outline: 'none',
+                            '&:hover': {
+                                background: alpha(theme.palette.text.primary, theme.palette.mode === 'dark' ? 0.04 : 0.025),
+                            },
+                        },
+                        '& .fc-dayGridWeek-view .fc-daygrid-day + .fc-daygrid-day': {
+                            borderLeft: `1px solid ${alpha(theme.palette.text.primary, theme.palette.mode === 'dark' ? 0.08 : 0.07)} !important`,
+                        },
+                        '& .fc-dayGridWeek-view .fc-daygrid-day.fc-day-today': {
+                            background: `${alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.07 : 0.05)} !important`,
+                            outline: 'none',
+                        },
+                        '& .fc-dayGridWeek-view .calendar-day-cell-header': {
+                            minHeight: '24px',
+                        },
+                        '& .fc-dayGridWeek-view .fc-daygrid-event-harness': {
+                            margin: '0 6px 4px',
                         },
                         '& .fc-dayGridWeek-view .fc-daygrid-event': {
+                            margin: 0,
+                            padding: '5px 8px',
                             overflow: 'visible',
                             textOverflow: 'clip',
                             whiteSpace: 'normal',
@@ -2406,27 +2474,15 @@ export function MonthCalendar({
                             padding: '0 4px',
                         },
                         '& .fc-daygrid-day.fc-day-today': {
-                            background: theme.palette.mode === 'dark'
-                                ? 'rgba(255, 255, 255, 0.04) !important'
-                                : 'rgba(0, 0, 0, 0.03) !important',
-                            borderRadius: '0px',
-                            outline: `2px solid ${theme.palette.text.primary}`,
-                            outlineOffset: '-2px',
+                            background: `${alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.07 : 0.05)} !important`,
                         },
-                        '& .fc-daygrid-day.fc-day-today .fc-daygrid-day-number': {
-                            color: theme.palette.text.primary,
-                            fontWeight: 800,
-                        },
-                        '& .fc-dayGridWeek-view .fc-daygrid-day.fc-day-today': {
-                            background: theme.palette.mode === 'dark'
-                                ? 'rgba(255, 255, 255, 0.03) !important'
-                                : 'rgba(0, 0, 0, 0.02) !important',
-                            outline: `1px solid ${theme.palette.text.primary}`,
-                            outlineOffset: '-1px',
-                        },
-                        '& .fc-dayGridWeek-view .fc-daygrid-day.fc-day-today .fc-daygrid-day-number': {
-                            color: `${theme.palette.text.primary} !important`,
-                            fontWeight: 600,
+                        '& .fc-dayGridMonth-view .fc-daygrid-day.fc-day-today .calendar-day-number': {
+                            backgroundColor: theme.palette.primary.main,
+                            borderRadius: '12px',
+                            color: theme.palette.primary.contrastText,
+                            fontWeight: 700,
+                            justifyContent: 'center',
+                            minWidth: '24px',
                         },
                         '& .fc-toolbar-title': {
                             fontSize: '1.5rem',
@@ -2631,6 +2687,7 @@ export function MonthCalendar({
                             fixedMirrorParent={document.body}
                             events={calendarEvents}
                             dayCellContent={renderDayCellContent}
+                            dayHeaderContent={renderDayHeaderContent}
                             eventContent={renderEventContent}
                             eventOrder="eventTypeOrder,start,title"
                             eventDidMount={handleEventDidMount}

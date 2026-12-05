@@ -4,9 +4,9 @@ import { StyleSheet, View } from 'react-native';
 
 import { localDate } from '@/lib/date';
 import { useAppTheme } from '@/providers/ThemeProvider';
-import { AppText } from '../ui/AppText';
+import { APP_FONT_SEMIBOLD, AppText } from '../ui/AppText';
 import { SilentPressable } from '../ui/SilentPressable';
-import type { CalendarGridItem } from './MonthCalendarGrid';
+import { todayTint, type CalendarGridItem } from './MonthCalendarGrid';
 
 interface WeekCalendarGridProps {
   weekStart: Date;
@@ -39,6 +39,10 @@ function weekLabel(start: Date): string {
 
 function dayLabel(day: Date): string {
   return new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short', day: 'numeric' }).format(day);
+}
+
+function weekdayLabel(day: Date): string {
+  return new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(day).toUpperCase();
 }
 
 function itemLabel(item: CalendarGridItem): string {
@@ -121,29 +125,41 @@ export function WeekCalendarGrid({
         </View>
       ) : (
         <View style={styles.days}>
-          {days.map(day => {
+          {days.map((day, index) => {
             const key = localDate(day);
             const items = itemsByDate.get(key) ?? [];
             const isToday = key === today;
+            const isPast = key < today;
             return (
-              <View key={key} style={[styles.day, { borderColor: colors.border }]}>
-                <SilentPressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${dayLabel(day)}${items.length ? `, ${items.length} items` : ''}`}
-                  onPress={() => onDayPress(key, items)}
-                  style={({ pressed }) => [styles.dayHeader, isToday && { borderColor: colors.accent }, isToday && styles.todayHeader, pressed && styles.pressed]}>
-                  <View style={styles.dayHeading}>
-                    <AppText variant="label" style={isToday && { color: colors.accent }}>{dayLabel(day)}</AppText>
-                    {isToday && <AppText variant="caption" color="accent">Today</AppText>}
+              <SilentPressable
+                key={key}
+                accessibilityRole="button"
+                accessibilityLabel={`${dayLabel(day)}${isToday ? ', today' : ''}${items.length ? `, ${items.length} items` : ''}`}
+                onPress={() => onDayPress(key, items)}
+                style={({ pressed }) => [
+                  styles.day,
+                  index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+                  isToday && [styles.today, { backgroundColor: todayTint(colors.accent), borderTopColor: 'transparent' }],
+                  pressed && styles.pressed,
+                ]}>
+                <View style={styles.dateColumn}>
+                  <AppText variant="label" style={[styles.weekday, { color: isToday ? colors.accent : colors.textMuted }]}>
+                    {weekdayLabel(day)}
+                  </AppText>
+                  <View style={[styles.dateCircle, isToday && { backgroundColor: colors.accent }]}>
+                    <AppText
+                      variant="body"
+                      style={[styles.dateNumber, { color: isToday ? colors.onAccent : isPast ? colors.textMuted : colors.text }, isToday && styles.todayNumber]}>
+                      {day.getDate()}
+                    </AppText>
                   </View>
-                  <AppText variant="caption" color="muted">{items.length ? `${items.length} item${items.length === 1 ? '' : 's'}` : 'Free'}</AppText>
-                </SilentPressable>
-                {items.length > 0 && (
-                  <View style={styles.items}>
-                    {items.map(item => <CalendarAgendaItem key={item.id} item={item} onPress={() => onItemPress(item)} />)}
-                  </View>
-                )}
-              </View>
+                </View>
+                <View style={styles.items}>
+                  {items.length > 0
+                    ? items.map(item => <CalendarAgendaItem key={item.id} item={item} onPress={() => onItemPress(item)} />)
+                    : <AppText variant="caption" color="muted" style={styles.free}>Free</AppText>}
+                </View>
+              </SilentPressable>
             );
           })}
         </View>
@@ -159,12 +175,16 @@ const styles = StyleSheet.create({
   navigation: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   navButton: { width: 32, height: 36, alignItems: 'center', justifyContent: 'center' },
   todayButton: { minHeight: 32, borderRadius: 10, justifyContent: 'center', paddingHorizontal: 9 },
-  days: { gap: 6 },
-  day: { borderWidth: 1, borderRadius: 10, padding: 6, gap: 5 },
-  dayHeader: { gap: 3 },
-  todayHeader: { borderWidth: 1, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 5, margin: -1 },
-  dayHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  items: { gap: 5 },
+  days: { gap: 0 },
+  day: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 10, paddingHorizontal: 8 },
+  today: { borderRadius: 12 },
+  dateColumn: { width: 40, alignItems: 'center', gap: 2 },
+  weekday: { fontSize: 11, lineHeight: 14, letterSpacing: 0.8 },
+  dateCircle: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  dateNumber: { fontSize: 17, lineHeight: 22 },
+  todayNumber: { fontFamily: APP_FONT_SEMIBOLD },
+  free: { paddingTop: 16 },
+  items: { flex: 1, minWidth: 0, gap: 6, paddingTop: 4 },
   item: { minHeight: 36, borderRadius: 7, borderWidth: 1, paddingHorizontal: 7, paddingVertical: 5, flexDirection: 'row', alignItems: 'center', gap: 5, overflow: 'hidden' },
   itemDot: { width: 6, height: 6, borderRadius: 3, flexShrink: 0 },
   itemText: { flex: 1, minWidth: 0 },

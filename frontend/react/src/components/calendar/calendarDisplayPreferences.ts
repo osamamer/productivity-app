@@ -19,16 +19,32 @@ export type CalendarDisplaySettings = {
 
 export type CalendarDisplayPreferences = Record<CalendarDisplayView, CalendarDisplaySettings>;
 
+// A device with no saved choice starts with just events and one-off tasks; the noisier
+// layers (daily repeats, stat check-ins, planned time) are opt-in.
 export const DEFAULT_CALENDAR_DISPLAY_SETTINGS: CalendarDisplaySettings = {
     showTasks: true,
-    showStatTasks: true,
-    showDailyRecurringTasks: true,
-    showStats: true,
-    showChunks: true,
+    showStatTasks: false,
+    showDailyRecurringTasks: false,
+    showStats: false,
+    showChunks: false,
     taskStatus: 'open',
     priorityFilters: [3, 6, 9],
     selectedStatIds: null,
 };
+
+// Fills fields missing from a device's saved preferences (saved before those switches existed)
+// with what that device showed back then, so a saved choice never changes under the user.
+const SAVED_PREFERENCE_FALLBACK_SETTINGS: CalendarDisplaySettings = {
+    ...DEFAULT_CALENDAR_DISPLAY_SETTINGS,
+    showStatTasks: true,
+    showDailyRecurringTasks: true,
+    showStats: true,
+    showChunks: true,
+};
+
+function copySettings(settings: CalendarDisplaySettings): CalendarDisplaySettings {
+    return { ...settings, priorityFilters: [...settings.priorityFilters] };
+}
 
 export function defaultCalendarDisplayPreferences(): CalendarDisplayPreferences {
     return {
@@ -43,7 +59,10 @@ export function defaultCalendarDisplayPreferences(): CalendarDisplayPreferences 
     };
 }
 
-export function normalizeCalendarDisplaySettings(value: unknown): CalendarDisplaySettings {
+export function normalizeCalendarDisplaySettings(
+    value: unknown,
+    fallback: CalendarDisplaySettings = SAVED_PREFERENCE_FALLBACK_SETTINGS,
+): CalendarDisplaySettings {
     const parsed = value && typeof value === 'object' && !Array.isArray(value)
         ? value as Partial<CalendarDisplaySettings>
         : {};
@@ -51,28 +70,28 @@ export function normalizeCalendarDisplaySettings(value: unknown): CalendarDispla
     return {
         showTasks: typeof parsed.showTasks === 'boolean'
             ? parsed.showTasks
-            : DEFAULT_CALENDAR_DISPLAY_SETTINGS.showTasks,
+            : fallback.showTasks,
         showStatTasks: typeof parsed.showStatTasks === 'boolean'
             ? parsed.showStatTasks
-            : DEFAULT_CALENDAR_DISPLAY_SETTINGS.showStatTasks,
+            : fallback.showStatTasks,
         showDailyRecurringTasks: typeof parsed.showDailyRecurringTasks === 'boolean'
             ? parsed.showDailyRecurringTasks
-            : DEFAULT_CALENDAR_DISPLAY_SETTINGS.showDailyRecurringTasks,
+            : fallback.showDailyRecurringTasks,
         showStats: typeof parsed.showStats === 'boolean'
             ? parsed.showStats
-            : DEFAULT_CALENDAR_DISPLAY_SETTINGS.showStats,
+            : fallback.showStats,
         showChunks: typeof parsed.showChunks === 'boolean'
             ? parsed.showChunks
-            : DEFAULT_CALENDAR_DISPLAY_SETTINGS.showChunks,
-        taskStatus: parsed.taskStatus === 'open' || parsed.taskStatus === 'completed'
+            : fallback.showChunks,
+        taskStatus: parsed.taskStatus === 'all' || parsed.taskStatus === 'open' || parsed.taskStatus === 'completed'
             ? parsed.taskStatus
-            : DEFAULT_CALENDAR_DISPLAY_SETTINGS.taskStatus,
+            : fallback.taskStatus,
         priorityFilters: Array.isArray(parsed.priorityFilters)
             ? parsed.priorityFilters.filter(value => PRIORITY_OPTIONS.some(option => option.value === value))
-            : [...DEFAULT_CALENDAR_DISPLAY_SETTINGS.priorityFilters],
+            : [...fallback.priorityFilters],
         selectedStatIds: Array.isArray(parsed.selectedStatIds)
             ? parsed.selectedStatIds.filter((id): id is string => typeof id === 'string')
-            : DEFAULT_CALENDAR_DISPLAY_SETTINGS.selectedStatIds,
+            : fallback.selectedStatIds,
     };
 }
 
@@ -93,7 +112,7 @@ export function readCalendarDisplayPreferences(): CalendarDisplayPreferences {
             // Keep existing month settings when upgrading from the original flat preference shape.
             return {
                 month: normalizeCalendarDisplaySettings(parsed),
-                week: defaults.week,
+                week: copySettings(SAVED_PREFERENCE_FALLBACK_SETTINGS),
             };
         }
 

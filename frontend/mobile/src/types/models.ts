@@ -28,6 +28,8 @@ export interface Task {
   taskSeriesId: string | null;
   linkedStatDefinitionId?: string | null;
   seriesOccurrenceAt: string | null;
+  /** The series' rule for an occurrence of a repeating task. */
+  recurrenceFrequency?: TaskRecurrenceFrequency | null;
   skipped: boolean;
   statLinked?: boolean;
 }

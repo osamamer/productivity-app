@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { localDate } from '@/lib/date';
 import { useAppTheme } from '@/providers/ThemeProvider';
 import type { CalendarEventStatus } from '@/types/models';
-import { AppText } from '../ui/AppText';
+import { APP_FONT_SEMIBOLD, AppText } from '../ui/AppText';
 import { Card } from '../ui/Card';
 import { SilentPressable } from '../ui/SilentPressable';
 
@@ -37,6 +37,11 @@ interface MonthCalendarGridProps {
   onToday: () => void;
   onDayPress: (date: string, items: CalendarGridItem[]) => void;
   onItemPress: (item: CalendarGridItem) => void;
+}
+
+/** The faint wash behind today, shared by the month and week grids; the date circle carries the accent. */
+export function todayTint(accent: string): string {
+  return `${accent}12`;
 }
 
 function monthStart(month: Date): Date {
@@ -127,12 +132,12 @@ export function MonthCalendarGrid({
                   styles.day,
                   { borderColor: colors.border, backgroundColor: inMonth ? colors.surface : colors.background },
                   !inMonth && styles.outsideDay,
-                  isToday && { borderColor: colors.accent },
+                  isToday && { backgroundColor: todayTint(colors.accent) },
                   pressed && styles.pressed,
                 ]}>
                 <View style={styles.dayHeader}>
-                  <View style={[styles.dayNumber, isToday && { borderWidth: 1, borderColor: colors.accent }]}>
-                    <AppText variant="caption" style={{ color: isToday ? colors.accent : inMonth ? colors.text : colors.textMuted }}>{day.getDate()}</AppText>
+                  <View style={[styles.dayNumber, isToday && { backgroundColor: colors.accent }]}>
+                    <AppText variant="caption" style={[{ color: isToday ? colors.onAccent : inMonth ? colors.text : colors.textMuted }, isToday && styles.todayNumber]}>{day.getDate()}</AppText>
                   </View>
                   {items.length > 0 && <AppText variant="caption" color="muted">{items.length}</AppText>}
                 </View>
@@ -197,6 +202,7 @@ const styles = StyleSheet.create({
   day: { width: '14.2857%', minHeight: 108, borderWidth: 1, borderRadius: 8, padding: 3, gap: 4 },
   outsideDay: { opacity: 0.6 },
   dayHeader: { minHeight: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  todayNumber: { fontFamily: APP_FONT_SEMIBOLD },
   dayNumber: { minWidth: 21, height: 21, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   items: { gap: 2, minWidth: 0 },
   item: { minHeight: 20, borderRadius: 4, borderWidth: 1, paddingHorizontal: 2, flexDirection: 'row', alignItems: 'center', gap: 2, overflow: 'hidden' },

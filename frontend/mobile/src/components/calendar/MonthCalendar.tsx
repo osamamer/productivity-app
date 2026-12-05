@@ -19,6 +19,15 @@ import { formatDurationValue, formatTimeValue } from '@/lib/statValues';
 import { booleanStatColor } from '@/lib/statMorality';
 import { datesCoveredByOccurrence, expandCalendarEvent } from '@/lib/calendarRecurrence';
 import { createCalendarOptions as getCreateCalendarOptions, filterByVisibleCalendar, initialCalendarId as getInitialCalendarId } from '@/lib/calendarSelection';
+import {
+  DEFAULT_DISPLAY_PREFERENCES,
+  DISPLAY_PREFERENCES_KEY,
+  PRIORITY_OPTIONS,
+  isEventShownInCalendar,
+  isTaskShownInCalendar,
+  readDisplayPreferences,
+  type CalendarDisplayPreferences,
+} from '@/lib/calendarDisplayPreferences';
 import { reportError } from '@/lib/errors';
 import { useAppTheme } from '@/providers/ThemeProvider';
 import { api } from '@/services/api';
@@ -28,34 +37,6 @@ import { AppPopup } from '../ui/AppPopup';
 import { AppText } from '../ui/AppText';
 import { ChoiceChips } from '../ui/ChoiceChips';
 import { SilentPressable } from '../ui/SilentPressable';
-
-type TaskStatusFilter = 'all' | 'open' | 'completed';
-
-interface CalendarDisplayPreferences {
-  viewMode: CalendarViewMode;
-  showTasks: boolean;
-  showStats: boolean;
-  taskStatus: TaskStatusFilter;
-  priorityFilters: number[];
-  selectedStatIds: string[] | null;
-}
-
-type CalendarViewMode = 'month' | 'week' | 'day';
-
-const DISPLAY_PREFERENCES_KEY = 'mobile.calendar-display-preferences';
-const PRIORITY_OPTIONS = [
-  { label: 'Low', value: 3, color: '#1976d2' },
-  { label: 'Medium', value: 6, color: '#eab308' },
-  { label: 'High', value: 9, color: '#ef4444' },
-] as const;
-const DEFAULT_DISPLAY_PREFERENCES: CalendarDisplayPreferences = {
-  viewMode: 'month',
-  showTasks: true,
-  showStats: true,
-  taskStatus: 'all',
-  priorityFilters: [3, 6, 9],
-  selectedStatIds: null,
-};
 
 function monthStart(month: Date): Date {
   return new Date(month.getFullYear(), month.getMonth(), 1);
@@ -88,27 +69,6 @@ function statColor(definition: StatDefinition, value: number, colors: ReturnType
   if (definition.type !== 'BOOLEAN') return colors.secondary;
   if (status === 'NOT_PLANNED') return colors.notPlanned;
   return booleanStatColor(definition, value === 1 ? 1 : 0, colors);
-}
-
-function readPreferences(value: string | null): CalendarDisplayPreferences {
-  if (!value) return DEFAULT_DISPLAY_PREFERENCES;
-  try {
-    const parsed = JSON.parse(value) as Partial<CalendarDisplayPreferences>;
-    return {
-      viewMode: parsed.viewMode === 'week' || parsed.viewMode === 'day' ? parsed.viewMode : DEFAULT_DISPLAY_PREFERENCES.viewMode,
-      showTasks: typeof parsed.showTasks === 'boolean' ? parsed.showTasks : DEFAULT_DISPLAY_PREFERENCES.showTasks,
-      showStats: typeof parsed.showStats === 'boolean' ? parsed.showStats : DEFAULT_DISPLAY_PREFERENCES.showStats,
-      taskStatus: parsed.taskStatus === 'open' || parsed.taskStatus === 'completed' ? parsed.taskStatus : DEFAULT_DISPLAY_PREFERENCES.taskStatus,
-      priorityFilters: Array.isArray(parsed.priorityFilters)
-        ? parsed.priorityFilters.filter(item => PRIORITY_OPTIONS.some(option => option.value === item))
-        : DEFAULT_DISPLAY_PREFERENCES.priorityFilters,
-      selectedStatIds: Array.isArray(parsed.selectedStatIds)
-        ? parsed.selectedStatIds.filter((item): item is string => typeof item === 'string')
-        : null,
-    };
-  } catch {
-    return DEFAULT_DISPLAY_PREFERENCES;
-  }
 }
 
 function startOfWeek(date: Date): Date {
@@ -277,7 +237,7 @@ export function MonthCalendar({
     void AsyncStorage.getItem(DISPLAY_PREFERENCES_KEY).then(value => {
       if (!active) return;
       if (!preferencesChangedBeforeLoadRef.current) {
-        const loadedPreferences = readPreferences(value);
+        const loadedPreferences = readDisplayPreferences(value);
         preferencesRef.current = loadedPreferences;
         setPreferences(loadedPreferences);
       }
@@ -306,8 +266,9 @@ export function MonthCalendar({
   const createCalendarId = getInitialCalendarId(calendars);
   const createCalendarOptions = useMemo(() => getCreateCalendarOptions(calendars), [calendars]);
   const visibleEvents = useMemo(
-    () => calendarsLoading ? [] : filterByVisibleCalendar(events, calendars),
-    [calendars, calendarsLoading, events],
+    () => calendarsLoading ? [] : filterByVisibleCalendar(events, calendars)
+      .filter(event => isEventShownInCalendar(event, preferences)),
+    [calendars, calendarsLoading, events, preferences],
   );
 
   useEffect(() => {
@@ -336,10 +297,11 @@ export function MonthCalendar({
   const calendarTasks = useMemo(() => (calendarsLoading ? [] : filterByVisibleCalendar(tasks, calendars)).filter(
     (task): task is Task & { scheduledPerformDateTime: string } => {
       if (!task.scheduledPerformDateTime) return false;
+      if (!isTaskShownInCalendar(task, preferences)) return false;
       if (preferences.taskStatus === 'open' && task.completed) return false;
       if (preferences.taskStatus === 'completed' && !task.completed) return false;
       return preferences.priorityFilters.includes(priorityBucket(task.importance));
-    }), [calendars, calendarsLoading, preferences.priorityFilters, preferences.taskStatus, tasks]);
+    }), [calendars, calendarsLoading, preferences, tasks]);
 
   useEffect(() => {
     if (!preferences.showTasks || tasksLoading) return undefined;
@@ -622,9 +584,19 @@ export function MonthCalendar({
             <AppText variant="label">Show tasks</AppText>
             <Switch value={preferences.showTasks} onValueChange={value => updatePreferences(previous => ({ ...previous, showTasks: value }))} trackColor={{ false: colors.border, true: colors.accentSoft }} thumbColor={preferences.showTasks ? colors.accent : colors.textMuted} />
           </View>
+          {preferences.showTasks && (
+            <View style={styles.switchRow}>
+              <AppText variant="label">Show daily repeating tasks</AppText>
+              <Switch value={preferences.showDailyRecurringTasks} onValueChange={value => updatePreferences(previous => ({ ...previous, showDailyRecurringTasks: value }))} trackColor={{ false: colors.border, true: colors.accentSoft }} thumbColor={preferences.showDailyRecurringTasks ? colors.accent : colors.textMuted} />
+            </View>
+          )}
           <View style={styles.switchRow}>
             <AppText variant="label">Show statistics</AppText>
             <Switch value={preferences.showStats} onValueChange={value => updatePreferences(previous => ({ ...previous, showStats: value }))} trackColor={{ false: colors.border, true: colors.accentSoft }} thumbColor={preferences.showStats ? colors.accent : colors.textMuted} />
+          </View>
+          <View style={styles.switchRow}>
+            <AppText variant="label">Show planned chunks</AppText>
+            <Switch value={preferences.showChunks} onValueChange={value => updatePreferences(previous => ({ ...previous, showChunks: value }))} trackColor={{ false: colors.border, true: colors.accentSoft }} thumbColor={preferences.showChunks ? colors.accent : colors.textMuted} />
           </View>
 
           {preferences.showTasks && (
