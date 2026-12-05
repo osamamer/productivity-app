@@ -54,6 +54,35 @@ describe('Tasks page subtasks', () => {
             .forEach(order => expect(order).toEqual(['Sub one', 'Sub two', 'Sub three']));
     });
 
+    it('leaves the main task list alone while a subtask is added to one of its tasks', async () => {
+        const user = userEvent.setup();
+        const tasks = ['Alpha', 'Bravo', 'Charlie'].map((name, index) => makeTask({
+            name, displayOrder: index, scheduledPerformDateTime: `${TODAY}T0${9 + index}:00:00`,
+        }));
+        const backend = await renderTasks(tasks);
+        await screen.findByText('Bravo');
+        const listOrder = () => Array.from(document.querySelectorAll('[data-task-id]'))
+            .map(row => row.getAttribute('data-task-id'));
+        const before = listOrder();
+        const bravoRow = document.querySelector(`[data-task-id="${tasks[1].taskId}"]`);
+        const pageRequests = () => backend.requests.filter(request => request === 'GET /api/v1/tasks/page').length;
+        const requestsBefore = pageRequests();
+
+        const seen: (string | null)[][] = [];
+        const observer = new MutationObserver(() => seen.push(listOrder()));
+        observer.observe(document.body, { childList: true, subtree: true });
+        await user.click(screen.getByText('Bravo'));
+        await user.type(await screen.findByPlaceholderText('Add a subtask'), 'Sub one{Enter}');
+        await screen.findByLabelText('Edit subtask Sub one');
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 300)); });
+        observer.disconnect();
+
+        expect(pageRequests()).toBe(requestsBefore);
+        expect(document.querySelector(`[data-task-id="${tasks[1].taskId}"]`)).toBe(bravoRow);
+        seen.forEach(order => expect(order).toEqual(before));
+        expect(listOrder()).toEqual(before);
+    });
+
     it('keeps the parent task highlighted after a subtask deletion is confirmed', async () => {
         const user = userEvent.setup();
         const parent = makeTask({ name: 'Bravo', scheduledPerformDateTime: `${TODAY}T10:00:00` });
