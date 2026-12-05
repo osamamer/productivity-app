@@ -16,6 +16,7 @@ import { isDesktopApp } from '../../services/desktop';
 import { formatScreenDuration } from '../day/screenTimeText';
 import { useScreenTime } from '../day/useScreenTime';
 import { homeGreeting } from '../../pages/home/homeGreeting';
+import { HOME_MODE_CONTENT_CLASS } from '../../pages/home/homeModeTransition';
 import { ActivityCard, CardAnchor } from './ActivityCard';
 import { ActivityEditPopover } from './ActivityEditPopover';
 import { RunningTimerCard } from './RunningTimerCard';
@@ -159,7 +160,7 @@ export function LeisureHome({ modeSwitch }: { modeSwitch: ReactNode }) {
         <PageWrapper>
             <Box sx={{ position: 'relative', flex: 1 }}>
                 {modeSwitch}
-                <Box sx={{ maxWidth: 820, width: '100%', mx: 'auto', pt: 10, pb: 8, px: 2 }}>
+                <Box className={HOME_MODE_CONTENT_CLASS} sx={{ maxWidth: 820, width: '100%', mx: 'auto', pt: 10, pb: 8, px: 2 }}>
                     <Typography variant="h4" color="text.secondary" sx={{ mb: 4, fontWeight: 400 }}>
                         {homeGreeting(new Date(now).getHours(), firstName)}
                     </Typography>

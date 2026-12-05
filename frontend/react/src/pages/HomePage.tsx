@@ -61,6 +61,7 @@ import { TotalFocusStage } from '../components/focus/TotalFocusStage';
 import { rememberFocusOrigin } from '../components/focus/focusOrigin';
 import { useNavigationVisibility } from '../components/appShellNavigation';
 import { HomeMode, useHomeMode } from './home/homeMode';
+import { HOME_MODE_CONTENT_CLASS, homeModeEntranceSx, useHomeModeEntrance } from './home/homeModeTransition';
 import { SmartTaskInput } from '../components/input/SmartTaskInput';
 import { GroupTaskInputRow } from '../components/task/GroupTaskInputRow';
 import { StatGroupTaskComposer } from '../components/task/StatGroupTaskComposer';
@@ -3388,7 +3389,7 @@ function LaborHome({ modeSwitch, notice }: { modeSwitch: ReactNode; notice?: Rea
                 onDragOverCapture={keepDragTargetInView}
             >
                 {modeSwitch}
-                <Box sx={{ maxWidth: 500, width: '100%', mx: 'auto', pt: 10, pb: 8, px: 2 }}>
+                <Box className={HOME_MODE_CONTENT_CLASS} sx={{ maxWidth: 500, width: '100%', mx: 'auto', pt: 10, pb: 8, px: 2 }}>
                     <Typography
                         variant="h4"
                         color="text.secondary"
@@ -4030,6 +4031,7 @@ function HomeContent() {
     const [choice, setChoice] = useState(() => eveningHomeChoice(date));
     useEffect(() => setChoice(eveningHomeChoice(date)), [date]);
     const [mode, setMode] = useHomeMode(eveningStarted ? choice?.mode : undefined);
+    const entrance = useHomeModeEntrance(mode);
     const navigation = useNavigationVisibility();
     const focusLocked = navigation?.focusLocked ?? false;
     const setTotalFocus = navigation?.setTotalFocus;
@@ -4060,7 +4062,7 @@ function HomeContent() {
                                landing={Boolean(choice)} onChoose={changeMode}
                                onLandingDone={() => setChoice(saveEveningHomeChoice(date, { landingSeen: true }))} />;
     }
-    if (mode === 'leisure') return <LeisureHome modeSwitch={modeSwitch} />;
+    if (mode === 'leisure') return <Box sx={homeModeEntranceSx(entrance)}><LeisureHome modeSwitch={modeSwitch} /></Box>;
 
     const followUp = preference?.enabled && !eveningStarted && previous && !previous.followedUp
         && (previous.parkedNote || wasLate(previous));
@@ -4076,7 +4078,7 @@ function HomeContent() {
             )}
         </>
     );
-    return <LaborHome modeSwitch={modeSwitch} notice={notice} />;
+    return <Box sx={homeModeEntranceSx(entrance)}><LaborHome modeSwitch={modeSwitch} notice={notice} /></Box>;
 }
 
 /** Home in any mode, with boundaried apps' time left in the corner. */
