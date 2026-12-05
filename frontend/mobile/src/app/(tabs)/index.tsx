@@ -1,5 +1,6 @@
 import { isNormalCalendarEvent } from '../../../../shared/calendarEventKind';
 import { compareHomeTaskListItems, orderHomeSchedule } from '../../../../shared/homeTaskOrdering';
+import { allDayTasksComplete } from '../../../../shared/dayCompletion';
 import { replaceStandIns, settlingTaskIds, standInsForSettling } from '../../../../shared/settlingCompletions';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, unstable_batchedUpdates, View } from 'react-native';
@@ -13,6 +14,7 @@ import { TaskBulkDateSheet } from '@/components/tasks/TaskBulkDateSheet';
 import { TaskGroupComposerSheet } from '@/components/tasks/TaskGroupComposerSheet';
 import { TaskSelectionActionsPopup } from '@/components/tasks/TaskSelectionActionsPopup';
 import { TASK_ROW_INSET, TaskRow, type TaskDragLayout } from '@/components/tasks/TaskRow';
+import { AllDoneBanner } from '@/components/tasks/AllDoneBanner';
 import { RowMotion } from '@/components/tasks/RowMotion';
 import { TaskSection } from '@/components/tasks/TaskSection';
 import { DraggableTaskGroup } from '@/components/tasks/DraggableTaskGroup';
@@ -755,6 +757,7 @@ export default function TodayScreen() {
     }
   }
 
+  const allTodayDone = allDayTasksComplete(todayTasks);
   const showCompletedToday = showCompletedTasks || !hideTodayCompletedTasks;
   const settlingToday = useMemo(() => settlingTaskIds(todayTasks, heldCompletions), [heldCompletions, todayTasks]);
   const layOutToday = (tasks: Task[]) => {
@@ -889,6 +892,7 @@ export default function TodayScreen() {
             </View>
           </View>
           <View style={styles.list}>
+            {allTodayDone && <AllDoneBanner />}
             {listItems.length ? listItems.map(item => {
               const itemKey = item.kind === 'task' ? taskItemKey(item.task.taskId) : groupItemKey(item.group.groupId);
               const rowDragged = item.kind === 'task'
@@ -1055,7 +1059,7 @@ export default function TodayScreen() {
               )}
               </RowMotion>
               );
-            }) : (
+            }) : allTodayDone ? null : (
               <Card style={styles.emptyCard}>
                 <AppText variant="heading">Nothing scheduled</AppText>
                 <AppText color="muted">Leave the space open, or add one small next action.</AppText>
