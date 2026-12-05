@@ -970,10 +970,13 @@ export const TaskDetailsPanel = React.memo(function TaskDetailsPanel({
             skipped: false,
         };
         revealSubtaskComposerRef.current = true;
-        const updateSubtasks = (update: (items: Task[]) => Task[]) => {
+        // The server's creation time can disagree with this browser's clock, so the answer takes the
+        // optimistic row's place instead of being sorted, which would make the new subtask jump.
+        const updateSubtasks = (update: (items: Task[]) => Task[], resort = true) => {
             setSubtaskState(previous => {
                 if (previous.taskId !== task.taskId) return previous;
-                const items = sortSubtasks(update(previous.items));
+                const updated = update(previous.items);
+                const items = resort ? sortSubtasks(updated) : updated;
                 updateCachedTaskDetails(task.taskId, { subtasks: items }, {
                     task,
                     subtasks: items,
@@ -996,7 +999,7 @@ export const TaskDetailsPanel = React.memo(function TaskDetailsPanel({
             });
             updateSubtasks(previous => previous.map(item => item.taskId === optimisticSubtask.taskId
                 ? createdSubtask
-                : item));
+                : item), false);
         } catch (error) {
             updateSubtasks(previous => previous.filter(item => item.taskId !== optimisticSubtask.taskId));
             setSubtaskError('Unable to create subtask.');

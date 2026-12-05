@@ -108,6 +108,19 @@ export function createFakeBackend({ today, tasks = [], groups = [], events = [] 
             mainTasks().filter(task => localDate(task.scheduledPerformDateTime) === today),
         )),
         http.get(`${API}/api/v1/tasks/focus-today`, () => HttpResponse.json({ date: today, totalFocusSeconds: 0 })),
+        http.get(`${API}/api/v1/tasks/page`, ({ request }) => {
+            const params = new URL(request.url).searchParams;
+            const matches = mainTasks().filter(task => {
+                const scheduled = localDate(task.scheduledPerformDateTime);
+                if (params.get('date')) return scheduled === params.get('date');
+                if (params.get('period') === 'PAST') return scheduled !== null && scheduled < today;
+                if (params.get('period') === 'FUTURE') return scheduled !== null && scheduled > today;
+                if (params.get('scheduled') === 'false') return scheduled === null;
+                return true;
+            });
+            const focusHistory = { totalFocusSeconds: 0, sessionCount: 0, sessions: [] };
+            return HttpResponse.json(matches.map(task => ({ task, focusHistory })));
+        }),
         http.get(`${API}/api/v1/tasks`, ({ request }) => {
             const params = new URL(request.url).searchParams;
             const date = params.get('date');

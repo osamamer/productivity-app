@@ -1078,9 +1078,12 @@ export const FlatTaskRow = React.memo(function FlatTaskRow({
             seriesOccurrenceAt: null,
             skipped: false,
         };
-        const updateSubtasks = (update: (items: Task[]) => Task[]) => {
+        // The server's creation time can disagree with this browser's clock, so the answer takes the
+        // optimistic row's place instead of being sorted, which would make the new subtask jump.
+        const updateSubtasks = (update: (items: Task[]) => Task[], resort = true) => {
             setSubtasks(previous => {
-                const nextSubtasks = sortSubtasks(update(previous));
+                const updated = update(previous);
+                const nextSubtasks = resort ? sortSubtasks(updated) : updated;
                 updateCachedTaskDetails(task.taskId, { subtasks: nextSubtasks }, {
                     task,
                     subtasks: nextSubtasks,
@@ -1108,7 +1111,7 @@ export const FlatTaskRow = React.memo(function FlatTaskRow({
             });
             updateSubtasks(previous => previous.map(item => item.taskId === optimisticSubtask.taskId
                 ? createdSubtask
-                : item));
+                : item), false);
             setNewSubtaskId(createdSubtask.taskId);
             window.setTimeout(() => {
                 setNewSubtaskId(previous => previous === createdSubtask.taskId ? null : previous);

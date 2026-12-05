@@ -1323,7 +1323,9 @@ export function TaskPage() {
     const handlePageClick = (event: React.MouseEvent<HTMLElement>) => {
         const target = event.target;
         if (target instanceof Element && (
-            target.closest('[data-task-id]') || target.closest('[data-task-details]')
+            // Popovers render in a portal, but React still bubbles their clicks to this handler.
+            !event.currentTarget.contains(target)
+            || target.closest('[data-task-id]') || target.closest('[data-task-details]')
             || target.closest('[data-task-search]') || target.closest('.MuiMenu-root')
         )) {
             return;
