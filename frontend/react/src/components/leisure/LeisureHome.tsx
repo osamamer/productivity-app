@@ -17,6 +17,7 @@ import { formatScreenDuration } from '../day/screenTimeText';
 import { useScreenTime } from '../day/useScreenTime';
 import { homeGreeting } from '../../pages/home/homeGreeting';
 import { HOME_MODE_CONTENT_CLASS } from '../../pages/home/homeModeTransition';
+import { useFirstOpenToday } from '../../pages/home/firstOpenToday';
 import { ActivityCard, CardAnchor } from './ActivityCard';
 import { ActivityEditPopover } from './ActivityEditPopover';
 import { RunningTimerCard } from './RunningTimerCard';
@@ -56,8 +57,9 @@ function AddActivityInput({ onAdd }: { onAdd: (name: string) => Promise<void> })
  * connected to them (desktop screen time); a timer is there for things away from the computer,
  * but nothing needs logging.
  */
-export function LeisureHome({ modeSwitch }: { modeSwitch: ReactNode }) {
+export function LeisureHome({ modeSwitch, eveningStarted = false }: { modeSwitch: ReactNode; eveningStarted?: boolean }) {
     const { user } = useUser();
+    const firstOpen = useFirstOpenToday();
     const { current: session, loaded } = useActivityTimer();
     const now = useNow(true, session && !session.paused ? 1000 : 30_000);
     const { overview } = useDayOverview(format(now, 'yyyy-MM-dd'));
@@ -162,7 +164,10 @@ export function LeisureHome({ modeSwitch }: { modeSwitch: ReactNode }) {
                 {modeSwitch}
                 <Box className={HOME_MODE_CONTENT_CLASS} sx={{ maxWidth: 820, width: '100%', mx: 'auto', pt: 10, pb: 8, px: 2 }}>
                     <Typography variant="h4" color="text.secondary" sx={{ mb: 4, fontWeight: 400 }}>
-                        {homeGreeting(new Date(now).getHours(), firstName)}
+                        {homeGreeting({
+                            now: new Date(now), firstName, mode: 'leisure', timerRunning: Boolean(session && !session.paused),
+                            eveningStarted, firstOpenToday: firstOpen,
+                        })}
                     </Typography>
 
                     {error && <Alert severity="error" onClose={() => setError(null)} sx={{ mb: 2 }}>{error}</Alert>}

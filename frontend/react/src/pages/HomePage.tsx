@@ -54,6 +54,7 @@ import { NudgeCard } from '../components/nudges/NudgeCard';
 import { useNudges } from '../hooks/useNudges';
 import { useEvening } from '../hooks/useEvening';
 import { homeGreeting } from './home/homeGreeting';
+import { useFirstOpenToday } from './home/firstOpenToday';
 import { HomeModeSwitch } from './home/HomeModeSwitch';
 import { BoundaryCountdowns } from '../components/boundaries/BoundaryCountdowns';
 import { TotalFocusToggle } from '../components/focus/TotalFocusToggle';
@@ -161,8 +162,13 @@ import {
 
 let hasAnimatedHomeGreeting = false;
 
-function LaborHome({ modeSwitch, notice }: { modeSwitch: ReactNode; notice?: ReactNode }) {
+function LaborHome({ modeSwitch, notice, eveningStarted = false }: {
+    modeSwitch: ReactNode;
+    notice?: ReactNode;
+    eveningStarted?: boolean;
+}) {
     const { user } = useUser();
+    const firstOpen = useFirstOpenToday();
     const {
         activePomodoro,
         pomodoroStatusResolved,
@@ -3281,9 +3287,19 @@ function LaborHome({ modeSwitch, notice }: { modeSwitch: ReactNode; notice?: Rea
         });
     }
 
-    const hour = new Date().getHours();
     const firstName = user?.firstName || user?.username || '';
     const overdueCount = pastTasks.filter(task => !task.completed).length;
+    const greeting = homeGreeting({
+        now: new Date(),
+        firstName,
+        mode: 'labor',
+        tasksLeft: todayTasksLoaded ? todayTasksForCompletion.filter(task => !task.completed).length : undefined,
+        allDone: allTodayTasksComplete,
+        overdue: overdueCount,
+        focusRunning: Boolean(restoredPomodoro),
+        eveningStarted,
+        firstOpenToday: firstOpen,
+    });
     const showTasksBelowFocus = !focusedPomodoroTask
         || focusVisibility === 'all'
         || focusVisibility === 'revealing'
@@ -3402,7 +3418,7 @@ function LaborHome({ modeSwitch, notice }: { modeSwitch: ReactNode; notice?: Rea
                                 : 'none',
                         }}
                     >
-                        {homeGreeting(hour, firstName)}
+                        {greeting}
                     </Typography>
 
                     {notice}
@@ -4062,7 +4078,9 @@ function HomeContent() {
                                landing={Boolean(choice)} onChoose={changeMode}
                                onLandingDone={() => setChoice(saveEveningHomeChoice(date, { landingSeen: true }))} />;
     }
-    if (mode === 'leisure') return <Box sx={homeModeEntranceSx(entrance)}><LeisureHome modeSwitch={modeSwitch} /></Box>;
+    if (mode === 'leisure') {
+        return <Box sx={homeModeEntranceSx(entrance)}><LeisureHome modeSwitch={modeSwitch} eveningStarted={eveningStarted} /></Box>;
+    }
 
     const followUp = preference?.enabled && !eveningStarted && previous && !previous.followedUp
         && (previous.parkedNote || wasLate(previous));
@@ -4078,7 +4096,7 @@ function HomeContent() {
             )}
         </>
     );
-    return <Box sx={homeModeEntranceSx(entrance)}><LaborHome modeSwitch={modeSwitch} notice={notice} /></Box>;
+    return <Box sx={homeModeEntranceSx(entrance)}><LaborHome modeSwitch={modeSwitch} notice={notice} eveningStarted={eveningStarted} /></Box>;
 }
 
 /** Home in any mode, with boundaried apps' time left in the corner. */
