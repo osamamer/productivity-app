@@ -36,6 +36,62 @@ test('a launcher that runs a one-line exec wrapper targets the program the wrapp
     assert.deepEqual(appTarget(launcher(`${link} %U`)), { executable: fs.realpathSync(program) });
 });
 
+function executableIn(dir, name) {
+    const program = path.join(dir, name);
+    fs.copyFileSync('/bin/true', program);
+    fs.chmodSync(program, 0o755);
+    return program;
+}
+
+function wrapperIn(dir, body) {
+    const wrapper = path.join(dir, 'nuclear-music-player');
+    fs.writeFileSync(wrapper, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    return wrapper;
+}
+
+test('a wrapper that sets shell options and passes fixed arguments targets the program it runs', t => {
+    // Nuclear's launcher: the window belongs to Electron, which matches neither the script nor its argv.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'claritard-wrapper-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const electron = executableIn(dir, 'electron');
+    const main = path.join(dir, 'main.mjs');
+    fs.writeFileSync(main, '');
+    const wrapper = wrapperIn(dir, `set -eu\nexec ${electron} ${main} "$@"`);
+
+    assert.deepEqual(appTarget(launcher(`${wrapper} %U`)), { executable: fs.realpathSync(electron) });
+});
+
+test('a wrapper that hands a script to an interpreter targets that script', t => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'claritard-wrapper-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const python = executableIn(dir, 'python3');
+    const script = path.join(dir, 'player.py');
+    fs.writeFileSync(script, '');
+    const wrapper = wrapperIn(dir, `exec "${python}" "${script}" "$@"`);
+
+    assert.deepEqual(appTarget(launcher(`${wrapper} %U`)), {
+        executable: fs.realpathSync(python), script: fs.realpathSync(script),
+    });
+});
+
+test('a wrapper argument passed on to the program can choose its profile', t => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'claritard-wrapper-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const program = executableIn(dir, 'player');
+    const wrapper = wrapperIn(dir, `exec ${program} --profile calm "$@"`);
+
+    assert.deepEqual(appTarget(launcher(`${wrapper} %U`)), { executable: fs.realpathSync(program), profile: 'calm' });
+});
+
+test('a wrapper whose arguments the shell would expand stays the target', t => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'claritard-wrapper-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const program = executableIn(dir, 'player');
+    const wrapper = wrapperIn(dir, `exec ${program} "$HOME/main.mjs" "$@"`);
+
+    assert.deepEqual(appTarget(launcher(`${wrapper} %U`)), { executable: fs.realpathSync(wrapper) });
+});
+
 test('a shell script that does more than exec another program stays the target', t => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'claritard-wrapper-'));
     t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

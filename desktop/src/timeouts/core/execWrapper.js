@@ -11,7 +11,12 @@ const REAL_DIR = [
     '$(dirname "$(realpath "$0")")',
 ];
 const INVOKED_DIR = ['$(dirname "$0")', '$(dirname -- "$0")', '${0%/*}'];
-const EXEC_LINE = /^exec\s+(?:"([^"$`\\]+)"|([^\s"'$`\\]+))\s+"\$@"$/;
+// A word with nothing the shell would expand: plain, or in double quotes.
+const WORD = /"[^"$`\\]+"|[^\s"'$`\\]+/;
+const EXEC_LINE = new RegExp(`^exec((?:\\s+(?:${WORD.source}))+)\\s+"\\$@"$`);
+const WORDS = new RegExp(WORD.source, 'g');
+// Shell options change nothing about which program runs.
+const SET_LINE = /^set(?:\s+-[a-zA-Z]+|\s+-o\s+\w+)*$/;
 
 function readHead(file) {
     try {
@@ -37,12 +42,17 @@ function isExecutableFile(file) {
     }
 }
 
+function unquote(word) {
+    return word.startsWith('"') ? word.slice(1, -1) : word;
+}
+
 /**
- * The program a one-line shell wrapper hands over to, or null when `invoked` is not such a
- * wrapper. Only `#!/bin/sh` scripts whose whole body is `exec <program> "$@"` count, because
- * `exec` replaces the shell: the app's processes then run `<program>`, never the script.
+ * The command a one-line shell wrapper hands over to, `[program, ...fixedArguments]`, or null
+ * when `invoked` is not such a wrapper. Only `#!/bin/sh` scripts whose body is `exec <program>
+ * [arguments] "$@"`, optionally after `set` lines, count, because `exec` replaces the shell: the
+ * app's processes then run `<program>`, never the script.
  */
-function wrappedProgram(invoked) {
+function wrappedCommand(invoked) {
     const real = fs.realpathSync(invoked);
     const text = readHead(real);
     if (!text?.startsWith('#!')) return null;
@@ -50,34 +60,36 @@ function wrappedProgram(invoked) {
     const interpreter = shebang.slice(2).trim().split(/\s+/);
     const shell = path.basename(interpreter[0] === '/usr/bin/env' ? interpreter[1] ?? '' : interpreter[0]);
     if (!WRAPPER_SHELLS.has(shell)) return null;
-    const body = rest.map(line => line.trim()).filter(line => line && !line.startsWith('#'));
+    const body = rest.map(line => line.trim()).filter(line => line && !line.startsWith('#') && !SET_LINE.test(line));
     if (body.length !== 1) return null;
     let line = body[0];
     for (const idiom of REAL_DIR) line = line.split(idiom).join(path.dirname(real));
     for (const idiom of INVOKED_DIR) line = line.split(idiom).join(path.dirname(invoked));
     const match = EXEC_LINE.exec(line);
-    const program = match && (match[1] ?? match[2]);
-    return program && path.isAbsolute(program) && isExecutableFile(program) ? program : null;
+    if (!match) return null;
+    const [program, ...args] = match[1].match(WORDS).map(unquote);
+    return path.isAbsolute(program) && isExecutableFile(program) ? [program, ...args] : null;
 }
 
 /**
  * Follows wrappers like `exec "$(dirname "$(readlink -f "$0")")/ChatGPT" "$@"` (the ChatGPT
- * desktop app's `codex-launcher`) to the program that actually runs. Anything else is returned
- * unchanged.
+ * desktop app's `codex-launcher`) or `exec /usr/lib/nuclear/electron /usr/lib/nuclear/main.mjs
+ * "$@"` to the command that actually runs, `[program, ...fixedArguments]`. Anything else comes
+ * back as `[executable]`.
  */
 function followExecWrappers(executable) {
-    let current = executable;
+    let command = [executable];
     for (let depth = 0; depth < MAX_DEPTH; depth += 1) {
         let next;
         try {
-            next = wrappedProgram(current);
+            next = wrappedCommand(command[0]);
         } catch {
-            return current;
+            return command;
         }
-        if (!next) return current;
-        current = next;
+        if (!next) return command;
+        command = [...next, ...command.slice(1)];
     }
-    return current;
+    return command;
 }
 
 module.exports = { followExecWrappers };

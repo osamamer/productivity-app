@@ -34,8 +34,8 @@ function resolvePath(file) {
  * What a launcher actually runs, so its processes can be found later: `{ flatpak: id }` for
  * Flatpak apps, `{ executable, script?, profile? }` otherwise. `profile` comes from a
  * `--profile` argument, so one binary's profiles are separate apps. A script that only `exec`s
- * another program is followed to that program. Other shell wrappers are refused because the
- * process they start cannot be identified reliably.
+ * another program is followed to that program and the arguments it passes. Other shell wrappers
+ * are refused because the process they start cannot be identified reliably.
  */
 function appTarget(desktopText) {
     const entry = parseDesktopEntry(desktopText);
@@ -52,7 +52,8 @@ function appTarget(desktopText) {
     if (!words.length || SHELLS.has(path.basename(words[0]))) {
         throw new Error('This launcher uses a shell wrapper that cannot be tracked safely.');
     }
-    const executable = followExecWrappers(which(words[0]) ?? words[0]);
+    words = [...followExecWrappers(which(words[0]) ?? words[0]), ...words.slice(1)];
+    const executable = words[0];
     const target = { executable: resolvePath(executable) };
     if (INTERPRETERS.some(prefix => path.basename(executable).startsWith(prefix))) {
         if (words.length < 2 || !isFile(words[1])) throw new Error('This interpreter launcher cannot be tracked safely.');
