@@ -50,6 +50,7 @@ import { AnsweredNotice } from '../components/evening/AnsweredNotice';
 import { MorningFollowUp } from '../components/evening/MorningFollowUp';
 import { wasLate } from '../components/evening/eveningClock';
 import { MorningPick } from '../components/nudges/MorningPick';
+import { HomeAttention } from '../components/home/attention/HomeAttention';
 import { NudgeCard } from '../components/nudges/NudgeCard';
 import { useNudges } from '../hooks/useNudges';
 import { useEvening } from '../hooks/useEvening';
@@ -4084,6 +4085,11 @@ function HomeContent() {
 
     const followUp = preference?.enabled && !eveningStarted && previous && !previous.followedUp
         && (previous.parkedNote || wasLate(previous));
+    const nudgesOn = Boolean(nudges?.preference.enabled) && !eveningStarted;
+    const askingMorning = nudgesOn && !nudges?.morning && new Date().getHours() < MORNING_ENDS_HOUR;
+    const openNudge = nudgesOn && Boolean(nudges?.recent.some(nudge => nudge.date === nudges.date && nudge.response === null));
+    // One card speaks at a time, and from the evening check on the evening is left alone.
+    const attentionWaits = !nudges || phase !== 'day' || Boolean(followUp) || askingMorning || openNudge;
     const notice = (
         <>
             {preference?.enabled && evening?.answer && <AnsweredNotice answer={evening.answer} />}
@@ -4094,6 +4100,7 @@ function HomeContent() {
                     <NudgeCard state={nudges} />
                 </>
             )}
+            <HomeAttention waiting={attentionWaits} nudges={nudges} />
         </>
     );
     return <Box sx={homeModeEntranceSx(entrance)}><LaborHome modeSwitch={modeSwitch} notice={notice} eveningStarted={eveningStarted} /></Box>;
