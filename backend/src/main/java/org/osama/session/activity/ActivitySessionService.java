@@ -16,7 +16,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Timers for any activity. At most one runs per user: starting a new one ends the current one. */
+/**
+ * Timers for any activity. At most one runs per user: starting a new one ends the current one.
+ * A countdown ends itself at its end ({@code targetEndAt}), whoever notices: it is ended lazily,
+ * with that end time, whenever it is read, paused, resumed, stopped or replaced.
+ */
 @Slf4j
 @Service
 public class ActivitySessionService {
@@ -40,20 +44,27 @@ public class ActivitySessionService {
         this.clock = clock;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public Optional<ActivitySessionResponse> getCurrent(String userId) {
         Instant now = clock.instant();
         return sessionRepository.findFirstByUserIdAndEndedAtIsNullOrderByStartedAtDesc(userId)
+                .filter(session -> !endIfOverdue(session, now))
                 .map(session -> ActivitySessionResponse.from(session, now));
     }
 
-    @Transactional(readOnly = true)
+    /**
+     * Timers overlapping [from, to). Limitation: called inside a read-only transaction (the day
+     * overview), an overdue countdown is answered as ended but stays unsaved until the next write.
+     */
+    @Transactional
     public List<ActivitySessionResponse> getBetween(String userId, Instant from, Instant to) {
         if (from == null || to == null || !to.isAfter(from)) {
             throw new IllegalArgumentException("A time range needs an end after its start.");
         }
         Instant now = clock.instant();
         return sessionRepository.findOverlapping(userId, from, to).stream()
+                .peek(session -> endIfOverdue(session, now))
+                .filter(session -> session.getEndedAt() == null || session.getEndedAt().isAfter(from))
                 .map(session -> ActivitySessionResponse.from(session, now))
                 .toList();
     }
@@ -98,6 +109,7 @@ public class ActivitySessionService {
     public ActivitySessionResponse pause(String sessionId, String userId) {
         Instant now = clock.instant();
         ActivitySession session = findActive(sessionId, userId);
+        if (endIfOverdue(session, now)) return ActivitySessionResponse.from(session, now);
         if (session.getPausedAt() == null) session.setPausedAt(now);
         return ActivitySessionResponse.from(session, now);
     }
@@ -106,6 +118,7 @@ public class ActivitySessionService {
     public ActivitySessionResponse resume(String sessionId, String userId) {
         Instant now = clock.instant();
         ActivitySession session = findActive(sessionId, userId);
+        if (endIfOverdue(session, now)) return ActivitySessionResponse.from(session, now);
         if (session.getPausedAt() != null) {
             long pausedFor = Duration.between(session.getPausedAt(), now).toMillis();
             session.setPausedMillis(session.getPausedMillis() + pausedFor);
@@ -134,11 +147,26 @@ public class ActivitySessionService {
     }
 
     private void finish(ActivitySession session, Instant now) {
-        // A paused timer ends where it was paused; the pause is not counted.
+        // A paused timer ends where it was paused; the pause is not counted. A countdown ends at
+        // its end at the latest, however long after that it is stopped.
         Instant end = session.getPausedAt() != null ? session.getPausedAt() : now;
+        if (session.getTargetEndAt() != null && session.getTargetEndAt().isBefore(end)) end = session.getTargetEndAt();
         session.setEndedAt(end);
         session.setPausedAt(null);
         log.info("Activity session ended: sessionId={} seconds={}", session.getId(), session.elapsed(now).toSeconds());
+    }
+
+    /**
+     * Ends a running countdown whose end has passed, at that end. A paused one is never overdue:
+     * its end moves back by the pause when it resumes.
+     */
+    private boolean endIfOverdue(ActivitySession session, Instant now) {
+        if (!session.isActive() || session.isPaused() || session.getTargetEndAt() == null
+                || session.getTargetEndAt().isAfter(now)) {
+            return false;
+        }
+        finish(session, now);
+        return true;
     }
 
     private ActivitySession findActive(String sessionId, String userId) {

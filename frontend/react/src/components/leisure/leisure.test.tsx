@@ -7,14 +7,26 @@ import { API } from '../../test/server';
 import type { Activity, ActivityInput } from '../../types/Activity';
 import type { ActivitySession } from '../../types/ActivitySession';
 
-afterEach(() => vi.useRealTimers());
+const notifications = vi.hoisted(() => ({ show: vi.fn(async () => undefined) }));
+vi.mock('../../services/systemNotifications', () => ({
+    showSystemNotification: notifications.show,
+    requestSystemNotificationPermission: async () => undefined,
+}));
+
+afterEach(() => {
+    vi.useRealTimers();
+    notifications.show.mockClear();
+});
 
 /** Home's leisure side in the evening, with an activity store the tests can read. */
 async function renderLeisure(activities: Activity[], handlers: NonNullable<NonNullable<Parameters<typeof renderPage>[1]>['handlers']> = []) {
     const stored = [...activities];
     await renderPage(async () => {
-        const { HomePage } = await import('../../pages/HomePage');
-        return <HomePage />;
+        const [{ HomePage }, { ActivityTimerAlert }] = await Promise.all([
+            import('../../pages/HomePage'),
+            import('../activity/ActivityTimerAlert'),
+        ]);
+        return <><HomePage /><ActivityTimerAlert /></>;
     }, {
         now: '2026-11-26T21:00:00',
         path: '/home?mode=leisure',
@@ -57,11 +69,11 @@ describe('Leisure', () => {
         expect(await screen.findByRole('button', { name: 'Games' })).toBeInTheDocument();
     });
 
-    it('counts only today’s part of a timer left running since yesterday evening', async () => {
+    it('counts only today’s part of an open timer left running since yesterday evening', async () => {
         const running: ActivitySession = {
             id: 'timer-1', activityId: 'games', eventId: null, title: 'Games',
             startedAt: new Date('2026-11-25T20:00:00').toISOString(), endedAt: null, pausedAt: null, pausedMillis: 0,
-            targetEndAt: new Date('2026-11-25T20:30:00').toISOString(), elapsedSeconds: 25 * 3600, active: true, paused: false,
+            targetEndAt: null, elapsedSeconds: 25 * 3600, active: true, paused: false,
         };
         await renderLeisure([{ id: 'games', name: 'Games', color: 'teal', displayOrder: 0 }], [
             http.get(`${API}/api/v1/activity-sessions/current`, () => HttpResponse.json(running)),
@@ -70,5 +82,25 @@ describe('Leisure', () => {
         const card = await screen.findByRole('button', { name: 'Games' });
         await waitFor(() => expect(card).toHaveTextContent('21h today'));
         expect(card).not.toHaveTextContent('25h');
+    });
+
+    it('ends a countdown by itself when its time is up, and says so once', async () => {
+        const startedAt = new Date('2026-11-26T20:30:00');
+        let current: ActivitySession | null = {
+            id: 'timer-2', activityId: 'games', eventId: null, title: 'Board games',
+            startedAt: startedAt.toISOString(), endedAt: null, pausedAt: null, pausedMillis: 0,
+            targetEndAt: new Date(new Date('2026-11-26T21:00:00').getTime() + 1500).toISOString(),
+            elapsedSeconds: 1800, active: true, paused: false,
+        };
+        await renderLeisure([{ id: 'games', name: 'Games', color: 'teal', displayOrder: 0 }], [
+            http.get(`${API}/api/v1/activity-sessions/current`, () => current ? HttpResponse.json(current) : new HttpResponse(null, { status: 204 })),
+        ]);
+
+        expect((await screen.findAllByText('Board games')).length).toBeGreaterThan(0);
+        current = null;
+
+        await waitFor(() => expect(screen.queryAllByText('Board games')).toHaveLength(0), { timeout: 4000 });
+        expect(notifications.show).toHaveBeenCalledTimes(1);
+        expect(notifications.show).toHaveBeenCalledWith("Board games: time's up", expect.anything());
     });
 });

@@ -105,6 +105,11 @@ describe('time today', () => {
         expect(timeByActivity([sinceLastNight], today, now)).toEqual([{ activityId: 'games', ms: hours(22) }]);
     });
 
+    it('counts a running countdown only up to its end, where it ends itself', () => {
+        const countdown = timer({ targetEndAt: at(20.5) });
+        expect(timeByActivity([countdown], today, today.start + hours(23))[0].ms).toBe(hours(0.5));
+    });
+
     it('counts a running timer only up to now', () => {
         const now = today.start + hours(21);
         expect(timeByActivity([timer({})], today, now)[0].ms).toBe(hours(1));

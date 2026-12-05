@@ -23,10 +23,14 @@ export interface StartActivitySessionInput {
     targetEndAt?: string | null;
 }
 
-/** Milliseconds spent so far, without pauses, worked out locally so the clock can tick. */
+/**
+ * Milliseconds spent so far, without pauses, worked out locally so the clock can tick. A running
+ * countdown stops at its end, where the server ends it.
+ */
 export function sessionElapsedMs(session: ActivitySession, now: number): number {
     const start = Date.parse(session.startedAt);
-    const until = session.endedAt ? Date.parse(session.endedAt) : session.pausedAt ? Date.parse(session.pausedAt) : now;
+    const target = session.targetEndAt ? Date.parse(session.targetEndAt) : Infinity;
+    const until = session.endedAt ? Date.parse(session.endedAt) : session.pausedAt ? Date.parse(session.pausedAt) : Math.min(now, target);
     return Math.max(0, until - start - session.pausedMillis);
 }
 

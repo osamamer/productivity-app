@@ -1,33 +1,35 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useActivityTimer } from '../../hooks/useActivityTimer';
+import { activityTimerStore } from '../../services/cache/activityTimerStore';
 import { showSystemNotification } from '../../services/systemNotifications';
 
+// A countdown that ended long before the app noticed (it was closed) is not announced late.
+const LATE_NOTICE_MS = 60_000;
+
 /**
- * Says when a countdown reaches its end, from anywhere in the app. The timer keeps running
- * after that; stopping it is the user's call.
+ * Says when a countdown reaches its end, from anywhere in the app. The countdown ends itself
+ * then (the store drops it and the server records that end); this only tells the user, once.
  *
  * Limitation: only while the app is open; the server does not push this yet.
  */
 export function ActivityTimerAlert() {
-    const { current } = useActivityTimer();
-    const notifiedRef = useRef<string | null>(null);
+    // Keeps the timer loaded and refreshed, so its end is scheduled even with no timer view open.
+    useActivityTimer();
 
     useEffect(() => {
-        if (!current?.targetEndAt || current.paused) return undefined;
-        const key = `${current.id}:${current.targetEndAt}`;
-        if (notifiedRef.current === key) return undefined;
-        const delay = Date.parse(current.targetEndAt) - Date.now();
-        if (delay < -60_000) return undefined;
-        const timer = window.setTimeout(() => {
-            notifiedRef.current = key;
-            void showSystemNotification(`${current.title}: time's up`, {
+        const notified = new Set<string>();
+        return activityTimerStore.onCountdownFinished(session => {
+            const key = `${session.id}:${session.targetEndAt}`;
+            if (!session.targetEndAt || notified.has(key)) return;
+            if (Date.now() - Date.parse(session.targetEndAt) > LATE_NOTICE_MS) return;
+            notified.add(key);
+            void showSystemNotification(`${session.title}: time's up`, {
                 body: 'The time you set aside is over.',
-                tag: `activity-timer-${current.id}`,
+                tag: `activity-timer-${session.id}`,
                 data: { targetUrl: '/?mode=leisure' },
             });
-        }, Math.max(0, delay));
-        return () => window.clearTimeout(timer);
-    }, [current]);
+        });
+    }, []);
 
     return null;
 }

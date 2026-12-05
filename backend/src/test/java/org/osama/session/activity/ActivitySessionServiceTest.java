@@ -158,6 +158,88 @@ class ActivitySessionServiceTest {
         assertThrows(IllegalArgumentException.class, () -> timers.pause(started.id(), USER_ID));
     }
 
+    // Countdowns end themselves
+
+    @Test
+    void aCountdownEndsItselfAtItsEndEvenIfNobodyIsLooking() {
+        Instant chunkEnd = NINE.plus(Duration.ofMinutes(30));
+        ActivitySessionResponse started = timers.start(new StartActivitySessionRequest(leisure.id(), null, null, chunkEnd), USER_ID);
+        clock.advance(Duration.ofHours(14));
+
+        assertTrue(timers.getCurrent(USER_ID).isEmpty());
+        ActivitySession stored = sessionRepository.findById(started.id()).orElseThrow();
+        assertEquals(chunkEnd, stored.getEndedAt());
+        assertEquals(Duration.ofMinutes(30), stored.elapsed(clock.instant()));
+    }
+
+    @Test
+    void aCountdownLeftRunningOvernightAddsOnlyItsOwnTimeToTheDay() {
+        Instant chunkEnd = NINE.plus(Duration.ofMinutes(30));
+        timers.start(new StartActivitySessionRequest(leisure.id(), null, null, chunkEnd), USER_ID);
+        clock.advance(Duration.ofDays(1));
+
+        List<ActivitySessionResponse> firstDay = timers.getBetween(USER_ID, NINE.minus(Duration.ofHours(9)), NINE.plus(Duration.ofHours(15)));
+        List<ActivitySessionResponse> nextDay = timers.getBetween(USER_ID, NINE.plus(Duration.ofHours(15)), NINE.plus(Duration.ofHours(39)));
+
+        assertEquals(1, firstDay.size());
+        assertEquals(chunkEnd, firstDay.get(0).endedAt());
+        assertEquals(30 * 60, firstDay.get(0).elapsedSeconds());
+        assertFalse(firstDay.get(0).active());
+        assertTrue(nextDay.isEmpty());
+    }
+
+    @Test
+    void stoppingACountdownAfterItsEndRecordsItsEndNotTheMomentItWasStopped() {
+        Instant chunkEnd = NINE.plus(Duration.ofMinutes(30));
+        ActivitySessionResponse started = timers.start(new StartActivitySessionRequest(leisure.id(), null, null, chunkEnd), USER_ID);
+        clock.advance(Duration.ofHours(2));
+
+        ActivitySessionResponse ended = timers.end(started.id(), USER_ID);
+
+        assertEquals(chunkEnd, ended.endedAt());
+        assertEquals(30 * 60, ended.elapsedSeconds());
+    }
+
+    @Test
+    void startingAnotherTimerAfterACountdownsEndEndsItAtThatEnd() {
+        Instant chunkEnd = NINE.plus(Duration.ofMinutes(30));
+        ActivitySessionResponse countdown = timers.start(new StartActivitySessionRequest(leisure.id(), null, null, chunkEnd), USER_ID);
+        clock.advance(Duration.ofHours(3));
+
+        timers.start(new StartActivitySessionRequest(null, null, "Reading", null), USER_ID);
+
+        assertEquals(chunkEnd, sessionRepository.findById(countdown.id()).orElseThrow().getEndedAt());
+    }
+
+    @Test
+    void pausingACountdownAfterItsEndFindsItAlreadyEnded() {
+        Instant chunkEnd = NINE.plus(Duration.ofMinutes(30));
+        ActivitySessionResponse started = timers.start(new StartActivitySessionRequest(leisure.id(), null, null, chunkEnd), USER_ID);
+        clock.advance(Duration.ofHours(1));
+
+        ActivitySessionResponse paused = timers.pause(started.id(), USER_ID);
+
+        assertFalse(paused.active());
+        assertEquals(chunkEnd, paused.endedAt());
+    }
+
+    @Test
+    void aPausedCountdownDoesNotRunOutWhilePaused() {
+        Instant chunkEnd = NINE.plus(Duration.ofMinutes(30));
+        ActivitySessionResponse started = timers.start(new StartActivitySessionRequest(leisure.id(), null, null, chunkEnd), USER_ID);
+        clock.advance(Duration.ofMinutes(10));
+        timers.pause(started.id(), USER_ID);
+        clock.advance(Duration.ofHours(1));
+
+        assertTrue(timers.getCurrent(USER_ID).orElseThrow().paused());
+
+        ActivitySessionResponse resumed = timers.resume(started.id(), USER_ID);
+        clock.advance(Duration.ofMinutes(25));
+        assertTrue(timers.getCurrent(USER_ID).isEmpty());
+        assertEquals(resumed.targetEndAt(), sessionRepository.findById(started.id()).orElseThrow().getEndedAt());
+        assertEquals(30 * 60, timers.end(started.id(), USER_ID).elapsedSeconds());
+    }
+
     // Reading a day
 
     @Test
