@@ -5,11 +5,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderPage } from '../../test/renderPage';
 import { API } from '../../test/server';
 import type { Activity, ActivityInput } from '../../types/Activity';
+import type { ActivitySession } from '../../types/ActivitySession';
 
 afterEach(() => vi.useRealTimers());
 
 /** Home's leisure side in the evening, with an activity store the tests can read. */
-async function renderLeisure(activities: Activity[]) {
+async function renderLeisure(activities: Activity[], handlers: NonNullable<NonNullable<Parameters<typeof renderPage>[1]>['handlers']> = []) {
     const stored = [...activities];
     await renderPage(async () => {
         const { HomePage } = await import('../../pages/HomePage');
@@ -25,6 +26,7 @@ async function renderLeisure(activities: Activity[]) {
                 stored.push(created);
                 return HttpResponse.json(created);
             }),
+            ...handlers,
         ],
     });
     return stored;
@@ -53,5 +55,20 @@ describe('Leisure', () => {
 
         await waitFor(() => expect(stored.map(activity => activity.name)).toContain('Games'));
         expect(await screen.findByRole('button', { name: 'Games' })).toBeInTheDocument();
+    });
+
+    it('counts only today’s part of a timer left running since yesterday evening', async () => {
+        const running: ActivitySession = {
+            id: 'timer-1', activityId: 'games', eventId: null, title: 'Games',
+            startedAt: new Date('2026-11-25T20:00:00').toISOString(), endedAt: null, pausedAt: null, pausedMillis: 0,
+            targetEndAt: new Date('2026-11-25T20:30:00').toISOString(), elapsedSeconds: 25 * 3600, active: true, paused: false,
+        };
+        await renderLeisure([{ id: 'games', name: 'Games', color: 'teal', displayOrder: 0 }], [
+            http.get(`${API}/api/v1/activity-sessions/current`, () => HttpResponse.json(running)),
+        ]);
+
+        const card = await screen.findByRole('button', { name: 'Games' });
+        await waitFor(() => expect(card).toHaveTextContent('21h today'));
+        expect(card).not.toHaveTextContent('25h');
     });
 });

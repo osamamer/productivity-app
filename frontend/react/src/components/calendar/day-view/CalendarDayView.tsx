@@ -6,7 +6,7 @@ import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
 import { addDays, format, isToday, parseISO } from 'date-fns';
 import { Link as RouterLink } from 'react-router-dom';
 import { useDayOverview } from '../../../hooks/useDayOverview';
-import { buildPlannedLane, buildScreenLane, type PlannedBlock } from '../../day/dayTimelineLayout';
+import { buildPlannedLane, buildScreenLane, coveredMs, type PlannedBlock } from '../../day/dayTimelineLayout';
 import { plannedItems } from '../../day/plannedItems';
 import { didItems } from '../../day/didItems';
 import { useActivityTimer } from '../../../hooks/useActivityTimer';
@@ -71,7 +71,7 @@ export function CalendarDayView({ date, onChangeDate, onShowGrid, onCreateEvent,
             now,
             planned,
             did: buildPlannedLane(didItems(timed, activities ?? [], now, overview.focusSessions), start, end),
-            plannedMs: planned.reduce((total, block) => total + block.end - block.start, 0),
+            plannedMs: coveredMs(planned),
             screen: buildScreenLane({ segments: range?.segments ?? [], tracked: range?.tracked ?? [], nameOf: appId => apps[appId]?.name ?? appId }, start, end, now),
         };
     }, [overview, range, start, end, activities, runningTimer]);

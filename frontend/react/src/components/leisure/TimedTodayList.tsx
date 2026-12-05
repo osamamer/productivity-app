@@ -6,18 +6,25 @@ import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import { format } from 'date-fns';
 import { getHomeTimedTodayExpanded, setHomeTimedTodayExpanded } from '../../services/utils/homePreferences';
 import { Activity } from '../../types/Activity';
-import { ActivitySession, sessionElapsedMs } from '../../types/ActivitySession';
+import { ActivitySession, sessionMsWithin } from '../../types/ActivitySession';
 import { activityHex } from '../activity/activityColors';
 import { formatScreenDuration } from '../day/screenTimeText';
+import type { TimeInterval } from '../day/dayTimelineLayout';
 import { ExpandCollapse } from '../ExpandCollapse';
 import { timeByActivity } from './leisureTime';
 
 /** What was timed today, a collapsible section styled like Home's "Today's events". */
-export function TimedTodayList({ sessions, activities, now }: { sessions: ActivitySession[]; activities: Activity[]; now: number }) {
+export function TimedTodayList({ sessions, activities, today, now }: {
+    sessions: ActivitySession[];
+    activities: Activity[];
+    // Today: a timer that started earlier lists only its part inside it.
+    today: TimeInterval;
+    now: number;
+}) {
     const theme = useTheme();
     const [expanded, setExpanded] = useState(getHomeTimedTodayExpanded);
     const byId = new Map(activities.map(activity => [activity.id, activity]));
-    const totals = timeByActivity(sessions, now);
+    const totals = timeByActivity(sessions, today, now);
     const longest = totals[0]?.ms ?? 0;
     const empty = sessions.length === 0;
 
@@ -89,7 +96,7 @@ export function TimedTodayList({ sessions, activities, now }: { sessions: Activi
                             <Stack key={session.id} direction="row" justifyContent="space-between" spacing={1}>
                                 <Typography variant="caption" noWrap>{session.title}</Typography>
                                 <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>
-                                    {format(Date.parse(session.startedAt), 'h:mm a')} · {formatScreenDuration(sessionElapsedMs(session, now))}{session.active ? ' · running' : ''}
+                                    {format(Date.parse(session.startedAt), 'h:mm a')} · {formatScreenDuration(sessionMsWithin(session, today.start, today.end, now))}{session.active ? ' · running' : ''}
                                 </Typography>
                             </Stack>
                         ))}

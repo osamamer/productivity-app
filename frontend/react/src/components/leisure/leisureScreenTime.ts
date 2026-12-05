@@ -13,16 +13,6 @@ export function timeByApp(segments: UsageSegment[]): Map<string, number> {
     return totals;
 }
 
-/** Milliseconds per activity, from the time of the apps connected to it. */
-export function screenTimeByActivity(appMs: Map<string, number>, activityByApp: Record<string, string>): Map<string, number> {
-    const totals = new Map<string, number>();
-    for (const [appId, ms] of appMs) {
-        const activityId = activityByApp[appId];
-        if (activityId) totals.set(activityId, (totals.get(activityId) ?? 0) + ms);
-    }
-    return totals;
-}
-
 /** The activity whose app is in use right now, if any. */
 export function activityInUse(segments: UsageSegment[], activityByApp: Record<string, string>, now: number): string | null {
     const last = segments.reduce<UsageSegment | null>((latest, segment) => !latest || segment.end > latest.end ? segment : latest, null);

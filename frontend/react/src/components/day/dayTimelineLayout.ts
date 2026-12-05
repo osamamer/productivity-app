@@ -6,6 +6,25 @@ export interface TimeInterval {
     end: number;
 }
 
+/** Milliseconds covered by at least one interval: overlapping time counts once. */
+export function coveredMs(intervals: TimeInterval[]): number {
+    let total = 0;
+    let runStart = -Infinity;
+    let runEnd = -Infinity;
+    for (const { start, end } of [...intervals].sort((a, b) => a.start - b.start)) {
+        if (end <= start) continue;
+        if (start > runEnd) {
+            if (runEnd > runStart) total += runEnd - runStart;
+            runStart = start;
+            runEnd = end;
+        } else {
+            runEnd = Math.max(runEnd, end);
+        }
+    }
+    if (runEnd > runStart) total += runEnd - runStart;
+    return total;
+}
+
 export interface ScreenSegmentInput extends TimeInterval {
     appId: string;
     title: string | null;

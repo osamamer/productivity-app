@@ -29,3 +29,23 @@ export function sessionElapsedMs(session: ActivitySession, now: number): number 
     const until = session.endedAt ? Date.parse(session.endedAt) : session.pausedAt ? Date.parse(session.pausedAt) : now;
     return Math.max(0, until - start - session.pausedMillis);
 }
+
+/**
+ * Milliseconds of a session that fall within [from, to), counting no further than `now`, so a
+ * timer left running since yesterday adds only today's part to today.
+ *
+ * Limitation: the server keeps only the pause total, so the counted time is taken to run unbroken
+ * from the start; a long pause can move some of it into the wrong day.
+ */
+export function sessionSpanWithin(session: ActivitySession, from: number, to: number, now: number): { start: number; end: number } | null {
+    const start = Date.parse(session.startedAt);
+    if (!Number.isFinite(start)) return null;
+    const clippedStart = Math.max(start, from);
+    const clippedEnd = Math.min(start + sessionElapsedMs(session, now), to, now);
+    return clippedEnd > clippedStart ? { start: clippedStart, end: clippedEnd } : null;
+}
+
+export function sessionMsWithin(session: ActivitySession, from: number, to: number, now: number): number {
+    const span = sessionSpanWithin(session, from, to, now);
+    return span ? span.end - span.start : 0;
+}

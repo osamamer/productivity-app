@@ -1,7 +1,7 @@
 import { ReactNode, useMemo, useState } from 'react';
 import { Alert, Box, Link, Skeleton, Snackbar, TextField, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router-dom';
-import { format, startOfDay } from 'date-fns';
+import { addDays, format, startOfDay } from 'date-fns';
 import { PageWrapper } from '../PageWrapper';
 import { ACTIVITY_COLOR_ORDER, activityHex } from '../activity/activityColors';
 import { useActivities } from '../../hooks/useActivities';
@@ -22,11 +22,10 @@ import { RunningTimerCard } from './RunningTimerCard';
 import { SuggestedActivities } from './SuggestedActivities';
 import { TimedTodayList } from './TimedTodayList';
 import { timerClock } from './timerClock';
-import { timeByActivity } from './leisureTime';
-import { activityInUse, AppSuggestion, appSuggestions, screenTimeByActivity, timeByApp } from './leisureScreenTime';
+import { leisureTimeByActivity } from './leisureTime';
+import { activityInUse, AppSuggestion, appSuggestions, timeByApp } from './leisureScreenTime';
 
 const MINUTE = 60_000;
-const DAY = 24 * 60 * MINUTE;
 const APP_SUGGESTIONS = 3;
 const NO_ASSIGNMENTS: Record<string, string> = {};
 
@@ -55,8 +54,6 @@ function AddActivityInput({ onAdd }: { onAdd: (name: string) => Promise<void> })
  * The leisure side of Home: your activities as big cards. Their time comes by itself from the apps
  * connected to them (desktop screen time); a timer is there for things away from the computer,
  * but nothing needs logging.
- *
- * Limitation: an app's time and a timer running at the same moment for one activity both count.
  */
 export function LeisureHome({ modeSwitch }: { modeSwitch: ReactNode }) {
     const { user } = useUser();
@@ -65,7 +62,7 @@ export function LeisureHome({ modeSwitch }: { modeSwitch: ReactNode }) {
     const { overview } = useDayOverview(format(now, 'yyyy-MM-dd'));
     const activities = useActivities();
     const dayStart = startOfDay(now).getTime();
-    const todayWindow = useMemo(() => ({ start: dayStart, end: dayStart + DAY }), [dayStart]);
+    const todayWindow = useMemo(() => ({ start: dayStart, end: addDays(dayStart, 1).getTime() }), [dayStart]);
     const screen = useScreenTime(todayWindow);
     const [editing, setEditing] = useState<{ activityId: string; anchor: CardAnchor } | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -76,7 +73,6 @@ export function LeisureHome({ modeSwitch }: { modeSwitch: ReactNode }) {
     const segments = useMemo(() => screen.range?.segments ?? [], [screen.range]);
     const apps = useMemo(() => screen.range?.apps ?? {}, [screen.range]);
     const appMs = useMemo(() => timeByApp(segments), [segments]);
-    const screenMs = useMemo(() => screenTimeByActivity(appMs, activityByApp), [appMs, activityByApp]);
     const inUse = activityInUse(segments, activityByApp, now);
 
     const sessions = useMemo(() => {
@@ -84,9 +80,10 @@ export function LeisureHome({ modeSwitch }: { modeSwitch: ReactNode }) {
         // The running timer may be newer than the overview.
         return session && !listed.some(item => item.id === session.id) ? [...listed, session] : listed;
     }, [overview, session]);
-    const timerMs = useMemo(() => new Map(
-        timeByActivity(sessions, now).map(total => [total.activityId, total.ms] as const),
-    ), [sessions, now]);
+    const todayMs = useMemo(
+        () => leisureTimeByActivity(sessions, segments, activityByApp, todayWindow, now),
+        [sessions, segments, activityByApp, todayWindow, now],
+    );
 
     const report = (failure: string) => (cause: unknown) => {
         console.error(failure, cause);
@@ -122,7 +119,7 @@ export function LeisureHome({ modeSwitch }: { modeSwitch: ReactNode }) {
     };
 
     const subtitle = (activity: Activity, connected: number): string | null => {
-        const ms = (screenMs.get(activity.id) ?? 0) + (timerMs.get(activity.id) ?? 0);
+        const ms = todayMs.get(activity.id) ?? 0;
         if (ms > 0) return `${formatScreenDuration(ms)} today`;
         if (tracking && connected === 0) return 'Connect an app';
         return null;
@@ -198,7 +195,7 @@ export function LeisureHome({ modeSwitch }: { modeSwitch: ReactNode }) {
                                 onAddIdea={addActivity}
                                 onAddApp={addApp}
                             />
-                            {sessions.length > 0 && <TimedTodayList sessions={sessions} activities={activities} now={now} />}
+                            {sessions.length > 0 && <TimedTodayList sessions={sessions} activities={activities} today={todayWindow} now={now} />}
                         </>
                     )}
                 </Box>
