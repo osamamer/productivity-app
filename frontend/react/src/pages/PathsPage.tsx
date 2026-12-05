@@ -59,7 +59,7 @@ export function PathsPage() {
 
     return (
         <PageWrapper>
-            <Box sx={{ width: '100%', mx: 'auto', py: { xs: 2, md: 3 }, textAlign: 'left', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+            <Box sx={{ width: '100%', mx: 'auto', py: { xs: 1.5, md: 2 }, textAlign: 'left', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
                 {detailRoad && (
                     <PathBuilder key={detailRoad.path.id} road={detailRoad} today={today} onChanged={reload} onDeleted={() => navigate('/paths')}
                                  initialSelection={searchParams.get('destination')

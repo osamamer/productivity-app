@@ -38,20 +38,20 @@ export function BuilderHeader({ path, run, onDeleted }: Props) {
 
     return (
         <Box>
-            <Button component={RouterLink} to="/paths" size="small" startIcon={<ArrowBackRoundedIcon />} sx={{ textTransform: 'none', ml: -1 }}>
-                All paths
-            </Button>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px 20px' }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0, flex: '1 1 260px' }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '6px 20px' }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0, flex: '1 1 260px' }}>
+                    <Tooltip title="All paths">
+                        <IconButton component={RouterLink} to="/paths" aria-label="All paths" size="small" sx={{ ml: -0.75 }}><ArrowBackRoundedIcon /></IconButton>
+                    </Tooltip>
                     <Tooltip title="Change icon">
                         <IconButton aria-label="Change icon" onClick={event => setIconMenu(event.currentTarget)}
-                                    sx={{ color: path.color, bgcolor: `${path.color}2e`, borderRadius: 2.25, '&:hover': { bgcolor: `${path.color}44` } }}>
+                                    size="small" sx={{ color: path.color, bgcolor: `${path.color}2e`, borderRadius: 2.25, '&:hover': { bgcolor: `${path.color}44` } }}>
                             <Icon />
                         </IconButton>
                     </Tooltip>
                     <InputBase value={name} inputProps={{ 'aria-label': 'Path name', maxLength: 60 }} onChange={event => setName(event.target.value)}
                                onBlur={saveName} onKeyDown={event => { if (event.key === 'Enter') (event.target as HTMLInputElement).blur(); }}
-                               sx={{ fontSize: '1.9rem', fontWeight: 800, letterSpacing: '-0.03em', flex: 1, minWidth: 0,
+                               sx={{ fontSize: '1.5rem', fontWeight: 750, letterSpacing: '-0.03em', flex: 1, minWidth: 0,
                                    '& input': { borderBottom: '2px dashed transparent', py: 0 }, '& input:hover, & input:focus': { borderBottomColor: 'divider' } }} />
                     {path.paused && <Typography color="text.secondary">paused</Typography>}
                 </Box>
@@ -59,10 +59,10 @@ export function BuilderHeader({ path, run, onDeleted }: Props) {
                     {PATH_COLORS.map(color => (
                         <Box key={color} component="button" type="button" aria-label={`Colour ${color}`} aria-pressed={color === path.color}
                              onClick={() => color !== path.color && save({ color })}
-                             sx={{ width: 20, height: 20, borderRadius: '50%', border: 0, cursor: 'pointer', background: color,
+                             sx={{ width: 16, height: 16, borderRadius: '50%', border: 0, cursor: 'pointer', background: color,
                                  boxShadow: color === path.color ? `0 0 0 2px var(--mui-palette-background-default, transparent), 0 0 0 4px ${color}` : 'none' }} />
                     ))}
-                    <IconButton aria-label="More" onClick={event => setMoreMenu(event.currentTarget)} sx={{ ml: 1 }}><MoreVertRoundedIcon /></IconButton>
+                    <IconButton aria-label="More" size="small" onClick={event => setMoreMenu(event.currentTarget)} sx={{ ml: 1 }}><MoreVertRoundedIcon /></IconButton>
                 </Box>
             </Box>
             <Menu anchorEl={iconMenu} open={Boolean(iconMenu)} onClose={() => setIconMenu(null)}

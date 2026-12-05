@@ -135,8 +135,8 @@ describe('Paths', { timeout: 15_000 }, () => {
 
         expect(await screen.findByRole('img', { name: 'Body path' })).toBeInTheDocument();
         expect(screen.getByRole('img', { name: 'Writer path' })).toBeInTheDocument();
-        expect(screen.getByRole('heading', { level: 1, name: 'This week, 1 of 2 paths are on pace.' })).toBeInTheDocument();
-        expect(screen.queryByRole('heading', { name: 'Paths' })).not.toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1, name: 'Paths' })).toBeInTheDocument();
+        expect(screen.getByText('1 of 2')).toBeInTheDocument();
         expect(screen.getAllByText('Gym · 4×/wk')).toHaveLength(2);
     });
 
