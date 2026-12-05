@@ -6,14 +6,12 @@ import { useGlobalTasks } from '../../hooks/useGlobalTasks';
 import { taskService } from '../../services/api/taskService';
 import { useDefaultTaskTime } from '../../hooks/useDefaultTaskTime';
 import { plannedForTomorrowText, plannedNotice } from '../../services/plannedNotice';
-import { activityTimerStore } from '../../services/cache/activityTimerStore';
+import { useStartFocus } from '../../hooks/useStartFocus';
 import { nudgeStore } from '../../services/cache/nudgeStore';
 import type { Nudge } from '../../types/Nudge';
 import type { Task, TaskUpdate } from '../../types/Task';
 import { NudgeCardShell } from './NudgeCardShell';
 import { useNudgeAction } from './useNudgeAction';
-
-const START_MINUTES = 20;
 
 const REASONS = {
     FOR_ME: 'it’s the afternoon and the thing you picked for yourself is still open.',
@@ -46,10 +44,9 @@ function StartButtons({ task, kind, date, update, actions: { busy, answer, run }
     task: Task; kind: 'FOR_ME' | 'DRIFT'; date: string; update: (updates: TaskUpdate) => Promise<void>; actions: Actions;
 }) {
     const defaultTaskTime = useDefaultTaskTime();
+    const startFocus = useStartFocus();
     const start = async () => {
-        await activityTimerStore.start({
-            title: task.name, targetEndAt: new Date(Date.now() + START_MINUTES * 60_000).toISOString(),
-        });
+        await startFocus(task.taskId);
         await answer('STARTED');
     };
     const move = async () => {
@@ -62,7 +59,7 @@ function StartButtons({ task, kind, date, update, actions: { busy, answer, run }
     };
     return (
         <>
-            <Button size="small" variant="outlined" disabled={busy} onClick={() => void run(start)}>Start {START_MINUTES} minutes</Button>
+            <Button size="small" variant="outlined" disabled={busy} onClick={() => void run(start)}>Start focus</Button>
             {kind === 'DRIFT' && <Button size="small" disabled={busy} onClick={() => void run(move)}>Move it to tomorrow</Button>}
             <Button size="small" disabled={busy} onClick={() => void run(() => answer('SKIPPED'))}>
                 {kind === 'DRIFT' ? 'I’m on a break' : 'Not today'}

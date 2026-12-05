@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { http, HttpResponse, type HttpHandler } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeTask } from '../../test/fakeBackend';
 import { renderPage } from '../../test/renderPage';
@@ -15,7 +15,7 @@ const LOADED = { timeout: 10_000 };
 afterEach(() => vi.useRealTimers());
 
 /** Home with the watcher beside it, as in the app, against a server that records nudges. */
-async function renderNudges(time: string, initial: Partial<NudgeState>, tasks: Task[]) {
+async function renderNudges(time: string, initial: Partial<NudgeState>, tasks: Task[], extra: HttpHandler[] = []) {
     const state: NudgeState = {
         date: TODAY, morning: null, recent: [], postponedTasks: [],
         preference: { enabled: true, dailyLimit: 3, forMe: true, drift: true, path: false, postponed: true },
@@ -27,6 +27,7 @@ async function renderNudges(time: string, initial: Partial<NudgeState>, tasks: T
     }, {
         now: `${TODAY}T${time}:00`, path: '/home', tasks,
         handlers: [
+            ...extra,
             http.get(`${API}/api/v1/nudges/:date`, () => HttpResponse.json(state)),
             http.put(`${API}/api/v1/nudges/:date/morning`, async ({ request }) => {
                 state.morning = await request.json() as NudgeState['morning'];
@@ -70,6 +71,23 @@ describe('Nudges', () => {
 
         await waitFor(() => expect(screen.queryByText('“Play guitar” is still waiting')).not.toBeInTheDocument(), LOADED);
         expect(state.recent).toMatchObject([{ kind: 'FOR_ME', response: 'SKIPPED' }]);
+    });
+
+    it('starts a focus session on the task from the afternoon nudge', async () => {
+        const user = userEvent.setup();
+        const started: { taskId: string }[] = [];
+        const task = makeTask({ name: 'Play guitar', scheduledPerformDateTime: `${TODAY}T00:00:00` });
+        const { state } = await renderNudges('15:10', { morning: { taskId: task.taskId } }, [task], [
+            http.post(`${API}/api/v1/pomodoro/start`, async ({ request }) => {
+                started.push(await request.json() as { taskId: string });
+                return new HttpResponse(null, { status: 204 });
+            }),
+        ]);
+
+        await user.click(await screen.findByRole('button', { name: 'Start focus' }, LOADED));
+
+        await waitFor(() => expect(started).toMatchObject([{ taskId: task.taskId }]));
+        await waitFor(() => expect(state.recent).toMatchObject([{ kind: 'FOR_ME', response: 'STARTED' }]));
     });
 
     it('helps shrink a task that keeps moving', async () => {

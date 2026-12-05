@@ -1,12 +1,12 @@
 import { FormEvent, useState, useSyncExternalStore } from 'react';
-import { Alert, Box, Button, Chip, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Autocomplete, Box, Button, Chip, Stack, TextField, Typography } from '@mui/material';
 import { addDays, format, parseISO } from 'date-fns';
 import { useGlobalTasks } from '../../hooks/useGlobalTasks';
 import { useFieldErrors } from '../../hooks/useFieldErrors';
 import { taskService } from '../../services/api/taskService';
 import { useDefaultTaskTime } from '../../hooks/useDefaultTaskTime';
 import { plannedForTomorrowText, plannedNotice } from '../../services/plannedNotice';
-import { activityTimerStore } from '../../services/cache/activityTimerStore';
+import { useStartFocus } from '../../hooks/useStartFocus';
 import { eveningStore } from '../../services/cache/eveningStore';
 import { EveningAnswer, EveningEntry, OneThingPlan } from '../../types/Evening';
 import { AppTimeField } from '../input/AppPickerFields';
@@ -18,7 +18,6 @@ const ANSWERS: { answer: EveningAnswer; label: string }[] = [
     { answer: 'OUT', label: 'I’m out tonight' },
 ];
 const UNWIND_OPTIONS = ['Meditate', 'A walk', 'Music', 'Nothing at all'];
-const SMALL_WIN_MINUTES = 20;
 
 type Save = (updates: Partial<EveningEntry>, before?: () => Promise<void>) => Promise<void>;
 
@@ -68,13 +67,18 @@ function MissedStep({ date, save }: { date: string; save: Save }) {
         time: time ? '' : 'Pick a time',
     });
     // Home's task set is enough to add one task; asking for every task would load them all.
-    const { addTaskToState } = useGlobalTasks({ homeMode: true });
+    const { todayTasks, addTaskToState } = useGlobalTasks({ homeMode: true });
+    const startFocus = useStartFocus();
+    const openTasks = todayTasks.filter(task => !task.completed);
 
     const plan = async (choice: OneThingPlan) => {
         const name = thing.trim();
         if (choice === 'NOW') {
-            const targetEndAt = new Date(Date.now() + SMALL_WIN_MINUTES * 60_000).toISOString();
-            await activityTimerStore.start({ title: name, targetEndAt });
+            const existing = openTasks.find(task => task.name === name);
+            const task = existing
+                ?? await taskService.createTask({ name, description: '', tag: '', importance: 0, scheduledPerformDateTime: '' });
+            if (!existing) addTaskToState(task);
+            await startFocus(task.taskId);
         } else {
             const tomorrow = format(addDays(parseISO(date), 1), 'yyyy-MM-dd');
             const scheduledPerformDateTime = `${tomorrow}T${time}:00`;
@@ -88,21 +92,28 @@ function MissedStep({ date, save }: { date: string; save: Save }) {
     };
     return (
         <Stack component="form" spacing={2} noValidate onSubmit={(event: FormEvent) => { event.preventDefault(); choose('TOMORROW'); }}>
-            <TextField
-                autoFocus
-                autoComplete="off"
-                label="What’s the one thing?"
-                value={thing}
-                onChange={event => setThing(event.target.value)}
-                onBlur={() => touch('thing')}
-                error={Boolean(errorFor('thing'))}
-                helperText={errorFor('thing')}
-                inputProps={{ maxLength: 200 }}
+            <Autocomplete
+                freeSolo
+                options={openTasks.map(task => task.name)}
+                inputValue={thing}
+                onInputChange={(_event, value) => setThing(value)}
+                renderInput={params => (
+                    <TextField
+                        {...params}
+                        autoFocus
+                        autoComplete="off"
+                        label="What’s the one thing?"
+                        helperText={errorFor('thing') || 'Pick one of today’s tasks or write a new one.'}
+                        error={Boolean(errorFor('thing'))}
+                        onBlur={() => touch('thing')}
+                        inputProps={{ ...params.inputProps, maxLength: 200 }}
+                    />
+                )}
             />
             <AppTimeField label="Tomorrow at" value={time} onChange={setTime} clearable={false}
                           error={Boolean(errorFor('time'))} helperText={errorFor('time')} />
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 1 }}>
-                <Button onClick={() => choose('NOW')}>{SMALL_WIN_MINUTES} minutes now</Button>
+                <Button onClick={() => choose('NOW')}>Start focus now</Button>
                 <Button type="submit" variant="contained">Plan it for tomorrow</Button>
             </Box>
         </Stack>

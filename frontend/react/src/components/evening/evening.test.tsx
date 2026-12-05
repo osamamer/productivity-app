@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { delay, http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse, type HttpHandler } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeEvent, makeTask } from '../../test/fakeBackend';
 import { renderPage } from '../../test/renderPage';
@@ -22,7 +22,8 @@ function chooseForTheEvening(mode: 'leisure' | 'labor') {
 afterEach(() => vi.useRealTimers());
 
 /** Home with the day-end question beside it, as in the app, and an evening from 20:30 to midnight. */
-async function renderEvening(time: string, { evening = null, previous = null, events = [] }: {
+async function renderEvening(time: string, { evening = null, previous = null, events = [], handlers = [] }: {
+    handlers?: HttpHandler[];
     evening?: EveningEntry | null;
     previous?: EveningEntry | null;
     events?: CalendarEvent[];
@@ -45,6 +46,7 @@ async function renderEvening(time: string, { evening = null, previous = null, ev
         tasks: [makeTask({ name: 'Write report', scheduledPerformDateTime: `${TODAY}T09:00:00` })],
         events,
         handlers: [
+            ...handlers,
             http.get(`${API}/api/v1/evenings/:date`, () => HttpResponse.json(state())),
             http.put(`${API}/api/v1/evenings/:date`, async ({ params, request }) => {
                 saved[String(params.date)] = await request.json() as EveningEntry;
@@ -81,6 +83,49 @@ describe('Evening', () => {
         await waitFor(() => expect(saved[TODAY]).toMatchObject({ oneThing: 'Guitar', oneThingPlan: 'TOMORROW' }));
         expect(backend.tasks.find(task => task.name === 'Guitar')?.scheduledPerformDateTime).toBe('2026-11-27T10:00:00');
         expect(await screen.findByText('“Guitar” is planned for tomorrow at 10:00.')).toBeInTheDocument();
+    });
+
+    it('starts a focus session on a new task for the one thing, not an activity timer', async () => {
+        const user = userEvent.setup();
+        const focusStarts: { taskId: string }[] = [];
+        let activityTimerStarts = 0;
+        const { saved, backend } = await renderEvening('20:05', { handlers: [
+            http.post(`${API}/api/v1/pomodoro/start`, async ({ request }) => {
+                focusStarts.push(await request.json() as { taskId: string });
+                return new HttpResponse(null, { status: 204 });
+            }),
+            http.post(`${API}/api/v1/activity-sessions`, () => { activityTimerStarts += 1; return new HttpResponse(null, { status: 500 }); }),
+        ] });
+        await user.click(await screen.findByRole('button', { name: 'Didn’t get to what I wanted' }, OPENS_BY_ITSELF));
+
+        await user.type(screen.getByLabelText('What’s the one thing?'), 'Guitar');
+        await user.click(screen.getByRole('button', { name: 'Start focus now' }));
+
+        await waitFor(() => expect(focusStarts).toHaveLength(1));
+        const created = backend.tasks.find(task => task.name === 'Guitar');
+        expect(created).toBeDefined();
+        expect(focusStarts[0].taskId).toBe(created?.taskId);
+        await waitFor(() => expect(saved[TODAY]).toMatchObject({ oneThing: 'Guitar', oneThingPlan: 'NOW' }));
+        expect(activityTimerStarts).toBe(0);
+    });
+
+    it('starts focus on an existing task picked as the one thing without creating another', async () => {
+        const user = userEvent.setup();
+        const focusStarts: { taskId: string }[] = [];
+        const { backend } = await renderEvening('20:05', { handlers: [
+            http.post(`${API}/api/v1/pomodoro/start`, async ({ request }) => {
+                focusStarts.push(await request.json() as { taskId: string });
+                return new HttpResponse(null, { status: 204 });
+            }),
+        ] });
+        await user.click(await screen.findByRole('button', { name: 'Didn’t get to what I wanted' }, OPENS_BY_ITSELF));
+
+        await user.type(screen.getByLabelText('What’s the one thing?'), 'Write report');
+        await user.click(screen.getByRole('button', { name: 'Start focus now' }));
+
+        await waitFor(() => expect(focusStarts).toHaveLength(1));
+        expect(backend.tasks.filter(task => task.name === 'Write report')).toHaveLength(1);
+        expect(focusStarts[0].taskId).toBe(backend.tasks.find(task => task.name === 'Write report')?.taskId);
     });
 
     it('asks once, when the evening starts, whether to go to leisure or labor, and keeps the choice', async () => {
