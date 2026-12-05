@@ -16,6 +16,7 @@ import { userService } from '../../services/api/userService.ts';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { TimePicker } from '@mui/x-date-pickers/TimePicker';
+import { timePopperSx } from '../input/pickerPopperStyles';
 
 import { sectionCardSx, sectionHeadingSx } from './settingsStyles';
 import {
@@ -44,6 +45,7 @@ const CheckupStartTimeField = memo(function CheckupStartTimeField({ value, disab
                         fullWidth: true,
                         size: 'small',
                     },
+                    popper: { sx: timePopperSx },
                     actionBar: { actions: ['cancel', 'accept'] },
                     desktopPaper: {
                         sx: {

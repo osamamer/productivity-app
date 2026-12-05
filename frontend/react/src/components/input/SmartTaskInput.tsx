@@ -16,6 +16,7 @@ import { SxProps, Theme } from '@mui/material/styles';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { TimePicker } from '@mui/x-date-pickers/TimePicker';
+import { timePopperSx } from './pickerPopperStyles';
 import { DateCalendar } from '@mui/x-date-pickers/DateCalendar';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import FlagIcon from '@mui/icons-material/Flag';
@@ -606,6 +607,7 @@ export function SmartTaskInput({
                                                 fullWidth: true,
                                                 size: 'small',
                                             },
+                                            popper: { sx: timePopperSx },
                                         }}
                                     />
                                 </Box>
@@ -713,6 +715,7 @@ export function SmartTaskInput({
                                                 fullWidth: true,
                                                 size: 'small',
                                             },
+                                            popper: { sx: timePopperSx },
                                         }}
                                     />
                                 </Box>

@@ -65,6 +65,7 @@ import { CalendarEventOccurrence, expandCalendarEvent } from "./calendar/recurre
 import { getBooleanChoiceColor } from "../services/statFeedback.ts";
 import { dayService, taskService } from "../services/api";
 import { AppDateField } from "./input/AppPickerFields";
+import { timePopperSx } from "./input/pickerPopperStyles";
 import { TaskRecurrenceCustomOptions, TaskRecurrencePicker } from "./task/TaskRecurrencePicker";
 import { TaskReminderPicker } from "./task/TaskReminderPicker";
 import { CalendarTaskForm } from './calendar/CalendarTaskForm';
@@ -3167,6 +3168,7 @@ export function MonthCalendar({
                                                     slotProps={{
                                                         field: { clearable: false },
                                                         textField: { size: 'small', fullWidth: true },
+                                                        popper: { sx: timePopperSx },
                                                     }}
                                                 />
                                             </Collapse>
