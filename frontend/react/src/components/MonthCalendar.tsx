@@ -70,6 +70,7 @@ import { AppDateField } from "./input/AppPickerFields";
 import { timePopperSx } from "./input/pickerPopperStyles";
 import { TaskRecurrenceCustomOptions, TaskRecurrencePicker } from "./task/TaskRecurrencePicker";
 import { TaskReminderPicker } from "./task/TaskReminderPicker";
+import { useEventSizeRemeasure } from './calendar/useEventSizeRemeasure';
 import { CalendarTaskForm } from './calendar/CalendarTaskForm';
 import { defaultTaskRecurrence, TaskRecurrenceDraft } from "../types/TaskRecurrence";
 import { TaskSeries } from "../types/TaskSeries";
@@ -910,6 +911,7 @@ export function MonthCalendar({
         );
     }, [theme.palette.success.main, theme.palette.text.secondary]);
 
+    const { watch: watchEventSize, unwatch: unwatchEventSize } = useEventSizeRemeasure(calendarRef);
     const handleEventDidMount = useCallback((info: EventMountArg) => {
         const fullDescription = info.event.extendedProps.fullDescription;
         info.el.setAttribute('title', fullDescription);
@@ -918,6 +920,7 @@ export function MonthCalendar({
         if (typeof chunkColor === 'string') info.el.style.setProperty('--chunk-color', chunkColor);
         const windowColor = info.event.extendedProps.windowColor;
         if (typeof windowColor === 'string') info.el.style.setProperty('--window-color', windowColor);
+        watchEventSize(info.el);
 
         const eventType = info.event.extendedProps.eventType;
         if (eventType !== 'task' && eventType !== 'calendarEvent') return;
@@ -952,14 +955,15 @@ export function MonthCalendar({
 
         info.el.addEventListener('contextmenu', contextMenu, true);
         eventContextMenuListenersRef.current.set(info.el, contextMenu);
-    }, []);
+    }, [watchEventSize]);
 
     const handleEventWillUnmount = useCallback((info: EventMountArg) => {
+        unwatchEventSize(info.el);
         const contextMenu = eventContextMenuListenersRef.current.get(info.el);
         if (!contextMenu) return;
         info.el.removeEventListener('contextmenu', contextMenu, true);
         eventContextMenuListenersRef.current.delete(info.el);
-    }, []);
+    }, [unwatchEventSize]);
 
     const handleDateClick = useCallback((arg: DateClickArg) => {
         if (arg.jsEvent.target instanceof Element
