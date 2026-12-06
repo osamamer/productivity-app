@@ -39,24 +39,28 @@ describe('WeekPlanner', () => {
         return onSave;
     }
 
-    it('shows the week\'s events next to the stats that can be planned', () => {
+    it('shows the week\'s events with one stat selector', async () => {
+        const user = userEvent.setup();
         renderPlanner();
 
         expect(screen.getByText('Standup')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /^Gym/ })).toHaveTextContent('1×');
-        expect(screen.getByRole('button', { name: /Reading/ })).toHaveTextContent('0×');
-        expect(screen.queryByRole('button', { name: /Sleep/ })).not.toBeInTheDocument();
+        expect(screen.getByRole('combobox', { name: 'Stat to plan' })).toHaveTextContent('Gym');
+        expect(screen.queryByText('Reading')).not.toBeInTheDocument();
+        await user.click(screen.getByRole('combobox', { name: 'Stat to plan' }));
+        expect(screen.getByRole('option', { name: 'Reading' })).toBeInTheDocument();
+        expect(screen.queryByRole('option', { name: 'Sleep' })).not.toBeInTheDocument();
     });
 
     it('places the picked stat where you click and saves only what changed', async () => {
         const user = userEvent.setup();
         const onSave = renderPlanner();
 
-        await user.click(screen.getByRole('button', { name: /Reading/ }));
+        await user.click(screen.getByRole('combobox', { name: 'Stat to plan' }));
+        await user.click(screen.getByRole('option', { name: 'Reading' }));
         clickAt('2026-12-10', 21);
         clickAt('2026-12-11', 21);
 
-        expect(screen.getByText('2 changes, saved as tasks for each stat')).toBeInTheDocument();
+        expect(screen.getByText('2 unsaved changes')).toBeInTheDocument();
         await user.click(screen.getByRole('button', { name: 'Save plan' }));
         expect(onSave).toHaveBeenCalledWith('2026-12-06', { read: ['2026-12-10T21:00', '2026-12-11T21:00'] });
     });
@@ -76,11 +80,11 @@ describe('WeekPlanner', () => {
         renderPlanner();
 
         clickAt('2026-12-06', 12);
-        expect(screen.getByText('No changes yet')).toBeInTheDocument();
+        expect(screen.queryByText(/unsaved change/)).not.toBeInTheDocument();
 
         clickAt('2026-12-12', 8);
         await user.click(screen.getByRole('button', { name: 'Discard' }));
-        expect(screen.getByText('No changes yet')).toBeInTheDocument();
+        expect(screen.queryByText(/unsaved change/)).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Save plan' })).toBeDisabled();
     });
 });
