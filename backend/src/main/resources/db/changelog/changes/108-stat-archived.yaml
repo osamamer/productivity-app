@@ -1,0 +1,15 @@
+databaseChangeLog:
+  - changeSet:
+      id: 108-stat-archived
+      author: osama
+      comment: Archived stats keep their history but leave the lists where stats are logged
+      changes:
+        - addColumn:
+            tableName: stat_definition
+            columns:
+              - column:
+                  name: archived
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false

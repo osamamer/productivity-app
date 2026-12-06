@@ -32,6 +32,7 @@ interface StatsData { definitions: StatDefinition[]; entries: StatEntry[]; group
 
 const AUTOMATIC_SYSTEM_KEYS = new Set(['meditated', 'meditation_minutes']);
 function isManualDefinition(definition: StatDefinition): boolean {
+  if (definition.archived) return false;
   return !definition.systemKey || !AUTOMATIC_SYSTEM_KEYS.has(definition.systemKey);
 }
 

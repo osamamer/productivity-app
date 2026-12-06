@@ -340,6 +340,17 @@ public class StatService {
     }
 
     @Transactional
+    public StatDefinition updateArchived(String definitionId, boolean archived, String userId) {
+        StatDefinition definition = definitionRepository.findByIdAndUserId(definitionId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("No such stat."));
+        definition.setArchived(archived);
+        StatDefinition savedDefinition = definitionRepository.save(definition);
+        log.info("Stat archive state updated: userId={} statDefinitionId={} archived={}",
+                userId, savedDefinition.getId(), savedDefinition.isArchived());
+        return withFocusTaskNames(savedDefinition);
+    }
+
+    @Transactional
     public StatDefinition createRecurringTask(String definitionId, String userId) {
         return createRecurringTask(definitionId, userId, null, TaskRecurrenceFrequency.DAILY, null);
     }

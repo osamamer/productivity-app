@@ -41,6 +41,8 @@ export interface StatDefinition {
     systemKey?: string;
     secret?: boolean;
     showOnStatsPage?: boolean;
+    // Archived stats keep their history but leave the lists where stats are logged.
+    archived?: boolean;
     recurringTaskSeriesId?: string | null;
     parentDefinitionId?: string | null;
     focusTaskName?: string | null;

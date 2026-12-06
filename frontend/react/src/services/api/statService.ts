@@ -551,6 +551,19 @@ export const statService = {
         return response.json();
     },
 
+    async updateArchived(id: string, archived: boolean): Promise<StatDefinition> {
+        const response = await apiFetch(`${STATS_URL}/definitions/${id}/archived`, {
+            method: 'PUT',
+            body: JSON.stringify({ archived }),
+            headers: { 'Content-Type': 'application/json; charset=UTF-8', ...getStatAuthHeaders() },
+        });
+        if (!response.ok) throw new Error('Failed to archive stat');
+        invalidateDefinitionsCache();
+        invalidateInsightsCache();
+        invalidateResource('stats', 'stat-definition');
+        return response.json();
+    },
+
     async updateStatsPageVisibility(id: string, showOnStatsPage: boolean): Promise<StatDefinition> {
         const response = await apiFetch(`${STATS_URL}/definitions/${id}/stats-page-visibility`, {
             method: 'PUT',

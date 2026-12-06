@@ -24,6 +24,8 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
+import ArchiveOutlinedIcon from '@mui/icons-material/ArchiveOutlined';
+import UnarchiveOutlinedIcon from '@mui/icons-material/UnarchiveOutlined';
 import AddTaskOutlinedIcon from '@mui/icons-material/AddTaskOutlined';
 import CreateNewFolderOutlinedIcon from '@mui/icons-material/CreateNewFolderOutlined';
 import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
@@ -70,6 +72,7 @@ import {
     isDedicatedStat,
     isEditableSystemStat,
     statListDefinitions,
+    hasArchivedStats,
 } from '../components/stats/statsPageDefinitions';
 import { selectionActionsReveal } from '../components/stats/statsPageMotion';
 import { StatsLoadingState } from '../components/stats/StatsLoadingState';
@@ -174,6 +177,10 @@ export function StatsPage() {
     const [focusTaskFeedback, setFocusTaskFeedback] = useState<string | null>(null);
     const [errorSnackbar, setErrorSnackbar] = useState<string | null>(null);
     const [secretStatsEnabled, setSecretStatsEnabled] = useState(() => statService.hasSecretStatsAccess());
+    const [showArchived, setShowArchived] = useState(false);
+    const showArchivedRef = useRef(false);
+    showArchivedRef.current = showArchived;
+    const listDefinitions = (items: StatDefinition[]) => statListDefinitions(items, showArchivedRef.current);
     const [secretPromptAnchor, setSecretPromptAnchor] = useState<PopupPosition | null>(null);
     const [secretPassword, setSecretPassword] = useState('');
     const [secretPasswordError, setSecretPasswordError] = useState<string | null>(null);
@@ -255,13 +262,13 @@ export function StatsPage() {
                 definitionsRef.current = keptDefinitions;
                 setDefinitions(keptDefinitions);
                 setSelectedId(prev => {
-                    const visibleDefs = statListDefinitions(mergedDefinitions).filter(definition =>
+                    const visibleDefs = listDefinitions(mergedDefinitions).filter(definition =>
                         !pendingStatCreationsRef.current.has(definition.id));
                     if (prev && visibleDefs.some(d => d.id === prev)) return prev;
                     return visibleDefs[0]?.id ?? null;
                 });
                 setSelectedStatIds(previous => previous.filter(id =>
-                    statListDefinitions(mergedDefinitions).some(definition => definition.id === id),
+                    listDefinitions(mergedDefinitions).some(definition => definition.id === id),
                 ));
             })
             .catch(e => {
@@ -310,7 +317,7 @@ export function StatsPage() {
             void loadGroups();
             if (!hasAccess) {
                 const visibleDefinitions = definitionsRef.current.filter(definition => !definition.secret);
-                const listableDefinitions = statListDefinitions(visibleDefinitions);
+                const listableDefinitions = listDefinitions(visibleDefinitions);
                 definitionsRef.current = visibleDefinitions;
                 setDefinitions(visibleDefinitions);
                 setSelectedId(previous => listableDefinitions.some(definition => definition.id === previous)
@@ -554,6 +561,23 @@ export function StatsPage() {
         }
     };
 
+    const handleToggleArchived = (definition: StatDefinition) => {
+        closeContextMenu();
+        const archived = !definition.archived;
+        const apply = (value: boolean) => {
+            const next = definitionsRef.current.map(item => item.id === definition.id ? { ...item, archived: value } : item);
+            definitionsRef.current = next;
+            setDefinitions(next);
+        };
+        apply(archived);
+        if (archived && !showArchivedRef.current) setSelectedStatIds(previous => previous.filter(id => id !== definition.id));
+        void statService.updateArchived(definition.id, archived).catch(error => {
+            console.error('Failed to archive stat:', error);
+            apply(!archived);
+            showErrorSnackbar(archived ? 'Could not archive the statistic.' : 'Could not unarchive the statistic.');
+        });
+    };
+
     const handleToggleSecretDefinition = async (definition: StatDefinition) => {
         closeContextMenu();
         try {
@@ -563,7 +587,7 @@ export function StatsPage() {
                 definitionsRef.current = visibleDefinitions;
                 setDefinitions(visibleDefinitions);
                 setSelectedId(previous => previous === updated.id
-                    ? statListDefinitions(visibleDefinitions)[0]?.id ?? null
+                    ? listDefinitions(visibleDefinitions)[0]?.id ?? null
                     : previous);
                 setSelectedStatIds(previous => previous.filter(id => id !== updated.id));
             }
@@ -885,7 +909,7 @@ export function StatsPage() {
         })));
         setSelectedStatIds(previous => previous.filter(id => id !== target.id));
         if (selectedId === target.id) {
-            setSelectedId(statListDefinitions(nextDefinitions).find(definition =>
+            setSelectedId(listDefinitions(nextDefinitions).find(definition =>
                 !pendingStatCreationsRef.current.has(definition.id),
             )?.id ?? null);
         }
@@ -1067,7 +1091,7 @@ export function StatsPage() {
         () => definitions.filter(definition => !isDedicatedStat(definition)),
         [definitions],
     );
-    const visibleDefinitions = useMemo(() => statListDefinitions(definitions), [definitions]);
+    const visibleDefinitions = useMemo(() => statListDefinitions(definitions, showArchived), [definitions, showArchived]);
     const selectableDefinitions = useMemo(
         () => visibleDefinitions.filter(definition => !pendingStatCreationsRef.current.has(definition.id)),
         [visibleDefinitions],
@@ -1306,7 +1330,7 @@ export function StatsPage() {
             ...group,
             statDefinitionIds: group.statDefinitionIds.filter(id => !targetIds.has(id)),
         })));
-        const nextVisibleDefinitions = statListDefinitions(previousDefinitions
+        const nextVisibleDefinitions = listDefinitions(previousDefinitions
             .filter(definition => !targetIds.has(definition.id)
                 && !pendingStatCreationsRef.current.has(definition.id)));
         if (targetIds.has(selectedId ?? '')) setSelectedId(nextVisibleDefinitions[0]?.id ?? null);
@@ -1453,7 +1477,7 @@ export function StatsPage() {
         }
 
         const previous = definitionsRef.current;
-        const visiblePrevious = statListDefinitions(previous);
+        const visiblePrevious = listDefinitions(previous);
         const draggedIndex = visiblePrevious.findIndex(def => def.id === draggedId);
         if (draggedIndex < 0) return;
 
@@ -1633,6 +1657,9 @@ export function StatsPage() {
                             {def.secret && (
                                 <LockOutlinedIcon fontSize="small" color="action" titleAccess="Secret statistic" />
                             )}
+                            {def.archived && (
+                                <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>Archived</Typography>
+                            )}
                         </Stack>
                     </Box>
                     <Stack direction="row" alignItems="center" spacing={0.5} sx={{ flexShrink: 0 }}>
@@ -1677,6 +1704,20 @@ export function StatsPage() {
                             label="Show secret stats"
                             sx={{ m: 0, '& .MuiFormControlLabel-label': { fontSize: '0.8rem' } }}
                         />
+                        {(showArchived || hasArchivedStats(definitions)) && (
+                            <FormControlLabel
+                                control={(
+                                    <Switch
+                                        size="small"
+                                        checked={showArchived}
+                                        onChange={event => setShowArchived(event.target.checked)}
+                                        inputProps={{ 'aria-label': 'Show archived statistics' }}
+                                    />
+                                )}
+                                label="Show archived"
+                                sx={{ m: 0, '& .MuiFormControlLabel-label': { fontSize: '0.8rem' } }}
+                            />
+                        )}
                     </Stack>
                     <Stack direction="row" spacing={1} justifyContent={{ xs: 'flex-end', sm: 'flex-start' }}>
                         <Button
@@ -2319,6 +2360,16 @@ export function StatsPage() {
                     >
                         <ListItemIcon><LinkOutlinedIcon fontSize="small" /></ListItemIcon>
                         <ListItemText>Link existing task</ListItemText>
+                    </MenuItem>
+                )}
+                {contextMenu?.kind === 'stat' && (
+                    <MenuItem onClick={() => handleToggleArchived(contextMenu.definition)}>
+                        <ListItemIcon>
+                            {contextMenu.definition.archived
+                                ? <UnarchiveOutlinedIcon fontSize="small" />
+                                : <ArchiveOutlinedIcon fontSize="small" />}
+                        </ListItemIcon>
+                        <ListItemText>{contextMenu.definition.archived ? 'Unarchive' : 'Archive'}</ListItemText>
                     </MenuItem>
                 )}
                 {contextMenu?.kind === 'stat'

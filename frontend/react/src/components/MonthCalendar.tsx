@@ -214,7 +214,10 @@ export function MonthCalendar({
     ]);
     const visibleCalendars = useMemo(() => calendars.filter(calendar => calendar.visible), [calendars]);
     const visibleCalendarIds = useMemo(() => new Set(visibleCalendars.map(calendar => calendar.id)), [visibleCalendars]);
-    const availableStatDefinitions = useMemo(() => statDefinitions ?? [], [statDefinitions]);
+    const availableStatDefinitions = useMemo(
+        () => (statDefinitions ?? []).filter(definition => !definition.archived),
+        [statDefinitions],
+    );
     const [initialDisplayPreferences] = useState(readCalendarDisplayPreferences);
     const [editingDate, setEditingDate] = useState<string | null>(null);
     const [editingDialogOpen, setEditingDialogOpen] = useState(false);

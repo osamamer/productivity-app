@@ -72,6 +72,10 @@ public class StatDefinition {
     @Column(nullable = false)
     private boolean secret;
 
+    // Archived stats keep their entries but leave the lists where stats are logged.
+    @Column(nullable = false)
+    private boolean archived;
+
     // Legacy mirror of the first linked task name. New code uses focusTaskNames.
     @Column(name = "focus_task_name")
     private String focusTaskName;

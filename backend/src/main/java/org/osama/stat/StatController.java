@@ -137,6 +137,18 @@ public class StatController {
                 id, request.showOnStatsPage, userId);
     }
 
+    @PutMapping("/definitions/{id}/archived")
+    public StatDefinition updateArchived(@PathVariable String id,
+                                         @RequestBody ArchivedRequest request,
+                                         @RequestHeader(value = "X-Secret-Stats-Access", required = false) String accessToken) {
+        String userId = currentUserService.getCurrentUserId();
+        secretStatsAccessService.requireDefinitionAccess(id, userId, accessToken);
+        if (request.archived() == null) {
+            throw new IllegalArgumentException("Please choose whether the statistic should be archived.");
+        }
+        return statService.updateArchived(id, request.archived(), userId);
+    }
+
     @PostMapping("/definitions/{id}/recurring-task")
     public StatDefinition createRecurringTask(@PathVariable String id,
                                               @RequestBody(required = false) CreateRecurringTaskRequest request,
@@ -428,6 +440,8 @@ public class StatController {
     public record SecretStatsAccessRequest(String password) { }
 
     public record SecretStatRequest(Boolean secret) { }
+
+    public record ArchivedRequest(Boolean archived) { }
 
     @Data
     public static class RecordEntryRequest {

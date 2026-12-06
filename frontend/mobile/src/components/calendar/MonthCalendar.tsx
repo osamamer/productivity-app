@@ -258,7 +258,7 @@ export function MonthCalendar({
     [preferences.selectedStatIds, statDefinitions],
   );
   const selectedStatDefinitions = useMemo(
-    () => statDefinitions.filter(definition => selectedStatIds.includes(definition.id)),
+    () => statDefinitions.filter(definition => !definition.archived && selectedStatIds.includes(definition.id)),
     [selectedStatIds, statDefinitions],
   );
   const hasVisibleStats = preferences.showStats && selectedStatDefinitions.length > 0;

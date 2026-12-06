@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StatDefinition } from '../../types/Stats';
-import { canCreateRecurringTask, isDedicatedStat, isEditableSystemStat } from './statsPageDefinitions';
+import { canCreateRecurringTask, hasArchivedStats, isDedicatedStat, isEditableSystemStat, statListDefinitions } from './statsPageDefinitions';
 
 function definition(overrides: Partial<StatDefinition>): StatDefinition {
     return { id: 'stat-1', name: 'Stat', type: 'NUMBER', ...overrides } as StatDefinition;
@@ -36,5 +36,20 @@ describe('canCreateRecurringTask', () => {
         expect(canCreateRecurringTask(definition({ type: 'BOOLEAN' }))).toBe(true);
         expect(canCreateRecurringTask(definition({ type: 'BOOLEAN', recurringTaskSeriesId: 'series-1' }))).toBe(false);
         expect(canCreateRecurringTask(definition({ type: 'NUMBER' }))).toBe(false);
+    });
+});
+
+describe('archived stats', () => {
+    const reading = definition({ id: 'reading', archived: true });
+    const walking = definition({ id: 'walking' });
+
+    it('leave the Stats list unless archived ones are shown', () => {
+        expect(statListDefinitions([reading, walking]).map(item => item.id)).toEqual(['walking']);
+        expect(statListDefinitions([reading, walking], true).map(item => item.id)).toEqual(['reading', 'walking']);
+    });
+
+    it('are noticed so the page can offer to show them', () => {
+        expect(hasArchivedStats([reading, walking])).toBe(true);
+        expect(hasArchivedStats([walking])).toBe(false);
     });
 });

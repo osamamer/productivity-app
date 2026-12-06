@@ -33,6 +33,11 @@ export function isDedicatedStat(definition: StatDefinition): boolean {
         && !isOptionalMeditationStat;
 }
 
-export function statListDefinitions(definitions: StatDefinition[]): StatDefinition[] {
-    return topLevelStatDefinitions(definitions).filter(definition => !isDedicatedStat(definition));
+export function statListDefinitions(definitions: StatDefinition[], includeArchived = false): StatDefinition[] {
+    return topLevelStatDefinitions(definitions).filter(definition => !isDedicatedStat(definition)
+        && (includeArchived || !definition.archived));
+}
+
+export function hasArchivedStats(definitions: StatDefinition[]): boolean {
+    return statListDefinitions(definitions, true).some(definition => definition.archived);
 }

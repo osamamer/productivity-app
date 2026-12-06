@@ -213,6 +213,8 @@ export interface StatDefinition {
   goodThreshold?: number | null;
   parentDefinitionId?: string | null;
   systemKey?: string;
+  // Archived stats keep their history but are hidden where stats are logged.
+  archived?: boolean;
   displayOrder: number;
   userId: string;
 }
