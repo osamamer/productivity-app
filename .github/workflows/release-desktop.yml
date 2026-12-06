@@ -127,7 +127,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.ref == 'refs/heads/master'
+    if: ${{ always() && github.ref == 'refs/heads/master' && needs.version.result == 'success' && (needs.windows.result == 'success' || needs.linux.result == 'success') }}
     needs: [version, windows, linux]
     runs-on: ubuntu-latest
     permissions:
@@ -142,13 +142,6 @@ jobs:
           path: release
           pattern: claritard-*
           merge-multiple: true
-      - name: Publish Windows and Linux together
+      - name: Publish successful platform packages
         run: |
-          gh release create "v$DESKTOP_VERSION" --target "$GITHUB_SHA" --title "$DESKTOP_VERSION" --notes "" --latest \
-            "release/Claritard-Setup-$DESKTOP_VERSION-x64.exe" \
-            "release/Claritard-Setup-$DESKTOP_VERSION-x64.exe.blockmap" \
-            release/latest.yml \
-            "release/Claritard-$DESKTOP_VERSION.AppImage" \
-            "release/claritard-desktop_${DESKTOP_VERSION}_amd64.deb" \
-            "release/claritard-desktop_${DESKTOP_VERSION}_amd64.deb.blockmap" \
-            release/latest-linux.yml
+          gh release create "v$DESKTOP_VERSION" --target "$GITHUB_SHA" --title "$DESKTOP_VERSION" --notes "" --latest release/*
