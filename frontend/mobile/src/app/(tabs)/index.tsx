@@ -10,6 +10,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { calendarColorHex } from '@/components/calendar/CalendarControls';
 import { TaskComposerSheet } from '@/components/tasks/TaskComposerSheet';
 import { TaskDetailSheet } from '@/components/tasks/TaskDetailSheet';
+import { useBulkTaskDeletion } from '@/components/tasks/useBulkTaskDeletion';
 import { TaskBulkDateSheet } from '@/components/tasks/TaskBulkDateSheet';
 import { TaskGroupComposerSheet } from '@/components/tasks/TaskGroupComposerSheet';
 import { TaskSelectionActionsPopup } from '@/components/tasks/TaskSelectionActionsPopup';
@@ -352,7 +353,8 @@ function reorderTaskIdsForCompletionChanges(
 
 export default function TodayScreen() {
   const { colors } = useAppTheme();
-  const { confirm, showError } = useAppPopup();
+  const { showError } = useAppPopup();
+  const { deleteTasks, popup: bulkDeletePopup } = useBulkTaskDeletion();
   const resource = useAsyncData<TodayData>(async () => ({ day: await api.day.today() }), `day:${localDate()}`);
   const eventsResource = useAsyncData<CalendarEvent[]>(() => api.events.all(), 'events');
   const calendarsResource = useAsyncData<Calendar[]>(() => api.calendars.all(), 'calendars');
@@ -735,13 +737,12 @@ export default function TodayScreen() {
   }
 
   async function confirmBulkDelete() {
-    if (!selectedTasks.length) return;
-    if (!await confirm('Delete selected tasks?', `${selectedTasks.length} tasks will be deleted.`, 'Delete')) return;
-    setBulkActionLoading(true);
     try {
-      await Promise.all(selectedTasks.map(task => api.tasks.remove(task.taskId)));
+      const { deleted, refreshNeeded } = await deleteTasks(selectedTasks, () => setBulkActionLoading(true));
+      if (!deleted) return;
       selectedTasks.forEach(task => removeTask(task.taskId));
       clearSelection();
+      if (refreshNeeded) await refreshTasks();
     } catch (cause) {
       void showError('Could not delete tasks', reportError('Could not delete tasks', cause));
     } finally {
@@ -1171,6 +1172,7 @@ export default function TodayScreen() {
         onClose={() => setBulkDateOpen(false)}
         onApply={value => void moveSelectedToDate(value)}
       />
+      {bulkDeletePopup}
       <TaskDetailSheet
         key={selected?.taskId ?? 'no-task'}
         task={selected}

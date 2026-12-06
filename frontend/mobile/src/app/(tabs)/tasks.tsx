@@ -7,6 +7,7 @@ import { TaskComposerSheet } from '@/components/tasks/TaskComposerSheet';
 import { TaskBulkDateSheet } from '@/components/tasks/TaskBulkDateSheet';
 import { TaskSelectionActionsPopup } from '@/components/tasks/TaskSelectionActionsPopup';
 import { TaskDetailSheet } from '@/components/tasks/TaskDetailSheet';
+import { useBulkTaskDeletion } from '@/components/tasks/useBulkTaskDeletion';
 import { TASK_ROW_INSET, TaskRow } from '@/components/tasks/TaskRow';
 import { RowMotion } from '@/components/tasks/RowMotion';
 import { TaskSection } from '@/components/tasks/TaskSection';
@@ -75,7 +76,8 @@ function buildTaskListItems(tasks: Task[], groups: TaskGroup[]): TaskListItem[] 
 export default function TasksScreen() {
   const { colors } = useAppTheme();
   const { user } = useAuth();
-  const { confirm, showError } = useAppPopup();
+  const { showError } = useAppPopup();
+  const { deleteTasks, popup: bulkDeletePopup } = useBulkTaskDeletion();
   const {
     allTasks,
     todayTasks,
@@ -268,13 +270,12 @@ export default function TasksScreen() {
   }
 
   async function confirmBulkDelete() {
-    if (!selectedTasks.length) return;
-    if (!await confirm('Delete selected tasks?', `${selectedTasks.length} tasks will be deleted.`, 'Delete')) return;
-    setBulkActionLoading(true);
     try {
-      await Promise.all(selectedTasks.map(task => api.tasks.remove(task.taskId)));
+      const { deleted, refreshNeeded } = await deleteTasks(selectedTasks, () => setBulkActionLoading(true));
+      if (!deleted) return;
       selectedTasks.forEach(task => removeWorkspaceTask(task.taskId));
       clearSelection();
+      if (refreshNeeded) await refresh();
     } catch (cause) {
       void showError('Could not delete tasks', reportError('Could not delete tasks', cause));
     } finally {
@@ -489,6 +490,7 @@ export default function TasksScreen() {
         onClose={() => setBulkDateOpen(false)}
         onApply={value => void moveSelectedToDate(value)}
       />
+      {bulkDeletePopup}
       <TaskDetailSheet
         key={selected?.taskId ?? 'no-task'}
         task={selected}
