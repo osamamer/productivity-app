@@ -1,5 +1,5 @@
 import { MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Button, ButtonBase, IconButton, Stack, Tooltip, Typography } from '@mui/material';
+import { Box, Button, FormControl, IconButton, MenuItem, Select, Stack, Tooltip, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import AutoFixHighRoundedIcon from '@mui/icons-material/AutoFixHighRounded';
@@ -67,8 +67,6 @@ export function WeekPlanner({ weekStart, items, tasks, statDefinitions, onClose,
     const changes = countChanges(original, draft);
     const days = weekDays(weekStart);
 
-    const countFor = (statId: string) => [...draft, ...fixed].filter(item => item.statId === statId).length;
-
     const save = () => {
         if (changes === 0) return;
         onSave(format(weekStart, 'yyyy-MM-dd'), changedTimesByStat(original, draft));
@@ -115,57 +113,55 @@ export function WeekPlanner({ weekStart, items, tasks, statDefinitions, onClose,
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }} data-testid="week-planner">
-            <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 1, pb: 1 }}>
-                <Typography variant="h6" fontWeight={700} sx={{ flex: 1 }}>
-                    Plan the week of {format(weekStart, 'MMM d')}
+            <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 0.5, pb: 1, flexWrap: 'wrap' }}>
+                <Typography variant="h6" fontWeight={700} sx={{ flex: 1, minWidth: 180 }}>
+                    Week of {format(weekStart, 'MMM d')}
                 </Typography>
+                {changes > 0 && (
+                    <Typography variant="caption" color="text.secondary">
+                        {changes} unsaved change{changes === 1 ? '' : 's'}
+                    </Typography>
+                )}
+                <Button size="small" onClick={() => setDraft(original)} disabled={changes === 0}>Discard</Button>
+                <Button size="small" variant="contained" onClick={save} disabled={changes === 0}>Save plan</Button>
                 <Tooltip title="Back to the calendar">
                     <IconButton aria-label="Back to the calendar" onClick={onClose}><CloseRoundedIcon /></IconButton>
                 </Tooltip>
             </Stack>
-            <Box sx={{ display: 'flex', flex: 1, minHeight: 0, gap: 1.5 }}>
-                <Box sx={{ width: 210, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 0.75, overflowY: 'auto' }}>
-                    <Typography variant="caption" color="text.secondary" sx={{ px: 0.5 }}>
-                        Pick a stat, then click a time
-                    </Typography>
-                    {stats.length === 0 && (
-                        <Typography variant="body2" color="text.secondary" sx={{ px: 0.5 }}>
-                            Yes/no stats can be planned here. Create one on the Stats page first.
-                        </Typography>
-                    )}
-                    {stats.map(stat => {
-                        const selected = stat.id === selectedStatId;
-                        const color = colorOf.get(stat.id)!;
-                        const count = countFor(stat.id);
-                        return (
-                            <ButtonBase
-                                key={stat.id}
-                                onClick={() => setSelectedStatId(stat.id)}
-                                aria-pressed={selected}
-                                sx={{
-                                    justifyContent: 'flex-start', gap: 1, px: 1.25, py: 1, borderRadius: 1.5, textAlign: 'left',
-                                    border: `1px solid ${selected ? color : theme.palette.divider}`,
-                                    bgcolor: selected ? alpha(color, 0.12) : 'transparent',
-                                    transition: 'background-color 140ms ease, border-color 140ms ease',
-                                }}
+            <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 0.5, pb: 1 }}>
+                {stats.length > 0 ? (
+                    <>
+                        <FormControl size="small" sx={{ minWidth: 150, maxWidth: 240 }}>
+                            <Select
+                                value={selectedStatId ?? ''}
+                                onChange={event => setSelectedStatId(event.target.value)}
+                                inputProps={{ 'aria-label': 'Stat to plan' }}
+                                renderValue={value => (
+                                    <Stack direction="row" alignItems="center" spacing={1}>
+                                        <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: colorOf.get(value), flexShrink: 0 }} />
+                                        <Typography variant="body2" noWrap>{nameOf.get(value)}</Typography>
+                                    </Stack>
+                                )}
                             >
-                                <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: color, flexShrink: 0 }} />
-                                <Typography variant="body2" fontWeight={selected ? 700 : 500} sx={{ flex: 1, minWidth: 0 }} noWrap>{stat.name}</Typography>
-                                <Typography variant="caption" color="text.secondary">{count}×</Typography>
-                            </ButtonBase>
-                        );
-                    })}
-                    {selectedStatId && (
-                        <Button
-                            size="small"
-                            startIcon={<AutoFixHighRoundedIcon />}
-                            onClick={() => setDraft(current => fillFreeTime(selectedStatId, current, fixed, busy, weekStart, now))}
-                            sx={{ alignSelf: 'flex-start', mt: 0.5 }}
-                        >
-                            Fill free time
-                        </Button>
-                    )}
-                </Box>
+                                {stats.map(stat => <MenuItem key={stat.id} value={stat.id}>{stat.name}</MenuItem>)}
+                            </Select>
+                        </FormControl>
+                        <Tooltip title="Fill open days with this stat">
+                            <IconButton
+                                size="small"
+                                aria-label="Fill open days with selected stat"
+                                onClick={() => setDraft(current => fillFreeTime(selectedStatId!, current, fixed, busy, weekStart, now))}
+                            >
+                                <AutoFixHighRoundedIcon fontSize="small" />
+                            </IconButton>
+                        </Tooltip>
+                        <Typography variant="caption" color="text.secondary">Click a time to plan</Typography>
+                    </>
+                ) : (
+                    <Typography variant="body2" color="text.secondary">Create a yes/no stat on the Stats page to plan it here.</Typography>
+                )}
+            </Stack>
+            <Box sx={{ display: 'flex', flex: 1, minHeight: 0 }}>
                 <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
                     <Box sx={{ display: 'grid', gridTemplateColumns: '44px repeat(7, minmax(0, 1fr))', pb: 0.5 }}>
                         <Box />
@@ -202,7 +198,7 @@ export function WeekPlanner({ weekStart, items, tasks, statDefinitions, onClose,
                                         sx={{
                                             position: 'relative',
                                             borderLeft: `1px solid ${line}`,
-                                            cursor: selectedStatId ? 'copy' : 'default',
+                                            cursor: 'default',
                                             backgroundImage: `repeating-linear-gradient(to bottom, ${line} 0, ${line} 1px, transparent 1px, transparent ${HOUR_HEIGHT}px)`,
                                         }}
                                     >
@@ -269,18 +265,6 @@ export function WeekPlanner({ weekStart, items, tasks, statDefinitions, onClose,
                     </Box>
                 </Box>
             </Box>
-            <Stack
-                direction="row"
-                alignItems="center"
-                spacing={1}
-                sx={{ mt: 1, px: 1.5, py: 1, borderRadius: 2, border: `1px solid ${theme.palette.divider}`, bgcolor: alpha(theme.palette.background.paper, 0.6) }}
-            >
-                <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
-                    {changes === 0 ? 'No changes yet' : `${changes} change${changes === 1 ? '' : 's'}, saved as tasks for each stat`}
-                </Typography>
-                <Button onClick={() => setDraft(original)} disabled={changes === 0}>Discard</Button>
-                <Button variant="contained" onClick={save} disabled={changes === 0}>Save plan</Button>
-            </Stack>
         </Box>
     );
 }

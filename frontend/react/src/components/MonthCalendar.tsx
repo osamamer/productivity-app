@@ -2491,7 +2491,10 @@ export function MonthCalendar({
                             minHeight: '24px',
                         },
                         '& .fc-dayGridWeek-view .fc-daygrid-event-harness': {
-                            margin: '0 6px 4px',
+                            // FullCalendar measures the harness height to position spanning bars.
+                            // Bottom margin is excluded from that height, so use padding for the gap.
+                            margin: '0 6px',
+                            paddingBottom: '4px',
                         },
                         '& .fc-dayGridWeek-view .fc-daygrid-event': {
                             margin: 0,
