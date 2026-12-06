@@ -135,5 +135,6 @@ class StatInsightServiceTest {
 
         assertEquals(1.0, correlation.correlation(), 0.0001);
         assertEquals("POSITIVE", correlation.direction());
+        assertTrue(correlation.insight().contains("On days Sleep time was later"), correlation.insight());
     }
 }

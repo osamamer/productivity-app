@@ -161,10 +161,12 @@ public class StatInsightService {
 
         String driverPhrase = driver.getType() == StatType.BOOLEAN
                 ? "you marked " + driver.getName() + " yes"
-                : driver.getName() + " was higher";
+                : driver.getName() + " was " + higherWord(driver);
         String comparison = other.getType() == StatType.BOOLEAN
                 ? correlation > 0 ? "was marked yes more often" : "was marked yes less often"
-                : correlation > 0 ? "was also higher" : "was lower";
+                : correlation > 0
+                    ? "was also " + higherWord(other)
+                    : "was " + lowerWord(other);
         String highLow = highAverage != null && lowAverage != null
                 ? String.format(Locale.ROOT, ": %s vs %s on average",
                 formatValue(highAverage, other.getType()), formatValue(lowAverage, other.getType()))
@@ -174,6 +176,15 @@ public class StatInsightService {
                 driverPhrase, other.getName(), comparison, highLow,
                 strength.toLowerCase(Locale.ROOT), correlation > 0 ? "positive" : "negative",
                 overlapDays, correlation);
+    }
+
+    // A time is earlier or later, never lower or higher.
+    private static String higherWord(StatDefinition definition) {
+        return definition.getType() == StatType.TIME ? "later" : "higher";
+    }
+
+    private static String lowerWord(StatDefinition definition) {
+        return definition.getType() == StatType.TIME ? "earlier" : "lower";
     }
 
     private Double average(List<Double> values) {
