@@ -506,6 +506,7 @@ public class TaskService {
             }
         }
 
+        task.setScheduledEndDate(TaskDateWindow.endFor(task, request.getScheduledEndDate()));
         task.setParentId(parentId); // null is fine for main tasks
         task.setProjectId(projectId); // null is fine
         task.setCheckpointId(checkpointId);
@@ -644,6 +645,13 @@ public class TaskService {
                 }
             }
             changedFields.add("scheduledPerformDateTime");
+        }
+        if (request.isScheduledEndDatePresent()) {
+            task.setScheduledEndDate(TaskDateWindow.endFor(task, request.getScheduledEndDate()));
+            changedFields.add("scheduledEndDate");
+        } else if (scheduleChanged && task.getScheduledEndDate() != null) {
+            task.setScheduledEndDate(null);
+            changedFields.add("scheduledEndDate");
         }
         if (request.getTimeZone() != null) {
             task.setTimeZone(normalizeTimeZone(request.getTimeZone()));

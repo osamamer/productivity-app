@@ -1,3 +1,5 @@
+import { taskWindow, windowCoversDay, type WindowedTask } from '../../../shared/taskWindow.ts';
+
 const pad = (value: number) => String(value).padStart(2, '0');
 
 export function safeDateTimeFormatter(
@@ -73,6 +75,18 @@ export function taskDateBucket(
     return 'today';
   }
   return scheduledDate > displayDayKey ? 'future' : 'past';
+}
+
+/** Like `taskDateBucket`, but a task with a date range is today's on every day of its window and past only after it. */
+export function taskBucket(
+  task: WindowedTask,
+  displayDayKey: string,
+  endHour = 0,
+): 'today' | 'future' | 'past' | null {
+  const window = taskWindow(task);
+  if (!window) return taskDateBucket(task.scheduledPerformDateTime, displayDayKey, endHour);
+  if (windowCoversDay(task, displayDayKey)) return 'today';
+  return window.start > displayDayKey ? 'future' : 'past';
 }
 
 export function formatLongDate(date = new Date()): string {

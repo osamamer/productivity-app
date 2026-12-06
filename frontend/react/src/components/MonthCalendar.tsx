@@ -13,6 +13,7 @@ import FullCalendar from "@fullcalendar/react";
 import React, { useMemo, useState, useCallback, useRef } from "react";
 import { createPortal } from 'react-dom';
 import { alpha } from '@mui/material/styles';
+import { taskWindow } from '../../../shared/taskWindow.ts';
 import { Task, TaskUpdate } from "../types/Task.tsx";
 import { useTheme } from "@mui/material";
 import {
@@ -749,6 +750,29 @@ export function MonthCalendar({
                         taskCalendar?.color,
                         theme.palette.primary.main
                     );
+                    const window = taskWindow(task);
+                    if (window) {
+                        // Any day of the window will do: a soft all-day band rather than a moment.
+                        return {
+                            id: task.taskId,
+                            title: `${taskName} · any day`,
+                            start: window.start,
+                            end: format(addDays(new Date(`${window.end}T12:00:00`), 1), 'yyyy-MM-dd'),
+                            allDay: true,
+                            display: 'block',
+                            backgroundColor: alpha(calendarColor, 0.12),
+                            borderColor: calendarColor,
+                            textColor: theme.palette.text.primary,
+                            editable: false,
+                            classNames: ['calendar-task-window'],
+                            extendedProps: {
+                                eventType: 'task',
+                                eventTypeOrder: 1,
+                                fullDescription: `${taskName}, any day`,
+                                completed: task.completed,
+                            },
+                        };
+                    }
                     return {
                         id: task.taskId,
                         title: taskName,
@@ -2551,6 +2575,10 @@ export function MonthCalendar({
                             backgroundColor: 'transparent !important',
                             borderColor: `${theme.palette.divider} !important`,
                             color: `${theme.palette.text.primary} !important`,
+                        },
+                        '& .fc .calendar-task-window': {
+                            borderStyle: 'dashed !important',
+                            borderRadius: '999px !important',
                         },
                         '& .fc .calendar-task-event:hover': {
                             backgroundColor: `${theme.palette.action.hover} !important`,

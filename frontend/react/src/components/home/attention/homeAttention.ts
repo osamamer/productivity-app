@@ -2,6 +2,7 @@ import { differenceInCalendarDays, parseISO } from 'date-fns';
 import type { MentalThread } from '../../../types/MentalThread';
 import type { PostponedTask } from '../../../types/Nudge';
 import type { Task } from '../../../types/Task';
+import { taskWindow } from '../../../../../shared/taskWindow.ts';
 
 /** Matches the red checkbox of a task (importance above 7). */
 export const HIGH_IMPORTANCE = 7;
@@ -48,7 +49,8 @@ function overdueItems({ olderTasks, homeDayKey }: AttentionInput): AttentionItem
         .filter(task => !task.completed && !task.skipped && !task.parentId && task.scheduledPerformDateTime
             && task.importance > MEDIUM_IMPORTANCE)
         .map(task => {
-            const daysLate = Math.max(1, differenceInCalendarDays(day(homeDayKey), day(task.scheduledPerformDateTime as string)));
+            const lastDay = taskWindow(task)?.end ?? (task.scheduledPerformDateTime as string);
+            const daysLate = Math.max(1, differenceInCalendarDays(day(homeDayKey), day(lastDay)));
             const base = task.importance > HIGH_IMPORTANCE ? 100 : 65;
             return { kind: 'overdue', id: taskItemId(task.taskId), score: base + lateBonus(daysLate), task, daysLate };
         });

@@ -5,6 +5,7 @@ import { StyleSheet, Switch, View } from 'react-native';
 import { repeatSummary } from '../../../../../shared/repeatRule';
 import {
   describeChange,
+  endDateOf,
   reminderLabel,
   scheduleOf,
   whenDraftFromSchedule,
@@ -36,15 +37,31 @@ function dayOffset(days: number): string {
   return localDate(date);
 }
 
-/** "Fri 28 Nov, 09:00", with the year when it is not this year. */
+function shiftDay(dayKey: string, days: number): string {
+  const date = new Date(`${dayKey}T12:00:00`);
+  date.setDate(date.getDate() + days);
+  return localDate(date);
+}
+
+/** "Fri 28 Nov, 09:00" for a day, or the range of a ranged task. */
 export function scheduleLabel(draft: WhenDraft): string {
   if (!draft.date) return 'No date';
+  const end = endDateOf(draft);
+  if (end) return rangeLabel(draft.date, end);
   const date = new Date(`${draft.date}T12:00:00`);
   const sameYear = date.getFullYear() === new Date().getFullYear();
   const day = new Intl.DateTimeFormat(undefined, {
     weekday: 'short', day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }),
   }).format(date);
   return `${day}, ${draft.time}`;
+}
+
+/** "Mon 7 – Thu 10 Dec" for a task that may be done on any day between two dates. */
+export function rangeLabel(startKey: string, endKey: string): string {
+  const format = (key: string, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(undefined, options).format(new Date(`${key}T12:00:00`));
+  const sameMonth = startKey.slice(0, 7) === endKey.slice(0, 7);
+  return `${format(startKey, sameMonth ? { weekday: 'short', day: 'numeric' } : { weekday: 'short', day: 'numeric', month: 'short' })} – ${format(endKey, { weekday: 'short', day: 'numeric', month: 'short' })}`;
 }
 
 /**
@@ -69,6 +86,9 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
 
   const change = describeChange(value, draft, { scheduleScope, reminderScope });
   const askScope = repeating && value.repeat.kind !== 'NONE';
+  // A range is for one-off tasks; the reminder fires at the time on its first day.
+  const canHaveRange = !repeating && draft.repeat.kind === 'NONE';
+  const ranged = canHaveRange && Boolean(draft.date) && draft.endDate !== '';
   const update = (changes: Partial<WhenDraft>) => setDraft(previous => {
     const next = { ...previous, ...changes };
     return next.date ? next : { ...next, reminderMinutesBefore: null };
@@ -110,7 +130,7 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
         visible={open}
         title="When"
         onClose={() => setOpen(false)}
-        footer={<AppButton label="Done" loading={saving} disabled={draft.repeat.kind !== 'NONE' && !draft.date} onPress={() => void save()} />}>
+        footer={<AppButton label="Done" loading={saving} disabled={(draft.repeat.kind !== 'NONE' && !draft.date) || (ranged && !endDateOf(draft))} onPress={() => void save()} />}>
         <View style={[styles.tabs, { borderBottomColor: colors.border }]}>
           {(['when', 'repeat'] as const).filter(item => item === 'when' || canRepeat).map(item => (
             <SilentPressable
@@ -128,8 +148,8 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
             <ChoiceChips
               value={draft.date === dayOffset(0) ? 'today' : draft.date === dayOffset(1) ? 'tomorrow' : draft.date === dayOffset(7) ? 'week' : draft.date ? 'other' : 'none'}
               onChange={choice => {
-                if (choice === 'none') update({ date: '' });
-                else if (choice !== 'other') update({ date: dayOffset(choice === 'today' ? 0 : choice === 'tomorrow' ? 1 : 7) });
+                if (choice === 'none') update({ date: '', endDate: '' });
+                else if (choice !== 'other') update({ date: dayOffset(choice === 'today' ? 0 : choice === 'tomorrow' ? 1 : 7), endDate: '' });
               }}
               options={[
                 { value: 'today' as const, label: 'Today' },
@@ -137,13 +157,27 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
                 { value: 'week' as const, label: 'Next week' },
                 ...(draft.repeat.kind === 'NONE' ? [{ value: 'none' as const, label: 'No date' }] : []),
               ]} />
+            {canHaveRange && !!draft.date && (
+              <ChoiceChips
+                value={ranged ? 'range' : 'day'}
+                onChange={mode => update({ endDate: mode === 'range' ? shiftDay(draft.date, 2) : '' })}
+                options={[{ value: 'day' as const, label: 'On a day' }, { value: 'range' as const, label: 'Any day between' }]} />
+            )}
             <TaskScheduleField
-              label="Date and time"
+              label={ranged ? 'From' : 'Date and time'}
               value={scheduleOf(draft)}
               onChange={next => {
                 const parsed = whenDraftFromSchedule(next, draft.reminderMinutesBefore, draft.repeat, draft.repeatSubtasks);
                 update({ date: parsed.date, time: parsed.time });
               }} />
+            {ranged && (
+              <TaskScheduleField
+                label="Until"
+                dateOnly
+                value={draft.endDate ? `${draft.endDate}T12:00:00` : ''}
+                onChange={next => update({ endDate: next.slice(0, 10) })} />
+            )}
+            {ranged && !endDateOf(draft) && <AppText variant="caption" color="danger">Pick a day after the first</AppText>}
             {askScope && change.scheduleChanged && !!draft.date && (
               <ScopeChoice label="Apply the new date and time to" value={scheduleScope} onChange={setScheduleScope} />
             )}

@@ -24,7 +24,7 @@ import { defaultTaskRecurrence, TaskRecurrenceDraft } from '../../types/TaskRecu
 import { TaskPomodoroStats } from '../../types/TaskPomodoroStats';
 import { taskService } from '../../services/api';
 import { TaskWhenField } from '../task/when/TaskWhenField';
-import { scheduleOf, whenDraftFromSchedule, type WhenChange } from '../task/when/whenModel';
+import { endDateOf, scheduleOf, whenDraftFromSchedule, type WhenChange } from '../task/when/whenModel';
 import { useDefaultTaskTime } from '../../hooks/useDefaultTaskTime';
 import { SubtaskNameField } from '../task/SubtaskNameField';
 import { SubtaskBulkActions } from '../task/SubtaskSelection';
@@ -817,10 +817,11 @@ export const TaskDetailsPanel = React.memo(function TaskDetailsPanel({
         setEditingTaskName(false);
     };
 
-    const commitDateChange = async (date: Date | null) => {
+    const commitDateChange = async (date: Date | null, scheduledEndDate?: string | null) => {
         const scheduledPerformDateTime = formatTaskDateTime(date);
         await onUpdate(task.taskId, {
             scheduledPerformDateTime,
+            ...(scheduledEndDate === undefined ? {} : { scheduledEndDate }),
             ...(date ? {} : { reminderMinutesBefore: null }),
         });
         if (date && recurrenceDraftRef.current.recurrenceFrequency !== 'NONE'
@@ -900,6 +901,7 @@ export const TaskDetailsPanel = React.memo(function TaskDetailsPanel({
         repeatRuleFromDraft(recurrenceDraft),
         repeatSubtasks,
         defaultTaskTime,
+        task.scheduledEndDate ?? null,
     );
 
     const handleWhenSave = async (change: WhenChange) => {
@@ -913,7 +915,7 @@ export const TaskDetailsPanel = React.memo(function TaskDetailsPanel({
             } else {
                 const date = schedule ? new Date(schedule) : null;
                 setScheduledDraft(date);
-                await commitDateChange(date);
+                await commitDateChange(date, endDateOf(next) || null);
             }
         }
         const reminderForWholeSeries = Boolean(series) && change.reminderScope === 'all';

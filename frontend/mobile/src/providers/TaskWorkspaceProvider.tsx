@@ -6,7 +6,7 @@ import { keepUnchanged } from '../../../shared/keepUnchanged';
 import { RowsMovingContext } from '@/components/tasks/RowMotion';
 import { useSettlingCompletions } from '@/hooks/useSettlingCompletions';
 import { playAudioFeedback } from '@/lib/audioFeedback';
-import { displayDayDate, displayDayTailDate, localDate, nextDisplayDayBoundary, taskDateBucket } from '@/lib/date';
+import { displayDayDate, displayDayTailDate, localDate, nextDisplayDayBoundary, taskBucket } from '@/lib/date';
 import { reportError } from '@/lib/errors';
 import { animateLayout } from '@/lib/motion';
 import { PendingCompletions } from '@/lib/pendingCompletions';
@@ -87,7 +87,7 @@ function orderWithTasksAtEndOfToday(
   const remaining = tasks.map(task => task.taskId).filter(taskId => !movedTaskIdSet.has(taskId));
   let lastTodayIndex = -1;
   tasks.forEach(task => {
-    if (!movedTaskIdSet.has(task.taskId) && taskDateBucket(task.scheduledPerformDateTime, displayDayKey, endHour) === 'today') {
+    if (!movedTaskIdSet.has(task.taskId) && taskBucket(task, displayDayKey, endHour) === 'today') {
       lastTodayIndex = remaining.indexOf(task.taskId);
     }
   });
@@ -468,7 +468,7 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
   const moveTasksToToday = useCallback(async (taskIds: string[]) => {
     const now = new Date();
     const ids = new Set(taskIds);
-    const tasksToMove = allTasks.filter(task => ids.has(task.taskId) && taskDateBucket(task.scheduledPerformDateTime, displayDayKey, homeDayEndHour) === 'past');
+    const tasksToMove = allTasks.filter(task => ids.has(task.taskId) && taskBucket(task, displayDayKey, homeDayEndHour) === 'past');
     if (tasksToMove.length === 0) return;
 
     const updates = tasksToMove.map(task => {
@@ -493,7 +493,7 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
     const target = new Date(scheduledPerformDateTime);
     if (Number.isNaN(target.getTime())) throw new Error('Invalid task date');
     const taskIdsToAppend = localDate(target) === displayDayKey
-      ? tasksToMove.filter(task => taskDateBucket(task.scheduledPerformDateTime, displayDayKey, homeDayEndHour) !== 'today').map(task => task.taskId)
+      ? tasksToMove.filter(task => taskBucket(task, displayDayKey, homeDayEndHour) !== 'today').map(task => task.taskId)
       : [];
     await persistDateUpdates(
       tasksToMove.map(task => ({ task, scheduledPerformDateTime })),
@@ -535,11 +535,11 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
 
   const value = useMemo(() => {
     const buckets = allTasks.reduce((result, task) => {
-      const bucket = taskDateBucket(task.scheduledPerformDateTime, displayDayKey, homeDayEndHour);
+      const bucket = taskBucket(task, displayDayKey, homeDayEndHour);
       if (bucket) result[bucket].push(task);
       return result;
     }, { today: [] as Task[], future: [] as Task[], past: [] as Task[] });
-    const undatedTasks = allTasks.filter(task => taskDateBucket(task.scheduledPerformDateTime, displayDayKey, homeDayEndHour) === null);
+    const undatedTasks = allTasks.filter(task => taskBucket(task, displayDayKey, homeDayEndHour) === null);
     return {
       displayDayKey,
       allTasks,

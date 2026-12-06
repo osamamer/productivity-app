@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { nextSubtaskDisplayOrder } from '../../../../shared/subtaskOrdering';
 import { titleFontSize } from '../../../../shared/titleFontSize';
 import { fieldsFromRepeatRule, NO_REPEAT, repeatRuleFromFields } from '../../../../shared/repeatRule';
-import { scheduleOf, seriesStartFor, whenDraftFromSchedule, type WhenChange } from '../../../../shared/whenDraft';
+import { endDateOf, scheduleOf, seriesStartFor, whenDraftFromSchedule, type WhenChange } from '../../../../shared/whenDraft';
 import { taskSeriesTimeUpdate } from '@/lib/taskSeriesTime';
 import { useTaskWorkspace } from '@/providers/TaskWorkspaceProvider';
 import { reportError } from '@/lib/errors';
@@ -49,6 +49,8 @@ export function TaskDetailSheet({ task, onClose, onUpdated, onDeleted, onDeleted
   const { defaultTaskTime } = usePreferences();
   const [name, setName] = useState(task?.name ?? '');
   const [scheduledPerformDateTime, setScheduledPerformDateTime] = useState(task?.scheduledPerformDateTime ?? '');
+  // Sent with every save: a date sent without its range end turns the task back into a one-day task.
+  const [scheduledEndDate, setScheduledEndDate] = useState(task?.scheduledEndDate ?? null);
   const [reminderMinutesBefore, setReminderMinutesBefore] = useState<number | null>(task?.reminderMinutesBefore ?? null);
   const [importance, setImportance] = useState(taskPriorityValue(task?.importance ?? 0));
   const [priorityScopeOpen, setPriorityScopeOpen] = useState(false);
@@ -166,6 +168,7 @@ export function TaskDetailSheet({ task, onClose, onUpdated, onDeleted, onDeleted
       const updated = await api.tasks.update(task.taskId, {
         name: name.trim(),
         scheduledPerformDateTime: scheduleValueRef.current,
+        scheduledEndDate,
         importance: updatePriorityForSeries ? task.importance : importance,
         completed,
         reminderMinutesBefore,
@@ -361,6 +364,7 @@ export function TaskDetailSheet({ task, onClose, onUpdated, onDeleted, onDeleted
     series?.active ? repeatRuleFromFields(series) : NO_REPEAT,
     series?.active ? Boolean(series.repeatSubtasks) : false,
     defaultTaskTime,
+    scheduledEndDate,
   );
 
   /** Saves the When sheet at once, like the web: a series change cannot wait for "Save changes". */
@@ -383,6 +387,7 @@ export function TaskDetailSheet({ task, onClose, onUpdated, onDeleted, onDeleted
         } else {
           await api.tasks.update(task.taskId, {
             scheduledPerformDateTime: schedule,
+            scheduledEndDate: endDateOf(next) || null,
             ...(schedule ? {} : { reminderMinutesBefore: null }),
           });
         }
@@ -420,6 +425,7 @@ export function TaskDetailSheet({ task, onClose, onUpdated, onDeleted, onDeleted
       }
       const updated = await api.tasks.get(task.taskId);
       scheduleValueRef.current = updated.scheduledPerformDateTime ?? '';
+      setScheduledEndDate(updated.scheduledEndDate ?? null);
       setScheduledPerformDateTime(scheduleValueRef.current);
       setReminderMinutesBefore(updated.reminderMinutesBefore ?? null);
       onUpdated(updated);

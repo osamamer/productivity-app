@@ -2,6 +2,7 @@ import { Task } from '../../types/Task';
 import { TaskToCreate } from '../../types/TaskToCreate';
 import { formatLocalDateTime } from '../../services/utils/taskDate';
 import { isInHomeDay } from '../../services/utils/homeDay';
+import { taskWindow, windowCoversDay } from '../../../../shared/taskWindow.ts';
 
 export { formatLocalDateTime };
 
@@ -25,6 +26,7 @@ export function formatTaskDateForFeedback(value: string): string {
 }
 
 export function isScheduledForHomeDay(task: Task, homeDayKey: string, dayEndHour: number): boolean {
+    if (taskWindow(task)) return windowCoversDay(task, homeDayKey);
     return isInHomeDay(task.scheduledPerformDateTime, homeDayKey, dayEndHour);
 }
 

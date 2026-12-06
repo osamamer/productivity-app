@@ -20,6 +20,9 @@ public class NewTaskRequest {
 
     private String scheduledPerformDateTime;
 
+    // Last day of a date range (`YYYY-MM-DD`); see TaskDateWindow.
+    private String scheduledEndDate;
+
     private String parentId;
 
     private String mentalThreadId;

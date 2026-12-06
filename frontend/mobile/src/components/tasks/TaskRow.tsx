@@ -4,7 +4,8 @@ import { Animated as NativeAnimated, StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Reanimated from 'react-native-reanimated';
 
-import { formatShortDate, formatTime } from '@/lib/date';
+import { formatShortDate, formatTime, formatWeekday, localDate } from '@/lib/date';
+import { taskWindow, windowDaysLeft } from '../../../../shared/taskWindow.ts';
 import { taskPriorityColor } from '@/lib/taskPriority';
 import { useAppTheme } from '@/providers/ThemeProvider';
 import { api } from '@/services/api';
@@ -23,6 +24,19 @@ export interface TaskDragLayout {
   top: number;
   width: number;
   bottom: number;
+}
+
+/** "Dec 7 · 10:00", or for a ranged task "any day until Thu" (or "last day"). */
+function taskWhenCaption(task: Task, todayKey = localDate(new Date())): string {
+  const window = taskWindow(task);
+  if (window) {
+    const left = windowDaysLeft(task, todayKey);
+    if (left === 1) return 'Any day · last day';
+    if (window.start > todayKey) return `Any day ${formatShortDate(window.start)} – ${formatShortDate(window.end)}`;
+    return `Any day until ${left <= 7 ? formatWeekday(window.end) : formatShortDate(window.end)}`;
+  }
+  const time = formatTime(task.scheduledPerformDateTime);
+  return `${formatShortDate(task.scheduledPerformDateTime)}${time ? ` · ${time}` : ''}`;
 }
 
 function TaskRowBody({ task, onToggle, onPress, onLongPress, onSelectionToggle, selected, onDelete, interactive = true }: {
@@ -47,9 +61,7 @@ function TaskRowBody({ task, onToggle, onPress, onLongPress, onSelectionToggle, 
       </SilentPressable>
       <View style={styles.copy}>
         <StrikeThroughText variant="label" completed={task.completed}>{task.name}</StrikeThroughText>
-        <AppText variant="caption" color="muted">
-          {formatShortDate(task.scheduledPerformDateTime)}{formatTime(task.scheduledPerformDateTime) ? ` · ${formatTime(task.scheduledPerformDateTime)}` : ''}
-        </AppText>
+        <AppText variant="caption" color="muted">{taskWhenCaption(task)}</AppText>
       </View>
       {selected && <Ionicons name="checkmark-circle" size={22} color={colors.accent} />}
       {onDelete && (

@@ -341,3 +341,5 @@ databaseChangeLog:
 
   - include:
       file: db/changelog/changes/106-default-task-time.yaml
+  - include:
+      file: db/changelog/changes/107-task-scheduled-end-date.yaml

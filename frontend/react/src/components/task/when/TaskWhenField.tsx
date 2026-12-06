@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Box, Button, Checkbox, FormControlLabel, Popover, Stack, Tab, Tabs, Typography } from '@mui/material';
+import { Box, Button, Checkbox, FormControlLabel, Popover, Stack, Tab, Tabs, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import CalendarTodayRoundedIcon from '@mui/icons-material/CalendarTodayRounded';
 import RepeatRoundedIcon from '@mui/icons-material/RepeatRounded';
 import NotificationsNoneRoundedIcon from '@mui/icons-material/NotificationsNoneRounded';
@@ -15,6 +15,7 @@ import { useWhenRowFit } from './useWhenRowFit';
 import { useDefaultTaskTime } from '../../../hooks/useDefaultTaskTime';
 import {
     describeChange,
+    endDateOf,
     reminderLabel,
     scheduleLabel,
     scheduleOf,
@@ -111,6 +112,9 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
     };
     // A repeat chosen in this popup applies to the whole series already; only an existing one asks.
     const askScope = repeating && value.repeat.kind !== 'NONE';
+    // A range is for one-off tasks; the reminder fires at the time on its first day.
+    const canHaveRange = !repeating && draft.repeat.kind === 'NONE';
+    const ranged = canHaveRange && Boolean(draft.date) && draft.endDate !== '';
     const quickDates: { label: string; date: string }[] = [
         { label: 'Today', date: dayKey(0) },
         { label: 'Tomorrow', date: dayKey(1) },
@@ -222,7 +226,7 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
                                     size="small"
                                     variant={draft.date === quick.date ? 'contained' : 'outlined'}
                                     disableElevation
-                                    onClick={() => update({ date: quick.date })}
+                                    onClick={() => update({ date: quick.date, endDate: '' })}
                                     sx={{ textTransform: 'none', borderRadius: 999, py: 0.25 }}
                                 >
                                     {quick.label}
@@ -233,15 +237,43 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
                                 variant={draft.date ? 'outlined' : 'contained'}
                                 disableElevation
                                 disabled={draft.repeat.kind !== 'NONE'}
-                                onClick={() => update({ date: '' })}
+                                onClick={() => update({ date: '', endDate: '' })}
                                 sx={{ textTransform: 'none', borderRadius: 999, py: 0.25 }}
                             >
                                 No date
                             </Button>
                         </Box>
-                        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)', gap: 1 }}>
+                        {canHaveRange && draft.date && (
+                            <ToggleButtonGroup
+                                exclusive
+                                size="small"
+                                fullWidth
+                                value={ranged ? 'range' : 'day'}
+                                onChange={(_event, mode: 'day' | 'range' | null) => {
+                                    if (mode) update({ endDate: mode === 'range' ? format(addDays(new Date(`${draft.date}T12:00:00`), 2), 'yyyy-MM-dd') : '' });
+                                }}
+                                sx={{ '& .MuiToggleButton-root': { textTransform: 'none', py: 0.5 } }}
+                            >
+                                <ToggleButton value="day">On a day</ToggleButton>
+                                <ToggleButton value="range">Any day between</ToggleButton>
+                            </ToggleButtonGroup>
+                        )}
+                        {ranged && (
+                            <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 1 }}>
+                                <AppDateField label="From" value={draft.date} clearable={false} onChange={date => update({ date })} />
+                                <AppDateField
+                                    label="Until"
+                                    value={draft.endDate}
+                                    clearable={false}
+                                    error={!endDateOf(draft)}
+                                    helperText={endDateOf(draft) ? undefined : 'Pick a day after the first'}
+                                    onChange={endDate => update({ endDate })}
+                                />
+                            </Box>
+                        )}
+                        <Box sx={{ display: 'grid', gridTemplateColumns: ranged ? 'minmax(0, 1fr)' : 'minmax(0, 3fr) minmax(0, 2fr)', gap: 1 }}>
                             {/* No clear buttons: "No date" clears the date and a time is always set. */}
-                            <AppDateField label="Date" value={draft.date} clearable={false} onChange={date => update({ date })} />
+                            {!ranged && <AppDateField label="Date" value={draft.date} clearable={false} onChange={date => update({ date })} />}
                             <AppTimeField
                                 label="Time"
                                 clearable={false}
@@ -295,7 +327,7 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
                     <Button
                         variant="contained"
                         disableElevation
-                        disabled={saving || (draft.repeat.kind !== 'NONE' && !scheduleOf(draft))}
+                        disabled={saving || (draft.repeat.kind !== 'NONE' && !scheduleOf(draft)) || (ranged && !endDateOf(draft))}
                         onClick={() => void save()}
                         sx={{ textTransform: 'none' }}
                     >

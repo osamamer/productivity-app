@@ -96,27 +96,30 @@ export function TimePicker({ value, onChange }: { value: Date; onChange: (value:
   );
 }
 
-export function TaskDateTimePicker({ value, onChange, timeOnly = false }: {
+export function TaskDateTimePicker({ value, onChange, timeOnly = false, dateOnly = false }: {
   value: Date;
   onChange: (value: Date) => void;
   timeOnly?: boolean;
+  dateOnly?: boolean;
 }) {
   const { colors } = useAppTheme();
 
   return (
     <>
       {!timeOnly && <CalendarDatePicker value={value} onChange={onChange} />}
-      {!timeOnly && <View style={[styles.divider, { backgroundColor: colors.border }]} />}
-      <AppText variant="label">Time</AppText>
-      <TimePicker value={value} onChange={onChange} />
+      {!timeOnly && !dateOnly && <View style={[styles.divider, { backgroundColor: colors.border }]} />}
+      {!dateOnly && <AppText variant="label">Time</AppText>}
+      {!dateOnly && <TimePicker value={value} onChange={onChange} />}
     </>
   );
 }
 
-export function TaskScheduleField({ value, onChange, timeOnly = false, style, disabled = false, label }: {
+export function TaskScheduleField({ value, onChange, timeOnly = false, dateOnly = false, style, disabled = false, label }: {
   value: string | null | undefined;
   onChange: (value: string) => void;
   timeOnly?: boolean;
+  /** Picks a day only; the value keeps whatever time it had. */
+  dateOnly?: boolean;
   label?: string;
   style?: StyleProp<ViewStyle>;
   disabled?: boolean;
@@ -126,7 +129,7 @@ export function TaskScheduleField({ value, onChange, timeOnly = false, style, di
   const [draft, setDraft] = useState(() => dateFromScheduleValue(value));
   const hasSchedule = Boolean(value && !Number.isNaN(new Date(value).getTime()));
   const displayedValue = hasSchedule
-    ? timeOnly ? formatTime(value) : `${formatShortDate(value)} · ${formatTime(value)}`
+    ? timeOnly ? formatTime(value) : dateOnly ? formatShortDate(value) : `${formatShortDate(value)} · ${formatTime(value)}`
     : 'Not scheduled';
 
   function openPicker() {
@@ -148,7 +151,7 @@ export function TaskScheduleField({ value, onChange, timeOnly = false, style, di
     <View style={[styles.container, style]}>
       <View style={styles.heading}>
         <AppText variant="label">{label ?? (timeOnly ? 'Scheduled time' : 'Scheduled')}</AppText>
-        {hasSchedule && !timeOnly && !disabled && (
+        {hasSchedule && !timeOnly && !dateOnly && !disabled && (
           <SilentPressable
             accessibilityRole="button"
             accessibilityLabel="Clear scheduled date and time"
@@ -186,7 +189,7 @@ export function TaskScheduleField({ value, onChange, timeOnly = false, style, di
             <AppButton style={styles.popupAction} label="Done" onPress={save} />
           </View>
         )}>
-        <TaskDateTimePicker key={`${open}-${value ?? ''}-${timeOnly}`} value={draft} onChange={setDraft} timeOnly={timeOnly} />
+        <TaskDateTimePicker key={`${open}-${value ?? ''}-${timeOnly}`} value={draft} onChange={setDraft} timeOnly={timeOnly} dateOnly={dateOnly} />
       </AppPopup>
     </View>
   );

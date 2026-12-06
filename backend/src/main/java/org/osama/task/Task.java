@@ -47,6 +47,10 @@ public class Task {
     @JsonDeserialize(using = LocalDateTimeDeserializer.class)
     private LocalDateTime scheduledPerformDateTime;
 
+    /** Last day the task may be done on, when it may be done on any day from its scheduled date; see TaskDateWindow. */
+    @Column(name = "scheduled_end_date")
+    private LocalDate scheduledEndDate;
+
     @Column(name = "time_zone", length = 80)
     private String timeZone = "UTC";
 

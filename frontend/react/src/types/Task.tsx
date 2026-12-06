@@ -9,6 +9,8 @@ export interface Task   {
     creationDateTime: string;
     creationDate: string;
     scheduledPerformDateTime: string | null;
+    /** Last day of a date range; see `shared/taskWindow.ts`. */
+    scheduledEndDate?: string | null;
     timeZone?: string;
     reminderMinutesBefore?: number | null;
     completionDateTime: string;

@@ -12,6 +12,9 @@ public class UpdateTaskRequest {
     private Integer importance;
 
     private String scheduledPerformDateTime;
+    // Absent keeps the window only when the date does not change; a new date without it makes a one-day task.
+    private String scheduledEndDate;
+    private boolean scheduledEndDatePresent;
     private String timeZone;
     private Integer reminderMinutesBefore;
     private boolean reminderMinutesBeforePresent;
@@ -31,6 +34,12 @@ public class UpdateTaskRequest {
 
     public boolean isReminderMinutesBeforePresent() {
         return reminderMinutesBeforePresent;
+    }
+
+    @JsonSetter("scheduledEndDate")
+    public void setScheduledEndDate(String scheduledEndDate) {
+        this.scheduledEndDate = scheduledEndDate;
+        this.scheduledEndDatePresent = true;
     }
 
     @JsonSetter("projectId")

@@ -1,0 +1,12 @@
+databaseChangeLog:
+  - changeSet:
+      id: 107-task-scheduled-end-date
+      author: osama
+      comment: Last day of a task that may be done on any day of a range
+      changes:
+        - addColumn:
+            tableName: task
+            columns:
+              - column:
+                  name: scheduled_end_date
+                  type: date

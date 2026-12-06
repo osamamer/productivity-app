@@ -65,7 +65,8 @@ import { SubtaskBulkActions } from './task/SubtaskSelection';
 import { useSubtaskSelection } from './task/useSubtaskSelection';
 import { getTextOffsetAtPoint } from './task/taskTextCaret';
 import { TaskWhenField } from './task/when/TaskWhenField';
-import { scheduleOf, whenDraftFromSchedule, type WhenChange } from './task/when/whenModel';
+import { TaskWindowBadge } from './task-row/TaskWindowBadge';
+import { endDateOf, scheduleOf, whenDraftFromSchedule, type WhenChange } from './task/when/whenModel';
 import { useDefaultTaskTime } from '../hooks/useDefaultTaskTime';
 import { createAuthenticatedStompClient } from '../services/authenticatedStompClient';
 import { usePomodoroActions } from '../hooks/usePomodoro';
@@ -1141,7 +1142,7 @@ export const FlatTaskRow = React.memo(function FlatTaskRow({
         onScheduledDateEditComplete?.(task.taskId);
     }, [onScheduledDateEditComplete, task.taskId]);
 
-    const commitDateChange = async (newDate: Date | null) => {
+    const commitDateChange = async (newDate: Date | null, scheduledEndDate?: string | null) => {
         if (!canEditSchedule) return;
         if (!scheduledDateEditActiveRef.current) {
             scheduledDateBlurNotifiedRef.current = false;
@@ -1155,7 +1156,9 @@ export const FlatTaskRow = React.memo(function FlatTaskRow({
             : '';
 
         const commit = (async () => {
-            await onUpdate(task.taskId, { scheduledPerformDateTime });
+            await onUpdate(task.taskId, scheduledEndDate === undefined
+                ? { scheduledPerformDateTime }
+                : { scheduledPerformDateTime, scheduledEndDate });
             if (newDate && recurrenceDraftRef.current.recurrenceFrequency !== 'NONE'
                 && !taskSeriesRef.current) {
                 handleRecurrenceChange(recurrenceDraftRef.current, scheduledPerformDateTime);
@@ -1276,6 +1279,7 @@ export const FlatTaskRow = React.memo(function FlatTaskRow({
         repeatRuleFromDraft(recurrenceDraft),
         repeatSubtasks,
         defaultTaskTime,
+        task.scheduledEndDate ?? null,
     );
 
     const handleWhenSave = async (change: WhenChange) => {
@@ -1290,7 +1294,7 @@ export const FlatTaskRow = React.memo(function FlatTaskRow({
             } else {
                 const date = schedule ? new Date(schedule) : null;
                 setScheduledDraft(date);
-                await commitDateChange(date);
+                await commitDateChange(date, endDateOf(next) || null);
             }
         }
         const reminderForWholeSeries = Boolean(series) && change.reminderScope === 'all';
@@ -1621,6 +1625,8 @@ export const FlatTaskRow = React.memo(function FlatTaskRow({
                         />
                     )}
                 </Box>
+
+                <TaskWindowBadge task={task} />
 
                 {showScheduledDate && scheduledLabel && (
                     <Typography

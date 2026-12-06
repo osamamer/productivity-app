@@ -12,6 +12,7 @@ const repeatingTask: WhenDraft = {
     reminderMinutesBefore: 15,
     repeat: { kind: 'WEEKLY', every: 2, days: ['MONDAY', 'THURSDAY'], until: null },
     repeatSubtasks: false,
+    endDate: '',
 };
 
 function renderField(value: WhenDraft, repeating: boolean, onSave = vi.fn<(change: WhenChange) => void>()) {
@@ -81,5 +82,28 @@ describe('TaskWhenField', () => {
                 repeat: { kind: 'WEEKLY', every: 1, days: ['SUNDAY', 'THURSDAY'], until: null },
             }),
         }));
+    });
+
+    it('saves a one-off task as any day between two dates', async () => {
+        const user = userEvent.setup();
+        const oneOff: WhenDraft = { ...repeatingTask, repeat: { kind: 'NONE' } as WhenDraft['repeat'], reminderMinutesBefore: null };
+        const onSave = renderField(oneOff, false);
+
+        await user.click(screen.getByRole('button', { name: /^When:/ }));
+        await user.click(screen.getByRole('button', { name: 'Any day between' }));
+        await user.click(screen.getByRole('button', { name: 'Done' }));
+
+        expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+            scheduleChanged: true,
+            next: expect.objectContaining({ date: '2030-03-07', endDate: '2030-03-09' }),
+        }));
+    });
+
+    it('offers no range for a repeating task', async () => {
+        const user = userEvent.setup();
+        renderField(repeatingTask, true);
+
+        await user.click(screen.getByRole('button', { name: /^When:/ }));
+        expect(screen.queryByRole('button', { name: 'Any day between' })).not.toBeInTheDocument();
     });
 });

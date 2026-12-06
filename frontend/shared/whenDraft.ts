@@ -7,9 +7,13 @@ import { NO_REPEAT, sameRepeatRule, type RepeatRule } from './repeatRule';
 
 export type ChangeScope = 'occurrence' | 'all';
 
-/** `date` is `YYYY-MM-DD` or empty for no date; `time` is `HH:mm`. */
+/**
+ * `date` is `YYYY-MM-DD` or empty for no date; `time` is `HH:mm`. `endDate` is the last day of a date range
+ * (the task may be done on any day from `date` to it), or empty for a one-day task.
+ */
 export type WhenDraft = {
     date: string;
+    endDate: string;
     time: string;
     reminderMinutesBefore: number | null;
     repeat: RepeatRule;
@@ -43,7 +47,7 @@ export function atDefaultTaskTime(date: string, defaultTime: string = DEFAULT_TA
 }
 
 export function emptyWhenDraft(defaultTime: string = DEFAULT_TASK_TIME): WhenDraft {
-    return { date: '', time: defaultTime, reminderMinutesBefore: null, repeat: NO_REPEAT, repeatSubtasks: false };
+    return { date: '', endDate: '', time: defaultTime, reminderMinutesBefore: null, repeat: NO_REPEAT, repeatSubtasks: false };
 }
 
 /** Splits a local `YYYY-MM-DDTHH:mm[:ss]` schedule (or any date string) into the popup's date and time. */
@@ -53,6 +57,7 @@ export function whenDraftFromSchedule(
     repeat: RepeatRule,
     repeatSubtasks: boolean,
     defaultTime: string = DEFAULT_TASK_TIME,
+    endDate: string | null = null,
 ): WhenDraft {
     let date = '';
     let time = defaultTime;
@@ -66,12 +71,20 @@ export function whenDraftFromSchedule(
             time = `${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`;
         }
     }
-    return { date, time, reminderMinutesBefore: date ? reminderMinutesBefore ?? null : null, repeat, repeatSubtasks };
+    return {
+        date, endDate: date && endDate ? endDate : '', time,
+        reminderMinutesBefore: date ? reminderMinutesBefore ?? null : null, repeat, repeatSubtasks,
+    };
 }
 
 /** `YYYY-MM-DDTHH:mm:00`, or empty when there is no date. */
 export function scheduleOf(draft: WhenDraft): string {
     return draft.date ? `${draft.date}T${draft.time || DEFAULT_TASK_TIME}:00` : '';
+}
+
+/** The range end to save: empty unless the draft is a dated, non-repeating task ending on a later day. */
+export function endDateOf(draft: WhenDraft): string {
+    return draft.date && draft.repeat.kind === 'NONE' && draft.endDate > draft.date ? draft.endDate : '';
 }
 
 export function describeChange(initial: WhenDraft, next: WhenDraft, scopes: {
@@ -80,7 +93,7 @@ export function describeChange(initial: WhenDraft, next: WhenDraft, scopes: {
 }): WhenChange {
     return {
         next,
-        scheduleChanged: scheduleOf(initial) !== scheduleOf(next),
+        scheduleChanged: scheduleOf(initial) !== scheduleOf(next) || endDateOf(initial) !== endDateOf(next),
         reminderChanged: initial.reminderMinutesBefore !== next.reminderMinutesBefore,
         repeatChanged: !sameRepeatRule(initial.repeat, next.repeat) || initial.repeatSubtasks !== next.repeatSubtasks,
         ...scopes,
