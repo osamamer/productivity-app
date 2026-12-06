@@ -71,6 +71,7 @@ import { timePopperSx } from "./input/pickerPopperStyles";
 import { TaskRecurrenceCustomOptions, TaskRecurrencePicker } from "./task/TaskRecurrencePicker";
 import { TaskReminderPicker } from "./task/TaskReminderPicker";
 import { useEventSizeRemeasure } from './calendar/useEventSizeRemeasure';
+import { WeekPlanner } from './calendar/week-plan/WeekPlanner';
 import { CalendarTaskForm } from './calendar/CalendarTaskForm';
 import { defaultTaskRecurrence, TaskRecurrenceDraft } from "../types/TaskRecurrence";
 import { TaskSeries } from "../types/TaskSeries";
@@ -1501,6 +1502,22 @@ export function MonthCalendar({
             : { start: arg.start, end: arg.end });
     }, []);
 
+    const [planningWeek, setPlanningWeek] = useState<Date | null>(null);
+    // Weeks already over cannot be planned; the server refuses them too.
+    const canPlanWeek = isWeekView && calendarRange.end > startOfDay(new Date());
+    const closeWeekPlanner = useCallback(() => {
+        setPlanningWeek(null);
+        // FullCalendar was hidden while planning and has to measure itself again.
+        requestAnimationFrame(() => calendarRef.current?.getApi().updateSize());
+    }, []);
+    const saveWeekPlan = useCallback((weekStartDate: string, timesByStat: Record<string, string[]>) => {
+        closeWeekPlanner();
+        backgroundWork.run('Saving the week plan…', "Couldn't save the week plan", async () => {
+            await statService.replaceWeekPlan(weekStartDate, timesByStat);
+            await onRefreshTasks?.();
+        });
+    }, [closeWeekPlanner, onRefreshTasks]);
+
     const dayViewButton = useMemo(() => onOpenDayView ? {
         dayTimeline: {
             text: 'Day',
@@ -1514,6 +1531,15 @@ export function MonthCalendar({
             },
         },
     } : undefined, [calendarRange, onOpenDayView]);
+
+    const toolbarButtons = useMemo(() => ({
+        ...dayViewButton,
+        planWeek: {
+            text: 'Plan the week',
+            hint: 'Plan stats into this week',
+            click: () => setPlanningWeek(calendarRange.start),
+        },
+    }), [calendarRange.start, dayViewButton]);
 
     const handleMoreLinkDidMount = useCallback((arg: MoreLinkMountArg) => {
         const interceptMoreLinkClick = (mouseEvent: MouseEvent) => {
@@ -2751,12 +2777,23 @@ export function MonthCalendar({
                         ...calendarEventFillStyles,
                         }}
                     >
+                        {planningWeek && (
+                            <WeekPlanner
+                                weekStart={planningWeek}
+                                items={calendarEvents}
+                                tasks={tasks}
+                                statDefinitions={availableStatDefinitions}
+                                onClose={closeWeekPlanner}
+                                onSave={saveWeekPlan}
+                            />
+                        )}
+                        <Box sx={{ display: planningWeek ? 'none' : 'contents' }}>
                         <FullCalendar
                             ref={calendarRef}
                             plugins={[dayGridPlugin, interactionPlugin]}
                             initialView={initialView}
                             initialDate={initialDate}
-                            customButtons={dayViewButton}
+                            customButtons={toolbarButtons}
                             height="100%"
                             fixedMirrorParent={document.body}
                             events={calendarEvents}
@@ -2780,7 +2817,7 @@ export function MonthCalendar({
                             headerToolbar={{
                                 left: 'prev,next today',
                                 center: 'title',
-                                right: dayViewButton ? 'dayTimeline,dayGridWeek,dayGridMonth' : 'dayGridWeek,dayGridMonth'
+                                right: `${canPlanWeek ? 'planWeek ' : ''}${dayViewButton ? 'dayTimeline,dayGridWeek,dayGridMonth' : 'dayGridWeek,dayGridMonth'}`
                             }}
                             buttonText={{
                                 today: 'Today',
@@ -2788,6 +2825,7 @@ export function MonthCalendar({
                                 week: 'Week',
                             }}
                         />
+                        </Box>
                     </Box>
                         </Box>
                     )}

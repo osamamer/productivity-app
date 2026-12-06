@@ -600,7 +600,7 @@ public class StatService {
         return withFocusTaskNames(savedDefinition);
     }
 
-    private StatDefinition requireBooleanTaskStat(String definitionId, String userId) {
+    StatDefinition requireBooleanTaskStat(String definitionId, String userId) {
         StatDefinition definition = definitionRepository.findByIdAndUserId(definitionId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("No such stat."));
         if (definition.getSystemKey() != null) {
@@ -686,7 +686,7 @@ public class StatService {
         }
     }
 
-    private LocalDate resolveScheduleWeekStart(LocalDate requestedWeekStartDate, LocalDate today) {
+    LocalDate resolveScheduleWeekStart(LocalDate requestedWeekStartDate, LocalDate today) {
         LocalDate currentWeekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
         LocalDate requested = requestedWeekStartDate == null ? currentWeekStart : requestedWeekStartDate;
         LocalDate weekStart = requested.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
@@ -708,7 +708,7 @@ public class StatService {
         return weekStart.with(TemporalAdjusters.nextOrSame(day));
     }
 
-    private ZoneId resolveTaskTimeZone(String requestedTimeZone) {
+    ZoneId resolveTaskTimeZone(String requestedTimeZone) {
         try {
             return requestedTimeZone == null || requestedTimeZone.isBlank()
                     ? ZoneId.systemDefault() : ZoneId.of(requestedTimeZone);
@@ -1059,7 +1059,7 @@ public class StatService {
         }
     }
 
-    private void linkFocusTaskInternal(StatDefinition definition, String taskName) {
+    void linkFocusTaskInternal(StatDefinition definition, String taskName) {
         if (focusTaskLinkRepository.findByStatDefinitionIdAndTaskNameIgnoreCase(
                 definition.getId(), taskName).isEmpty()) {
             StatFocusTaskLink link = new StatFocusTaskLink();

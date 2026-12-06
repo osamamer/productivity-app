@@ -636,6 +636,23 @@ export const statService = {
         return response.json();
     },
 
+    /** Saves a week planned in the calendar: each listed stat's tasks that week move to exactly these local times. */
+    async replaceWeekPlan(weekStartDate: string, timesByStat: Record<string, string[]>): Promise<void> {
+        const response = await apiFetch(`${STATS_URL}/week-plan`, {
+            method: 'PUT',
+            body: JSON.stringify({
+                weekStartDate,
+                timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+                timesByStat,
+            }),
+            headers: { 'Content-Type': 'application/json; charset=UTF-8', ...getStatAuthHeaders() },
+        });
+        if (!response.ok) throw new Error((await response.json().catch(() => null))?.message ?? 'Failed to save the week plan');
+        invalidateRecurringTaskResources();
+        invalidateResource('tasks');
+        invalidateResource('stats', 'task');
+    },
+
     async updateRecurringTask(definitionId: string, recurrence: StatRecurringTaskDraft): Promise<StatDefinition> {
         const response = await apiFetch(`${STATS_URL}/definitions/${definitionId}/recurring-task`, {
             method: 'PUT',

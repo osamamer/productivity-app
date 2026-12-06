@@ -95,7 +95,8 @@ public class Task {
     @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
     private String linkedStatDefinitionId;
 
-    @JsonIgnore
+    // Lets the calendar's week planner tell a stat's planned tasks apart from its other tasks.
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
     @Column(name = "stat_schedule_week_start")
     private LocalDate statScheduleWeekStart;
 

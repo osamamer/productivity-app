@@ -26,6 +26,8 @@ export interface Task   {
     recurrenceFrequency?: TaskRecurrenceFrequency;
     calendarId?: string;
     linkedStatDefinitionId?: string | null;
+    /** The week (its Sunday) a stat task was planned for, when it was planned as part of a week. */
+    statScheduleWeekStart?: string | null;
     seriesOccurrenceAt: string | null;
     skipped: boolean;
     statLinked?: boolean;
