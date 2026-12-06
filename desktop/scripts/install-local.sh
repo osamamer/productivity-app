@@ -78,13 +78,26 @@ install_dependencies() {
 }
 
 build_deb() {
-    local version="$1" deb
+    local version="$1" deb electron_version archive electron_dist
     (cd "$SOURCE_DIR/desktop" && npm run build:resources)
     rm -rf "$SOURCE_DIR/desktop/dist"
+    electron_dist="$SOURCE_DIR/desktop/node_modules/electron/dist"
+    if [[ ! -x "$electron_dist/electron" ]]; then
+        electron_version="$(node -p "require('$SOURCE_DIR/desktop/node_modules/electron/package.json').version")"
+        archive="$(find "$CACHE_DIR/electron" -name "electron-v${electron_version}-linux-x64.zip" -print -quit 2>/dev/null || true)"
+        if [[ -n "$archive" ]]; then
+            mkdir -p "$electron_dist"
+            unzip -q "$archive" -d "$electron_dist"
+        fi
+    fi
     (
         cd "$SOURCE_DIR/desktop"
         npm version --no-git-tag-version --allow-same-version "$version" >/dev/null
-        npx electron-builder --linux deb --publish never --config.electronDist="$SOURCE_DIR/desktop/node_modules/electron/dist"
+        if [[ -x "$electron_dist/electron" ]]; then
+            npx electron-builder --linux deb --publish never --config.electronDist="$electron_dist"
+        else
+            npx electron-builder --linux deb --publish never
+        fi
     )
     git -C "$SOURCE_DIR" checkout -q -- desktop/package.json desktop/package-lock.json
     deb="$SOURCE_DIR/desktop/dist/${PACKAGE}_${version}_amd64.deb"
