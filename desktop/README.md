@@ -138,12 +138,13 @@ computer, in local and cloud mode alike. It replaces the separate App Timeout to
 - **App pauses.** Choosing an app rewrites its launcher in `~/.local/share/applications` (a backup of
   the original is kept in `~/.local/share/Claritard/timeouts/originals`; turning the pause off
   restores it exactly). Opening the app then shows a countdown that only runs while its window is
-  focused. Afterwards the app opens by itself, or after you click Open. Each launch through the
-  wrapped shortcut shows this wait, including when an earlier session has time left.
+  focused. Afterwards the app opens by itself, or after you click Open. The resulting access slot
+  lasts for the configured auto-close duration; reopening during that slot skips the wait.
 - **Auto-close.** Optionally the app is closed a set time after it opens: a counter in the
   bottom-left corner of Home shows the time left, notifications warn at one minute and ten seconds, then the app gets SIGTERM
   and, five seconds later, SIGKILL (Flatpaks: `flatpak kill`). Closing the app freezes its
-  remaining time. Reopening it resumes that same session after the launch wait. With a daily
+  remaining time. Reopening it during the access slot resumes that same session without another
+  launch wait; reopening after the slot ends starts a new one after its wait. With a daily
   limit, a session starts from whichever is shorter, its auto-close or the time left today, and the
   daily limit then shows no countdown of its own. Claritard saves the remaining budget while it
   monitors the app, so a restart resumes from the last checkpoint.

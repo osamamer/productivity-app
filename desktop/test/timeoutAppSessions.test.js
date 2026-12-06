@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { timeoutPaths } = require('../src/timeouts/core/paths');
 const { runningProcesses } = require('../src/timeouts/core/processes');
-const { targetIdentity, saveAppSession, readAppSession, liveAppSession } = require('../src/timeouts/core/appSessions');
+const { targetIdentity, saveAppSession, readAppSession, liveAppSession, activeAccessSlot } = require('../src/timeouts/core/appSessions');
 const { AppSessionMonitor } = require('../src/timeouts/sessionMonitors');
 const { TimeoutService } = require('../src/timeouts/service');
 const { addDailyUsage } = require('../src/timeouts/core/dailyUsage');
@@ -77,7 +77,7 @@ test('a timed app keeps its time left after it is closed', () => {
     }
 });
 
-test('opening a timed app presents its configured wait even with a saved budget', async () => {
+test('an old saved budget does not bypass a new launch wait', async () => {
     const { paths, target, cleanup } = fakeApp();
     const backup = path.join(paths.stateDir, 'music.desktop');
     const entry = { name: 'Music Player', backup, delaySeconds: 30, closeAfterSeconds: 3600,
@@ -91,6 +91,7 @@ test('opening a timed app presents its configured wait even with a saved budget'
         await TimeoutService.prototype.launch.call({
             paths,
             launchers: { load: () => ({ apps: { 'music.desktop': entry } }) },
+            appSessions: { hasActiveSlot: () => false },
             openCountdown: (key, options) => countdowns.push({ key, options }),
         }, { appId: 'music.desktop' });
 
@@ -99,6 +100,36 @@ test('opening a timed app presents its configured wait even with a saved budget'
         assert.equal(countdowns[0].options.seconds, 30);
         assert.equal(countdowns[0].options.message, 'Take a breath');
     } finally {
+        cleanup();
+    }
+});
+
+test('reopening within the access slot skips the wait, but an expired slot does not', () => {
+    const { paths, target, cleanup } = fakeApp();
+    const backup = path.join(paths.stateDir, 'music.desktop');
+    const entry = { name: 'Music Player', backup, closeAfterSeconds: 1800 };
+    const identity = targetIdentity(target);
+    const timing = monitor(paths, { show() {}, close() {} });
+    try {
+        fs.mkdirSync(paths.stateDir, { recursive: true });
+        fs.writeFileSync(backup, `[Desktop Entry]\nType=Application\nName=Music Player\nExec=${target.executable}\n`);
+        const session = { id: 'slot', identity, name: entry.name, target, processes: [],
+            totalSeconds: 1800, remainingMs: 1_500_000, deadline: null,
+            accessUntil: Date.now() + 15 * 60_000 };
+        saveAppSession(paths, session);
+        assert.equal(timing.hasActiveSlot(entry), true);
+        assert.equal(activeAccessSlot(session, session.accessUntil - 1), true);
+        assert.equal(activeAccessSlot(session, session.accessUntil), false);
+
+        timing.forget(identity);
+        saveAppSession(paths, { ...session, accessUntil: Date.now() - 1 });
+        assert.equal(timing.hasActiveSlot(entry), false);
+        saveAppSession(paths, { ...session, accessUntil: undefined });
+        assert.equal(timing.hasActiveSlot(entry), false, 'a legacy saved budget has no access slot');
+        const legacy = { ...session, id: `${identity}-${Date.now()}`, accessUntil: undefined };
+        assert.equal(activeAccessSlot(legacy), true, 'a session from the previous build keeps its recent slot');
+    } finally {
+        timing.forget(identity);
         cleanup();
     }
 });

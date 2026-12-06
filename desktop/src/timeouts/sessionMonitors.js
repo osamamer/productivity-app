@@ -1,6 +1,6 @@
 const { runningProcesses, sameSession } = require('./core/processes');
 const {
-    targetIdentity, saveAppSession, removeAppSession, listAppSessions, liveAppSession, appSessionRemaining,
+    targetIdentity, saveAppSession, removeAppSession, listAppSessions, liveAppSession, appSessionRemaining, activeAccessSlot,
 } = require('./core/appSessions');
 const { countsNow } = require('./core/windows');
 const { NO_WINDOW_CONTROL, applyTimeUp } = require('./timeUp');
@@ -88,12 +88,14 @@ class AppSessionMonitor {
         return { deadline: live.session.deadline, totalSeconds: live.session.totalSeconds, state: live.state };
     }
 
-    /** Resumes a saved budget when Windows observes an app opened outside its shortcut. */
-    hasSavedTime(entry) {
+    /** Reuses an active access slot and resumes its saved budget when needed. */
+    hasActiveSlot(entry) {
         if (!entry.closeAfterSeconds) return false;
         const { identity } = entryProgram(entry);
-        if (!liveAppSession(this.paths, identity)) return false;
-        this.resume();
+        const active = this.active.get(identity);
+        const session = active?.session ?? liveAppSession(this.paths, identity);
+        if (!session || !activeAccessSlot(session)) return false;
+        if (!active) this.resume();
         const live = this.active.get(identity);
         if (!live) return false;
         live.expectUntil = Date.now() + START_WAIT_MS;
@@ -106,21 +108,28 @@ class AppSessionMonitor {
         if (!entry.closeAfterSeconds) return;
         const { target, identity } = entryProgram(entry);
         this.release(identity);
-        if (this.active.has(identity)) return;
+        const live = this.active.get(identity);
+        if (live && activeAccessSlot(live.session)) return;
+        if (live) this.forget(identity);
+        for (const saved of listAppSessions(this.paths)) {
+            if ((saved.identity ?? targetIdentity(saved.target)) === identity) removeAppSession(this.paths, saved.id);
+        }
         const seconds = this.sessionSeconds(entry);
+        const now = Date.now();
         const session = {
-            id: `${identity}-${Date.now()}`,
+            id: `${identity}-${now}`,
             identity,
             name: entry.name,
             target,
             processes: [],
             totalSeconds: seconds,
+            accessUntil: now + seconds * 1000,
             remainingMs: seconds * 1000,
             deadline: null,
             onTimeUp: entry.onTimeUp ?? 'close',
             countMinimized: entry.countMinimized === true,
         };
-        await this.track(session, Date.now() + START_WAIT_MS);
+        await this.track(session, now + START_WAIT_MS);
     }
 
     /** The auto-close time, cut short by what is left of the app's daily limit. */

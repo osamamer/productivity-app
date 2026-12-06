@@ -121,7 +121,7 @@ class TimeoutService {
                 const earlier = this.lastWindowsAppProcesses.get(entry.executable) ?? [];
                 next.set(entry.executable, current);
                 if (current.some(proc => earlier.some(old => old.pid === proc.pid && old.stamp === proc.stamp))) continue;
-                if (appUsageToday(this.paths, entry).leftSeconds > 0 && !this.appSessions.hasSavedTime(entry)) {
+                if (appUsageToday(this.paths, entry).leftSeconds > 0 && !this.appSessions.hasActiveSlot(entry)) {
                     void this.appSessions.start(entry);
                 }
             }
@@ -258,6 +258,11 @@ class TimeoutService {
                 message: `${entry.name} is done for today`,
                 detail: `Its daily limit of ${Math.round(entry.dailyLimitSeconds / 60)} minutes is used up. It opens again tomorrow.`,
             });
+            return;
+        }
+        if (this.appSessions.hasActiveSlot(entry)) {
+            openOriginal(entry.backup, { uris, action });
+            if (entry.dailyLimitSeconds) this.dailyLimits.expect();
             return;
         }
         this.openCountdown(`launch:${appId}`, {
