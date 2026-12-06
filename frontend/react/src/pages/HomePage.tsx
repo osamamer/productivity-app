@@ -57,6 +57,7 @@ import { useEvening } from '../hooks/useEvening';
 import { homeGreeting } from './home/homeGreeting';
 import { useFirstOpenToday } from './home/firstOpenToday';
 import { HomeModeSwitch } from './home/HomeModeSwitch';
+import { HangingThreads } from '../components/home/threads/HangingThreads';
 import { BoundaryCountdowns } from '../components/boundaries/BoundaryCountdowns';
 import { TotalFocusToggle } from '../components/focus/TotalFocusToggle';
 import { TotalFocusStage } from '../components/focus/TotalFocusStage';
@@ -3406,6 +3407,7 @@ function LaborHome({ modeSwitch, notice, eveningStarted = false }: {
                 onDragOverCapture={keepDragTargetInView}
             >
                 {modeSwitch}
+                <HangingThreads />
                 <Box className={HOME_MODE_CONTENT_CLASS} sx={{ maxWidth: 500, width: '100%', mx: 'auto', pt: 10, pb: 8, px: 2 }}>
                     <Typography
                         variant="h4"

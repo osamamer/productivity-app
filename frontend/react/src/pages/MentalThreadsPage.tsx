@@ -230,7 +230,8 @@ export function MentalThreadsPage() {
         reopenThread,
         deleteThread,
     } = useMentalThreadsWorkspace();
-    const [selectedId, setSelectedId] = useState<string | null>(null);
+    // Home's hanging threads open one with ?thread=<id>.
+    const [selectedId, setSelectedId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('thread'));
     const [showClosed] = useState(getShowClosedMentalThreads);
     const [stateFilter, setStateFilter] = useState<StateFilter>('ALL');
     const [formOpen, setFormOpen] = useState(false);
