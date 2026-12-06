@@ -4109,10 +4109,12 @@ function HomeContent() {
 /** Home in any mode, with boundaried apps' time left in the corner. */
 export function HomePage() {
     return (
-        <>
+        // The page box shrinks to the window height and lets Home overflow it, and a sticky element
+        // cannot leave its parent, so the counters need a parent as tall as Home to stay in view.
+        <Box sx={{ flexShrink: 0, minHeight: '100%', display: 'flex', flexDirection: 'column' }}>
             <HomeContent />
             <BoundaryCountdowns />
-        </>
+        </Box>
     );
 }
 
