@@ -109,6 +109,7 @@ import {
     taskDateTimeOnDate,
 } from './calendar/monthCalendarItems';
 import { CalendarLoadingState } from './calendar/CalendarLoadingState';
+import { backgroundWork } from '../services/backgroundWork';
 type MonthCalenderProps = {
     tasks: Task[],
     groups: TaskGroup[],
@@ -2800,8 +2801,9 @@ export function MonthCalendar({
                             calendars={calendars}
                             visibleCalendars={visibleCalendars}
                             onSave={async event => {
-                                await onCreateEvent(event);
                                 setEditingDialogOpen(false);
+                                backgroundWork.run(`Adding “${event.title}”…`, `Couldn't add “${event.title}”`,
+                                    () => onCreateEvent(event));
                             }}
                             onCancel={closeEditingDialog}
                         />
@@ -3029,25 +3031,22 @@ export function MonthCalendar({
                         occurrenceDate={selectedCalendarEventOccurrence?.occurrenceDate}
                         occurrenceStatus={selectedCalendarEventOccurrence?.status}
                         onSave={async event => {
-                            await onUpdateEvent(selectedCalendarEvent.id, event);
                             setSelectedEventDialogOpen(false);
+                            backgroundWork.run(`Saving “${event.title}”…`, `Couldn't save “${event.title}”`,
+                                () => onUpdateEvent(selectedCalendarEvent.id, event));
                         }}
                         onCancelOccurrence={selectedEventSelection
                             ? async () => {
-                                await onCancelEventOccurrence(
-                                    selectedCalendarEvent.id,
-                                    selectedEventSelection.occurrenceKey,
-                                );
                                 setSelectedEventDialogOpen(false);
+                                backgroundWork.run('Cancelling this occurrence…', "Couldn't cancel this occurrence",
+                                    () => onCancelEventOccurrence(selectedCalendarEvent.id, selectedEventSelection.occurrenceKey));
                             }
                             : undefined}
                         onRestoreOccurrence={selectedEventSelection
                             ? async () => {
-                                await onRestoreEventOccurrence(
-                                    selectedCalendarEvent.id,
-                                    selectedEventSelection.occurrenceKey,
-                                );
                                 setSelectedEventDialogOpen(false);
+                                backgroundWork.run('Restoring this occurrence…', "Couldn't restore this occurrence",
+                                    () => onRestoreEventOccurrence(selectedCalendarEvent.id, selectedEventSelection.occurrenceKey));
                             }
                             : undefined}
                         onUpdateOccurrenceStatus={selectedEventSelection
@@ -3061,25 +3060,22 @@ export function MonthCalendar({
                             : undefined}
                         onDeleteOccurrence={selectedEventSelection
                             ? async () => {
-                                await onDeleteEventOccurrence(
-                                    selectedCalendarEvent.id,
-                                    selectedEventSelection.occurrenceKey,
-                                );
                                 setSelectedEventDialogOpen(false);
+                                backgroundWork.run('Deleting this occurrence…', "Couldn't delete this occurrence",
+                                    () => onDeleteEventOccurrence(selectedCalendarEvent.id, selectedEventSelection.occurrenceKey));
                             }
                             : undefined}
                         onDeleteFutureOccurrences={selectedEventSelection
                             ? async () => {
-                                await onDeleteEventFutureOccurrences(
-                                    selectedCalendarEvent.id,
-                                    selectedEventSelection.occurrenceKey,
-                                );
                                 setSelectedEventDialogOpen(false);
+                                backgroundWork.run('Deleting the following occurrences…', "Couldn't delete the following occurrences",
+                                    () => onDeleteEventFutureOccurrences(selectedCalendarEvent.id, selectedEventSelection.occurrenceKey));
                             }
                             : undefined}
                         onDelete={async () => {
-                            await onDeleteEvent(selectedCalendarEvent.id);
                             setSelectedEventDialogOpen(false);
+                            backgroundWork.run(`Deleting “${selectedCalendarEvent.title}”…`, `Couldn't delete “${selectedCalendarEvent.title}”`,
+                                () => onDeleteEvent(selectedCalendarEvent.id));
                         }}
                         onCancel={() => setSelectedEventDialogOpen(false)}
                     />

@@ -22,6 +22,7 @@ import { CalendarEvent, CalendarEventInput } from '../../../types/CalendarEvent'
 
 import { CalendarEventForm } from '../CalendarEventForm';
 import type { Calendar } from '../../../types/Calendar';
+import { backgroundWork } from '../../../services/backgroundWork';
 
 export type CalendarGridView = 'dayGridWeek' | 'dayGridMonth';
 
@@ -182,14 +183,18 @@ export function CalendarDayView({ date, onChangeDate, onShowGrid, onCreateEvent,
                             occurrenceDate={selection?.occurrenceDate}
                             onCancel={() => setSelection(null)}
                             onSave={async input => {
-                                const updated = await onUpdateEvent(selectedEvent.id, input);
-                                mutate(current => ({ ...current, events: current.events.map(event => event.id === updated.id ? updated : event) }));
                                 setSelection(null);
+                                backgroundWork.run(`Saving “${input.title}”…`, `Couldn't save “${input.title}”`, async () => {
+                                    const updated = await onUpdateEvent(selectedEvent.id, input);
+                                    mutate(current => ({ ...current, events: current.events.map(event => event.id === updated.id ? updated : event) }));
+                                });
                             }}
                             onDelete={async () => {
-                                await onDeleteEvent(selectedEvent.id);
-                                mutate(current => ({ ...current, events: current.events.filter(event => event.id !== selectedEvent.id) }));
                                 setSelection(null);
+                                backgroundWork.run(`Deleting “${selectedEvent.title}”…`, `Couldn't delete “${selectedEvent.title}”`, async () => {
+                                    await onDeleteEvent(selectedEvent.id);
+                                    mutate(current => ({ ...current, events: current.events.filter(event => event.id !== selectedEvent.id) }));
+                                });
                             }}
                         />
                     )}

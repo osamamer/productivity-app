@@ -13,6 +13,7 @@ import { ActivityTimerAlert } from './activity/ActivityTimerAlert';
 import { EveningCheck } from './evening/EveningCheck';
 import { NudgeWatcher } from './nudges/NudgeWatcher';
 import { PlannedSnackbar } from './planning/PlannedSnackbar';
+import { BackgroundWorkSnackbar } from './planning/BackgroundWorkSnackbar';
 
 const rejectNavigationShake = keyframes`
     0%, 100% { transform: translateX(0); }
@@ -145,6 +146,7 @@ export function AppShell() {
                 <EveningCheck focusRunning={pomodoroActive} />
                 <NudgeWatcher focusRunning={pomodoroActive} />
                 <PlannedSnackbar />
+                <BackgroundWorkSnackbar />
                 <Snackbar
                     open={blockedNoticeOpen}
                     autoHideDuration={3600}

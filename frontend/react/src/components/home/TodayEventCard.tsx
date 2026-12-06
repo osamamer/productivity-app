@@ -47,6 +47,7 @@ import {
     type TodayEvent,
 } from './todayEvents';
 import { EventStatusIcon } from './EventStatusIcon';
+import { backgroundWork } from '../../services/backgroundWork';
 
 export type TodayEventCardProps = {
     item: TodayEvent;
@@ -223,6 +224,9 @@ export function TodayEventCard({
             end: allDayDraft ? null : nextEnd,
         });
 
+        // The new time shows at once; a repeating event can take a while to save.
+        setTimeAnchorEl(null);
+        backgroundWork.run('Saving the time…', "Couldn't save the time", async () => {
         try {
             let updated: CalendarEvent;
             if (allDayDraft !== item.allDay) {
@@ -258,15 +262,14 @@ export function TodayEventCard({
             if (!allDayDraft) saveEventTimePreferences(startTimeDraft, endTimeDraft);
             onEventUpdated(updated);
             setTimeOverride(null);
-            setTimeAnchorEl(null);
         } catch (error) {
-            console.error('Failed to update calendar event time:', error);
             setTimeOverride(null);
-            setTimeError(true);
+            throw error;
         } finally {
             timeSaveInFlightRef.current = false;
             setSavingTime(false);
         }
+        });
     };
 
     const updateStatus = async (status: CalendarEventStatus) => {
@@ -341,11 +344,14 @@ export function TodayEventCard({
         setDeleting(true);
         setDeleteError(false);
         if (deleteRequest.scope !== 'future') setOptimisticallyDeleted(true);
+        const { scope } = deleteRequest;
+        setDeleteRequest(null);
+        backgroundWork.run(`Deleting “${eventTitle}”…`, `Couldn't delete “${eventTitle}”`, async () => {
         try {
-            if (deleteRequest.scope === 'occurrence') {
+            if (scope === 'occurrence') {
                 const updated = await eventService.deleteEventOccurrence(item.event.id, item.occurrenceKey);
                 onEventUpdated(updated);
-            } else if (deleteRequest.scope === 'future') {
+            } else if (scope === 'future') {
                 const result = await eventService.deleteFutureEventOccurrences(item.event.id, item.occurrenceKey);
                 if (result.eventDeleted) onEventDeleted(item.event.id);
                 else if (result.event) onEventUpdated(result.event);
@@ -353,14 +359,13 @@ export function TodayEventCard({
                 await eventService.deleteEvent(item.event.id);
                 onEventDeleted(item.event.id);
             }
-            setDeleteRequest(null);
         } catch (error) {
-            console.error('Failed to delete calendar event:', error);
             setOptimisticallyDeleted(false);
-            setDeleteError(true);
+            throw error;
         } finally {
             setDeleting(false);
         }
+        });
     };
 
     if (optimisticallyDeleted) return null;

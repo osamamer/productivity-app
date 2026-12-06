@@ -13,6 +13,7 @@ import { ReminderChoice } from './ReminderChoice';
 import { ScopeChoice } from './ScopeChoice';
 import { useWhenRowFit } from './useWhenRowFit';
 import { useDefaultTaskTime } from '../../../hooks/useDefaultTaskTime';
+import { backgroundWork } from '../../../services/backgroundWork';
 import {
     describeChange,
     endDateOf,
@@ -78,7 +79,6 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
     const defaultTaskTime = useDefaultTaskTime();
     const [scheduleScope, setScheduleScope] = useState<ChangeScope>('occurrence');
     const [reminderScope, setReminderScope] = useState<ChangeScope>('occurrence');
-    const [saving, setSaving] = useState(false);
 
     const schedule = scheduleLabel(value);
     const repeat = repeatSummary(value.repeat);
@@ -97,18 +97,14 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
         return next.date ? next : { ...next, reminderMinutesBefore: null };
     });
     const change = describeChange(value, draft, { scheduleScope, reminderScope });
-    const save = async () => {
+    const save = () => {
         if (!change.scheduleChanged && !change.reminderChanged && !change.repeatChanged) {
             setOpen(false);
             return;
         }
-        setSaving(true);
-        try {
-            await onSave(change);
-            setOpen(false);
-        } finally {
-            setSaving(false);
-        }
+        // Repeating tasks can take a while to save, so the popup closes at once.
+        setOpen(false);
+        backgroundWork.run('Saving the schedule…', "Couldn't save the schedule", async () => onSave(change));
     };
     // A repeat chosen in this popup applies to the whole series already; only an existing one asks.
     const askScope = repeating && value.repeat.kind !== 'NONE';
@@ -327,7 +323,7 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
                     <Button
                         variant="contained"
                         disableElevation
-                        disabled={saving || (draft.repeat.kind !== 'NONE' && !scheduleOf(draft)) || (ranged && !endDateOf(draft))}
+                        disabled={(draft.repeat.kind !== 'NONE' && !scheduleOf(draft)) || (ranged && !endDateOf(draft))}
                         onClick={() => void save()}
                         sx={{ textTransform: 'none' }}
                     >
