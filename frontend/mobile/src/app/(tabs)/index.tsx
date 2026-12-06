@@ -858,7 +858,7 @@ export default function TodayScreen() {
       onRefresh={() => void refreshToday()}
       overlay={(
         <TaskSelectionActionsPopup
-          visible={selectedTaskIds.length > 1 || selectedGroupIds.length > 0}
+          visible={selectedTaskIds.length > 0 || selectedGroupIds.length > 0}
           taskCount={selectedTasks.length}
           loading={bulkActionLoading || bulkDateSaving}
           canGroup={canGroupSelectedTasks}
