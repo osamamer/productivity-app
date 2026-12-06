@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Box, ButtonBase, ListItemIcon, ListItemText, Menu, MenuItem } from '@mui/material';
+import { Box, ButtonBase, Checkbox, Divider, ListItemIcon, ListItemText, Menu, MenuItem } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import DragIndicatorRoundedIcon from '@mui/icons-material/DragIndicatorRounded';
 import FlagOutlinedIcon from '@mui/icons-material/FlagOutlined';
@@ -17,11 +17,14 @@ const OPTIONS = [
  * How today's tasks are sorted. Placed against the task input's card: to its left, vertically centred on
  * it; without room there, at the left end of the gap below it.
  */
-export function HomeSortPill({ sort, customAvailable, onChange }: {
+export function HomeSortPill({ sort, customAvailable, onChange, showRanged, onShowRangedChange }: {
     sort: HomeTaskSort;
     /** Whether today has a dragged order; Custom is not offered before that. */
     customAvailable: boolean;
     onChange: (sort: HomeTaskSort) => void;
+    /** Whether tasks for any day of a range show before their last day. */
+    showRanged: boolean;
+    onShowRangedChange: (show: boolean) => void;
 }) {
     const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
     const current = OPTIONS.find(option => option.sort === sort) ?? OPTIONS[0];
@@ -110,6 +113,25 @@ export function HomeSortPill({ sort, customAvailable, onChange }: {
                         </MenuItem>
                     );
                 })}
+                <Divider sx={{ my: 0.5 }} />
+                <MenuItem
+                    role="menuitemcheckbox"
+                    aria-checked={showRanged}
+                    onClick={() => onShowRangedChange(!showRanged)}
+                    sx={{ borderRadius: 2, py: 0.25, pr: 2 }}
+                >
+                    <ListItemIcon>
+                        <Checkbox edge="start" size="small" checked={showRanged} tabIndex={-1} disableRipple sx={{ p: 0.25 }} />
+                    </ListItemIcon>
+                    <ListItemText
+                        primary="Show tasks with a date range"
+                        secondary="Otherwise only on their last day"
+                        slotProps={{
+                            primary: { sx: { fontSize: '0.82rem', fontWeight: 500 } },
+                            secondary: { sx: { fontSize: '0.7rem' } },
+                        }}
+                    />
+                </MenuItem>
             </Menu>
         </Box>
     );

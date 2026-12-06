@@ -751,7 +751,7 @@ export default function TodayScreen() {
     }
   }
 
-  const allTodayDone = allDayTasksComplete(todayTasks);
+  const allTodayDone = allDayTasksComplete(todayTasks, localDate());
   const showCompletedToday = showCompletedTasks || !hideTodayCompletedTasks;
   const settlingToday = useMemo(() => settlingTaskIds(todayTasks, heldCompletions), [heldCompletions, todayTasks]);
   const layOutToday = (tasks: Task[]) => {

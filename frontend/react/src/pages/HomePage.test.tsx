@@ -273,3 +273,27 @@ describe('Home task sorting', () => {
         expect(taskNamesInOrder(NAMES)).toEqual(['Early', 'Important', 'Evening']);
     });
 });
+
+describe('Home and tasks with a date range', () => {
+    const passport = () => todayTask('Renew passport', { scheduledEndDate: '2026-11-30' });
+
+    it('counts the day done without a range task that has days left', async () => {
+        await renderHome({
+            tasks: [todayTask('Write report', { completed: true, completionDateTime: `${TODAY}T10:00:00` }), passport()],
+        });
+
+        expect(await screen.findByText('All done now. Congrats!')).toBeInTheDocument();
+    });
+
+    it('can leave range tasks off Home until their last day', async () => {
+        const user = userEvent.setup();
+        await renderHome({ tasks: [todayTask('Write report'), passport()] });
+        await screen.findByText('Renew passport');
+
+        await user.click(screen.getByRole('button', { name: /Task order/ }));
+        await user.click(screen.getByRole('menuitemcheckbox', { name: /Show tasks with a date range/ }));
+
+        await waitFor(() => expect(screen.queryByText('Renew passport')).not.toBeInTheDocument());
+        expect(screen.getByText('Write report')).toBeInTheDocument();
+    });
+});

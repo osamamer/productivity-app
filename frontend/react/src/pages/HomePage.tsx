@@ -130,6 +130,8 @@ import { useSelectionActionsPosition } from './home/useSelectionActionsPosition'
 import { useHomeDisplayDay } from './home/useHomeDisplayDay';
 import { useHomeTaskSort } from './home/useHomeTaskSort';
 import { HomeSortPill } from './home/HomeSortPill';
+import { readShowRangedTasks, saveShowRangedTasks } from './home/homeRangedTasks';
+import { windowWaitsOn } from '../../../shared/taskWindow.ts';
 import { displayedTaskIds, sortHomeTasks, taskIdsWithDisplayedOrder } from './home/homeTaskSort';
 import { useHomeTaskLayoutSnapshot } from './home/useHomeTaskLayoutSnapshot';
 import { useHomeTaskDetailsPrefetch } from './home/useHomeTaskDetailsPrefetch';
@@ -372,6 +374,11 @@ function LaborHome({ modeSwitch, notice, eveningStarted = false }: {
         () => new Set(pendingDeletedTaskIds),
         [pendingDeletedTaskIds],
     );
+    const [showRangedTasks, setShowRangedTasks] = useState(readShowRangedTasks);
+    const changeShowRangedTasks = (show: boolean) => {
+        saveShowRangedTasks(show);
+        setShowRangedTasks(show);
+    };
     const activePomodoroTaskIdForHome = activePomodoro?.active
         ? activePomodoro.associatedTaskId
         : activePomodoroTaskId;
@@ -383,10 +390,14 @@ function LaborHome({ modeSwitch, notice, eveningStarted = false }: {
         activeTaskId: activePomodoroTaskIdForHome,
         resolvedActiveTask: resolvedActivePomodoroTask,
         sort: taskSort,
-    }), [activePomodoroTaskIdForHome, allTasks, homeDayEndHour, homeDisplayDayKey, resolvedActivePomodoroTask,
-        taskSort, todayTasks]);
+    }).filter(task => showRangedTasks || !windowWaitsOn(task, homeDisplayDayKey)),
+    [activePomodoroTaskIdForHome, allTasks, homeDayEndHour, homeDisplayDayKey, resolvedActivePomodoroTask,
+        showRangedTasks, taskSort, todayTasks]);
+    // A ranged task before its last day may wait, so it never keeps the day from being done.
     const todayTasksForCompletion = useMemo(() => homeTodayTasks.filter(task => (
-        isScheduledForHomeDay(task, homeDisplayDayKey, homeDayEndHour) && !pendingDeletedTaskIdSet.has(task.taskId)
+        isScheduledForHomeDay(task, homeDisplayDayKey, homeDayEndHour)
+            && !pendingDeletedTaskIdSet.has(task.taskId)
+            && !windowWaitsOn(task, homeDisplayDayKey)
     )), [homeDayEndHour, homeDisplayDayKey, homeTodayTasks, pendingDeletedTaskIdSet]);
     const allTodayTasksComplete = todayTasksForCompletion.length > 0
         && todayTasksForCompletion.every(task => task.completed);
@@ -3447,7 +3458,8 @@ function LaborHome({ modeSwitch, notice, eveningStarted = false }: {
                             onSubmit={createTask}
                         />
                         {visibleTasks.length > 0 && showTasksBelowFocus && focusVisibility === 'all' && (
-                            <HomeSortPill sort={taskSort} customAvailable={customAvailable} onChange={chooseSort} />
+                            <HomeSortPill sort={taskSort} customAvailable={customAvailable} onChange={chooseSort}
+                                          showRanged={showRangedTasks} onShowRangedChange={changeShowRangedTasks} />
                         )}
                     </Box>
 

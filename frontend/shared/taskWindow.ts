@@ -32,6 +32,15 @@ export function windowCoversDay(task: WindowedTask, dayKey: string): boolean {
     return dayKey === shownOn;
 }
 
+/**
+ * Whether a ranged task is still open on `dayKey` with later days of its window to come: it may be
+ * done that day but does not have to be, so it does not keep the day from being done.
+ */
+export function windowWaitsOn(task: WindowedTask, dayKey: string): boolean {
+    const window = taskWindow(task);
+    return Boolean(window) && !task.completed && dayKey >= window!.start && dayKey < window!.end;
+}
+
 /** Days of the window left from `dayKey`, counting it: 1 on the last day. */
 export function windowDaysLeft(task: WindowedTask, dayKey: string): number {
     const window = taskWindow(task);

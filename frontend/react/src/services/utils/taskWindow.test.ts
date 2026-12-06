@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeTask } from '../../test/fakeBackend';
-import { taskWindow, windowCoversDay, windowDaysLeft, windowLength } from '../../../../shared/taskWindow.ts';
+import { taskWindow, windowCoversDay, windowDaysLeft, windowLength, windowWaitsOn } from '../../../../shared/taskWindow.ts';
 import { splitTasksByDate } from './taskDateBuckets';
 import { windowBadgeText } from '../../components/task-row/taskWindowText';
 
@@ -37,5 +37,18 @@ describe('task date windows', () => {
         expect(windowBadgeText(passport, '2026-12-08')).toBe('until Thu');
         expect(windowBadgeText(passport, '2026-12-10')).toBe('last day');
         expect(windowBadgeText(makeTask({ name: 'Call', scheduledPerformDateTime: '2026-12-07T10:00:00' }), '2026-12-07')).toBeNull();
+    });
+});
+
+describe('a ranged task and finishing the day', () => {
+    it('can wait on every day of its window but the last', () => {
+        expect(windowWaitsOn(passport, '2026-12-07')).toBe(true);
+        expect(windowWaitsOn(passport, '2026-12-09')).toBe(true);
+        expect(windowWaitsOn(passport, '2026-12-10')).toBe(false);
+    });
+
+    it('no longer waits once done, and a one-day task never does', () => {
+        expect(windowWaitsOn({ ...passport, completed: true }, '2026-12-08')).toBe(false);
+        expect(windowWaitsOn(makeTask({ name: 'Call', scheduledPerformDateTime: '2026-12-07T10:00:00' }), '2026-12-07')).toBe(false);
     });
 });
