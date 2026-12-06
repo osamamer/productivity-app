@@ -756,24 +756,32 @@ export function MonthCalendar({
                     );
                     const window = taskWindow(task);
                     if (window) {
-                        // Any day of the window will do: a soft all-day band rather than a moment.
+                        // Any day of the window will do: drawn as a task whose track runs through the
+                        // window, fading toward a solid cap on the last day.
+                        const until = format(new Date(`${window.end}T12:00:00`), 'EEE d');
                         return {
                             id: task.taskId,
-                            title: `${taskName} · any day`,
+                            title: taskName,
                             start: window.start,
                             end: format(addDays(new Date(`${window.end}T12:00:00`), 1), 'yyyy-MM-dd'),
                             allDay: true,
                             display: 'block',
-                            backgroundColor: alpha(calendarColor, 0.12),
+                            backgroundColor: 'transparent',
                             borderColor: calendarColor,
                             textColor: theme.palette.text.primary,
                             editable: false,
-                            classNames: ['calendar-task-window'],
+                            classNames: [
+                                'calendar-task-event',
+                                'calendar-task-window',
+                                `calendar-task-color-${taskCalendar?.color ?? 'accent'}`,
+                            ],
                             extendedProps: {
                                 eventType: 'task',
                                 eventTypeOrder: 1,
-                                fullDescription: `${taskName}, any day`,
+                                fullDescription: `${taskName}, any day until ${until}`,
                                 completed: task.completed,
+                                windowColor: calendarColor,
+                                windowUntil: until,
                             },
                         };
                     }
@@ -888,6 +896,11 @@ export function MonthCalendar({
                 <Box component="span" className="calendar-event-title">
                     {arg.event.title || 'Untitled'}
                 </Box>
+                {typeof arg.event.extendedProps.windowUntil === 'string' && arg.isStart && (
+                    <Box component="span" className="calendar-task-window-until">
+                        until {arg.event.extendedProps.windowUntil}
+                    </Box>
+                )}
                 {isTimedEntry && !arg.event.allDay && arg.event.start && (
                     <Box component="span" className="calendar-event-time">
                         {calendarEventTimeLabel(arg.event.start)}
@@ -903,6 +916,8 @@ export function MonthCalendar({
         info.el.style.cursor = 'pointer';
         const chunkColor = info.event.extendedProps.chunkColor;
         if (typeof chunkColor === 'string') info.el.style.setProperty('--chunk-color', chunkColor);
+        const windowColor = info.event.extendedProps.windowColor;
+        if (typeof windowColor === 'string') info.el.style.setProperty('--window-color', windowColor);
 
         const eventType = info.event.extendedProps.eventType;
         if (eventType !== 'task' && eventType !== 'calendarEvent') return;
@@ -2580,9 +2595,32 @@ export function MonthCalendar({
                             borderColor: `${theme.palette.divider} !important`,
                             color: `${theme.palette.text.primary} !important`,
                         },
+                        // A task stretched over the days it may be done on: the task's own accent bar
+                        // where it starts, a track fading through the window and a cap on its last day.
                         '& .fc .calendar-task-window': {
-                            borderStyle: 'dashed !important',
-                            borderRadius: '999px !important',
+                            background: 'linear-gradient(90deg, color-mix(in srgb, var(--window-color) 18%, transparent), color-mix(in srgb, var(--window-color) 5%, transparent)) !important',
+                        },
+                        '& .fc .calendar-task-window:not(.fc-event-start)': {
+                            borderLeftWidth: '1px !important',
+                            borderLeftStyle: 'dashed !important',
+                            borderLeftColor: `${theme.palette.divider} !important`,
+                        },
+                        '& .fc .calendar-task-window.fc-event-end': {
+                            borderRightWidth: '3px !important',
+                            borderRightColor: 'var(--window-color) !important',
+                            borderTopRightRadius: '6px !important',
+                            borderBottomRightRadius: '6px !important',
+                        },
+                        '& .fc .calendar-task-window:not(.fc-event-end)': {
+                            borderTopRightRadius: '0 !important',
+                            borderBottomRightRadius: '0 !important',
+                        },
+                        '& .fc .calendar-task-window-until': {
+                            color: theme.palette.text.secondary,
+                            fontSize: '0.72rem',
+                            flexShrink: 0,
+                            ml: 0.75,
+                            whiteSpace: 'nowrap',
                         },
                         '& .fc .calendar-task-event:hover': {
                             backgroundColor: `${theme.palette.action.hover} !important`,
