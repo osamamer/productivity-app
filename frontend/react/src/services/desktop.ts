@@ -31,13 +31,19 @@ export type AppTimeUpAction = 'close' | 'minimize';
 export type CountdownDisplay = 'home' | 'notification' | 'window';
 
 // An app (or Firefox) that closes or minimizes soon, while its window is on screen.
+export type BoundaryCountdownStatus = 'running' | 'minimized' | 'paused';
+
 export interface BoundaryCountdown {
     key: string;
     name: string;
-    // Epoch ms.
-    deadline: number;
+    // Epoch ms; null while paused.
+    deadline: number | null;
+    // Held while paused, when the counter does not run.
+    remainingMs?: number;
     totalSeconds: number;
     action: AppTimeUpAction;
+    // Older shells send no status: their counters always run.
+    status?: BoundaryCountdownStatus;
 }
 
 export interface TimedApp {

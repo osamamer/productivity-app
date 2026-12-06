@@ -249,9 +249,16 @@ class AppSessionMonitor {
                         await this.timeUp(session);
                         return;
                     }
-                    this.showCountdown(session);
+                    this.showCountdown(session, showing === false ? 'minimized' : 'running');
                     shown = true;
                     warnings.check(remainingMs / 1000);
+                } else if (state === 'paused') {
+                    // Minimized and not counting: Home still shows how much is left, held still.
+                    this.popups.show(session.id, {
+                        name: session.name, remainingMs, totalSeconds: session.totalSeconds,
+                        action: session.onTimeUp, status: 'paused',
+                    });
+                    shown = true;
                 } else if (shown) {
                     this.popups.close(session.id);
                     shown = false;
@@ -301,13 +308,14 @@ class AppSessionMonitor {
         this.holds.delete(identity);
     }
 
-    showCountdown(session) {
+    showCountdown(session, status = 'running') {
         this.popups.show(session.id, {
             name: session.name,
             deadline: session.deadline,
             totalSeconds: session.totalSeconds,
             appearance: this.appearance(),
             action: session.onTimeUp,
+            status,
         });
     }
 }

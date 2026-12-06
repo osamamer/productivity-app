@@ -183,13 +183,14 @@ computer, in local and cloud mode alike. It replaces the separate App Timeout to
   themes, `core/iconThemes.js`). Site icons are fetched from each timed site itself, without cookies
   or an icon service, and kept in `site-icons.json` (`siteIcons.js`). Only cloud mode fetches them;
   local mode makes no internet requests, so it shows a globe for sites it has no icon for yet.
-- **Time left on Home.** Every running auto-close, Firefox timer and daily limit in its last five
-  minutes is a counter stacked in the bottom-left corner of Home (`countdowns` in the Boundaries
-  state, kept by `src/timeouts/countdownDisplay.js`; drawn by `BoundaryCountdowns` in the web app).
-  A Boundaries setting (no password, `countdownDisplay` in `timeouts.json`) can add one system
-  notification saying when the app closes, sent again only if the deadline moves. The one minute
-  and ten second warnings come either way. None of these show while the app is closed, minimized or
-  hidden to the tray (`src/timeouts/core/windows.js`).
+- **Time left on Home.** Every open app with an auto-close or daily limit, and every Firefox timer,
+  is a counter stacked in the bottom-left corner of Home (`countdowns` in the Boundaries state, kept
+  by `src/timeouts/countdownDisplay.js`; drawn by `BoundaryCountdowns` in the web app). A minimized
+  app that still counts is marked minimized; one whose time stops while minimized shows its time
+  left held still and marked paused. A Boundaries setting (no password, `countdownDisplay` in
+  `timeouts.json`) can add one system notification saying when the app closes (for a daily limit,
+  only in its last five minutes), sent again only if the deadline moves. The one minute and ten
+  second warnings come either way. Paused counters send neither, and closed apps show nothing.
 - **Password and wait.** Changing any boundary needs a password, then a ten second wait; the unlock
   lasts fifteen minutes or until the page is left (`src/timeouts/core/editLock.js`, enforced in
   the main process). The first visit asks for a password. It is stored hashed in

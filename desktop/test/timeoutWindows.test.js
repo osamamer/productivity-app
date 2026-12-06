@@ -180,6 +180,21 @@ test('Home counters list what shows now, soonest first, and report only real cha
     assert.equal(changes, 3);
 });
 
+test('a paused counter holds its time left, sorts by it, and is never announced', () => {
+    const notes = [];
+    let changes = 0;
+    const display = new CountdownDisplay({ notify: note => notes.push(note), mode: () => 'notification', onChange: () => { changes += 1; } });
+    const now = Date.now();
+    display.show('music', { name: 'Music', deadline: now + 20 * 60_000, totalSeconds: 1800, announce: false });
+    display.show('chat', { name: 'Chat', remainingMs: 5 * 60_000, totalSeconds: 3600, status: 'paused' });
+    assert.deepEqual(display.active(now).map(counter => [counter.name, counter.status]), [['Chat', 'paused'], ['Music', 'running']]);
+    assert.equal(display.active(now)[0].deadline, null);
+    assert.deepEqual(notes, [], 'paused and unannounced counters send nothing');
+
+    display.show('music', { name: 'Music', deadline: now + 20 * 60_000, totalSeconds: 1800, status: 'minimized', announce: false });
+    assert.equal(changes, 3, 'turning minimized is news for the page');
+});
+
 // ---- Daily limits ----
 
 test('daily limits stay frozen while minimized by default', async () => {

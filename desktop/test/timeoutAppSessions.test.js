@@ -117,11 +117,11 @@ test('closing freezes a timed app past its original deadline and reopening conti
     }
 });
 
-test('a minimized timed app shows no countdown or warnings, and shows them again when restored', async () => {
+test('a minimized timed app shows its time left as paused, without warnings, and counts again when restored', async () => {
     const { paths, target, open, cleanup } = fakeApp();
-    const shown = new Set();
+    const shown = new Map();
     const notifications = [];
-    const popups = { show: id => shown.add(id), close: id => shown.delete(id) };
+    const popups = { show: (id, counter) => shown.set(id, counter), close: id => shown.delete(id) };
     let showing = false;
     const windows = { isShowing: () => showing, minimize: async () => false };
     try {
@@ -139,11 +139,12 @@ test('a minimized timed app shows no countdown or warnings, and shows them again
         const watching = watcher.watch(session);
 
         await sleep(1500);
-        assert.equal(shown.has('player-3'), false, 'no "closes in" window while minimized');
+        assert.equal(shown.get('player-3')?.status, 'paused', 'Home keeps the app, marked paused');
+        assert.ok(shown.get('player-3').remainingMs > 0, 'with the time it has left');
         assert.deepEqual(notifications, [], 'no "closes in 60 seconds" warning while minimized');
 
         showing = true;
-        await waitFor(() => shown.has('player-3'));
+        await waitFor(() => shown.get('player-3')?.status === 'running');
         assert.match(notifications[0].body, /10 seconds/, 'the warning is delivered when the clock resumes');
 
         await watching;

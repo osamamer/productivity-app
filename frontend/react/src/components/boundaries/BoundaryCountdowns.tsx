@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Avatar, Box, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import LanguageRoundedIcon from '@mui/icons-material/LanguageRounded';
+import PauseRoundedIcon from '@mui/icons-material/PauseRounded';
 import { desktopTimeouts, type BoundaryCountdown, type DesktopTimeouts, type TimedApp } from '../../services/desktop';
-import { countdownClock, countdownIcon, fractionLeft, secondsLeft, URGENT_SECONDS } from './countdownFormatting';
+import { counterCaption, counterSecondsLeft, countdownClock, countdownIcon, fractionLeft, URGENT_SECONDS } from './countdownFormatting';
 
 const RING_SIZE = 34;
 const RING_STROKE = 2.5;
@@ -57,18 +58,19 @@ function useNow(active: boolean): number {
 
 function CountdownRow({ countdown, icon, now }: { countdown: BoundaryCountdown; icon: string | null; now: number }) {
     const theme = useTheme();
-    const seconds = secondsLeft(countdown.deadline, now);
-    const urgent = seconds <= URGENT_SECONDS;
-    const color = urgent ? theme.palette.warning.main : theme.palette.primary.main;
+    const seconds = counterSecondsLeft(countdown, now);
+    const paused = countdown.status === 'paused';
+    const urgent = !paused && seconds <= URGENT_SECONDS;
+    const color = paused ? theme.palette.text.disabled : urgent ? theme.palette.warning.main : theme.palette.primary.main;
     const radius = (RING_SIZE - RING_STROKE) / 2;
     const circumference = 2 * Math.PI * radius;
-    const verb = countdown.action === 'minimize' ? 'minimizes' : 'closes';
+    const caption = counterCaption(countdown);
 
     return (
         <Box
             role="timer"
-            aria-label={`${countdown.name} ${verb} in ${countdownClock(seconds)}`}
-            sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}
+            aria-label={paused ? `${caption}, ${countdownClock(seconds)} left` : `${caption} ${countdownClock(seconds)}`}
+            sx={{ display: 'flex', alignItems: 'center', gap: 1.25, opacity: countdown.status && countdown.status !== 'running' ? 0.75 : 1, transition: 'opacity 300ms ease' }}
         >
             <Box sx={{ position: 'relative', width: RING_SIZE, height: RING_SIZE, flexShrink: 0 }}>
                 <svg width={RING_SIZE} height={RING_SIZE} style={{ position: 'absolute', inset: 0, transform: 'rotate(-90deg)' }} aria-hidden>
@@ -99,17 +101,26 @@ function CountdownRow({ countdown, icon, now }: { countdown: BoundaryCountdown; 
                 >
                     {icon ? null : countdown.name === 'Firefox' ? <LanguageRoundedIcon sx={{ fontSize: 16 }} /> : countdown.name.slice(0, 1)}
                 </Avatar>
+                {paused && (
+                    <Box aria-hidden sx={{
+                        position: 'absolute', right: -2, bottom: -2, width: 14, height: 14, borderRadius: '50%',
+                        bgcolor: 'background.default', border: 1, borderColor: 'divider',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'text.secondary',
+                    }}>
+                        <PauseRoundedIcon sx={{ fontSize: 11 }} />
+                    </Box>
+                )}
             </Box>
             <Box sx={{ minWidth: 0, lineHeight: 1 }}>
                 <Typography noWrap sx={{ fontSize: '0.72rem', color: 'text.secondary', maxWidth: 140, lineHeight: 1.3 }}>
-                    {countdown.name} {verb} in
+                    {caption}
                 </Typography>
                 <Typography sx={{
                     fontSize: '0.95rem',
                     fontWeight: 700,
                     fontVariantNumeric: 'tabular-nums',
                     lineHeight: 1.2,
-                    color: urgent ? 'warning.main' : 'text.primary',
+                    color: urgent ? 'warning.main' : paused ? 'text.secondary' : 'text.primary',
                     transition: 'color 300ms ease',
                 }}>
                     {countdownClock(seconds)}
@@ -120,13 +131,13 @@ function CountdownRow({ countdown, icon, now }: { countdown: BoundaryCountdown; 
 }
 
 /**
- * Apps and Firefox closing soon, stacked in Home's bottom-left corner straight on the page, the
- * soonest nearest the corner. Zero height and sticky, so it floats while scrolling and pushes
+ * Timed apps that are open (minimized or paused ones too) and Firefox, stacked in Home's bottom-left
+ * corner straight on the page, the least time left nearest the corner. Zero height and sticky, so it floats while scrolling and pushes
  * nothing; place it last in a page that is at least as tall as the view.
  */
 export function BoundaryCountdowns({ timeouts = desktopTimeouts }: { timeouts?: DesktopTimeouts }) {
     const { countdowns, apps } = useCountdowns(timeouts);
-    const now = useNow(countdowns.length > 0);
+    const now = useNow(countdowns.some(countdown => countdown.status !== 'paused'));
     if (countdowns.length === 0) return null;
 
     return (

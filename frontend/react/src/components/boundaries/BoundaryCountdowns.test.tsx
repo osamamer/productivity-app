@@ -53,4 +53,16 @@ describe('boundary countdowns in the corner of Home', () => {
         expect(screen.queryByText('Chat closes in')).not.toBeInTheDocument();
         expect(screen.getByText('Firefox closes in')).toBeInTheDocument();
     });
+
+    it('keeps a minimized app, saying so, and a paused one with its time held still', async () => {
+        const { timeouts } = fakeShell([
+            { ...counter('Music', 20), status: 'minimized' },
+            { key: 'chat', name: 'Chat', deadline: null, remainingMs: 7 * 60_000, totalSeconds: 1800, action: 'close', status: 'paused' },
+        ]);
+        render(<BoundaryCountdowns timeouts={timeouts} />);
+
+        expect(await screen.findByText('Music · minimized, closes in')).toBeInTheDocument();
+        expect(screen.getByText('Chat · paused while minimized')).toBeInTheDocument();
+        expect(screen.getByRole('timer', { name: 'Chat · paused while minimized, 7:00 left' })).toBeInTheDocument();
+    });
 });

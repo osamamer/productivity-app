@@ -6,6 +6,20 @@ export function secondsLeft(deadline: number, now: number): number {
     return Math.max(0, Math.ceil((deadline - now) / 1000));
 }
 
+/** Seconds a counter has left: held still while paused, counting down otherwise. */
+export function counterSecondsLeft(countdown: BoundaryCountdown, now: number): number {
+    if (countdown.status === 'paused' || countdown.deadline === null) return Math.max(0, Math.ceil((countdown.remainingMs ?? 0) / 1000));
+    return secondsLeft(countdown.deadline, now);
+}
+
+/** The line above the clock: what happens, and whether the app is minimized or paused. */
+export function counterCaption(countdown: BoundaryCountdown): string {
+    const verb = countdown.action === 'minimize' ? 'minimizes' : 'closes';
+    if (countdown.status === 'paused') return `${countdown.name} · paused while minimized`;
+    if (countdown.status === 'minimized') return `${countdown.name} · minimized, ${verb} in`;
+    return `${countdown.name} ${verb} in`;
+}
+
 /** `m:ss`, or `h:mm:ss` from an hour up. */
 export function countdownClock(seconds: number): string {
     const hours = Math.floor(seconds / 3600);

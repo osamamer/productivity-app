@@ -149,7 +149,7 @@ function fakeLauncher(root, paths, dailyLimitSeconds) {
 }
 
 function popupsStub() {
-    return { shown: [], show(key) { this.shown.push(key); }, close() {} };
+    return { shown: [], counters: new Map(), show(key, counter) { this.shown.push(key); this.counters.set(key, counter); }, close() {} };
 }
 
 test('an app with its daily time used up is closed, however it was started', async () => {
@@ -187,7 +187,9 @@ test('a running app with a daily limit has its time counted and keeps Claritard 
         await monitor.check();
         const { usedSeconds } = appUsageToday(paths, entry);
         assert.ok(usedSeconds >= 1 && usedSeconds < 3, `counted ${usedSeconds} s`);
-        assert.deepEqual(popups.shown, [], 'no "closes in" window while plenty of time is left');
+        const counter = popups.counters.get(`daily-${entryProgram(entry).identity}`);
+        assert.ok(counter, 'Home shows the time left while the app is open');
+        assert.equal(counter.announce, false, 'with no notification while plenty of time is left');
         assert.equal(child.exitCode, null);
     } finally {
         child.kill('SIGKILL');

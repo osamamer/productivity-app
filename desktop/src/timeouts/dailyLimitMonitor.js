@@ -86,7 +86,7 @@ class DailyLimitMonitor {
                 const counted = previous && sameSession(app.target, previous, processes) ? step : 0;
                 addDailyUsage(this.paths, 'apps', app.identity, counted, now);
                 const left = remainingSeconds(app.limitSeconds, (usage.apps[app.identity] ?? 0) + counted);
-                await this.enforce(app, processes, left, now, counting);
+                await this.enforce(app, processes, left, now, counting, showing);
             }
             const changed = running.size !== this.running.size || [...running].some(id => !this.running.has(id));
             this.running = running;
@@ -99,7 +99,7 @@ class DailyLimitMonitor {
         }
     }
 
-    async enforce(app, processes, left, now, counting) {
+    async enforce(app, processes, left, now, counting, showing) {
         const day = `${app.identity}:${localDate(now)}`;
         if (!this.warnings.has(day)) {
             this.warnings.set(day, new Warnings({
@@ -107,20 +107,24 @@ class DailyLimitMonitor {
             }));
         }
         if (left > 0) {
-            if (!counting || this.isTimed(app.identity)) {
+            // An auto-close timer shows its own counter, which runs out first.
+            if (this.isTimed(app.identity)) {
                 this.popups.close(`daily-${app.identity}`);
                 return;
             }
-            this.warnings.get(day).check(left);
-            if (left <= POPUP_SECONDS) {
-                this.popups.show(`daily-${app.identity}`, {
-                    name: app.name,
-                    deadline: now + left * 1000,
-                    totalSeconds: app.limitSeconds,
-                    appearance: this.appearance(),
-                    action: app.onTimeUp,
-                });
+            const counter = { name: app.name, totalSeconds: app.limitSeconds, appearance: this.appearance(), action: app.onTimeUp };
+            if (!counting) {
+                this.popups.show(`daily-${app.identity}`, { ...counter, remainingMs: left * 1000, status: 'paused' });
+                return;
             }
+            this.warnings.get(day).check(left);
+            this.popups.show(`daily-${app.identity}`, {
+                ...counter,
+                deadline: now + left * 1000,
+                status: showing === false ? 'minimized' : 'running',
+                // Home shows the counter all along; a notification only comes near the end.
+                announce: left <= POPUP_SECONDS,
+            });
             return;
         }
         this.popups.close(`daily-${app.identity}`);
