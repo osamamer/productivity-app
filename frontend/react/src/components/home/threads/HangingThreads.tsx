@@ -4,7 +4,7 @@ import { Box, ButtonBase, IconButton, Tooltip, Typography, useMediaQuery } from 
 import VisibilityOffRoundedIcon from '@mui/icons-material/VisibilityOffRounded';
 import { attentionStateDetails } from '../../mental-threads/mentalThreadPresentation';
 import { useOpenThreads } from '../attention/useOpenThreads';
-import { hangingThreads, naturalLength } from './hangingThreads';
+import { hangingThreads, naturalLength } from './threadLayout';
 import { homeThreadsHidden, setHomeThreadsHidden } from './homeThreadsVisibility';
 import { restingPath, useHangingRopes } from './useHangingRopes';
 

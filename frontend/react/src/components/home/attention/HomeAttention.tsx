@@ -18,7 +18,7 @@ import { isScheduledForHomeDay } from '../../../pages/home/homeTaskDates';
 import { tasksFadeBack } from '../../../pages/home/homeMotion';
 import { NudgeCardShell } from '../../nudges/NudgeCardShell';
 import { useNudgeAction } from '../../nudges/useNudgeAction';
-import { attentionQueue, AttentionItem, homeAttention } from './homeAttention';
+import { attentionQueue, AttentionItem, homeAttention } from './attentionModel';
 import { attentionText } from './attentionText';
 import { hiddenAttention, hideAttention } from './attentionDismissals';
 import { useOpenThreads } from './useOpenThreads';

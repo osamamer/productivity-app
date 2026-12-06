@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MentalThread } from '../../../types/MentalThread';
-import { hangingThreads, naturalLength, spreadLengths, threadWidth } from './hangingThreads';
+import { hangingThreads, naturalLength, spreadLengths, threadWidth } from './threadLayout';
 
 const thread = (id: string, load: number, extra: Partial<MentalThread> = {}): MentalThread => ({
     id, title: id, description: null, status: 'OPEN', attentionState: 'ACTING', desiredResolution: null,

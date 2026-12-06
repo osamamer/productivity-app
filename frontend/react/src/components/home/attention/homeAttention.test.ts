@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { makeTask } from '../../../test/fakeBackend';
 import type { MentalThread } from '../../../types/MentalThread';
 import { attentionText } from './attentionText';
-import { attentionQueue, type AttentionInput, homeAttention } from './homeAttention';
+import { attentionQueue, type AttentionInput, homeAttention } from './attentionModel';
 
 const TODAY = '2026-11-26';
 const NOW = new Date(`${TODAY}T10:00:00`);

@@ -1,5 +1,5 @@
 import { format, parseISO } from 'date-fns';
-import type { AttentionItem } from './homeAttention';
+import type { AttentionItem } from './attentionModel';
 
 export type AttentionText = { title: string; text?: string; why: string };
 
