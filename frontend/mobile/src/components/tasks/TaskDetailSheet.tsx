@@ -434,6 +434,17 @@ export function TaskDetailSheet({ task, onClose, onUpdated, onDeleted, onDeleted
     <ModalSheet
       visible={Boolean(task)}
       onClose={onClose}
+      headerAction={(
+        <SilentPressable
+          accessibilityRole="button"
+          accessibilityLabel="Delete task"
+          onPress={requestDelete}
+          disabled={deleting}
+          hitSlop={10}
+          style={[styles.deleteIcon, { borderColor: colors.danger, opacity: deleting ? 0.5 : 1 }]}>
+          <Ionicons name="trash-outline" size={18} color={colors.danger} />
+        </SilentPressable>
+      )}
       footer={<AppButton label="Save changes" loading={saving} onPress={() => void save()} />}>
       <View style={styles.taskNameRow}>
         <SilentPressable
@@ -532,9 +543,6 @@ export function TaskDetailSheet({ task, onClose, onUpdated, onDeleted, onDeleted
       <AppText variant="label">Priority</AppText>
           <ChoiceChips value={importance} onChange={handlePriorityChange} options={[...TASK_PRIORITY_OPTIONS]} fillSelected />
       {error && <AppText color="danger">{error}</AppText>}
-      <View style={styles.actions}>
-        <AppButton label="Delete" icon="trash-outline" variant="danger" onPress={requestDelete} disabled={deleting} style={styles.grow} />
-      </View>
       <AppPopup
         visible={priorityScopeOpen}
         showIcon={false}
@@ -593,8 +601,7 @@ export function TaskDetailSheet({ task, onClose, onUpdated, onDeleted, onDeleted
 }
 
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', gap: 10 },
-  grow: { flex: 1 },
+  deleteIcon: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   deleteChoices: { gap: 10 },
   deleteChoice: { width: '100%' },
   taskNameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },

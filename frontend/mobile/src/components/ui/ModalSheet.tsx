@@ -7,12 +7,14 @@ import { AppText } from './AppText';
 import { SilentPressable } from './SilentPressable';
 import { KeyboardAwareScrollView, KeyboardAwareView } from './KeyboardAwareScrollView';
 
-export function ModalSheet({ visible, onClose, onShow, title, children, footer }: PropsWithChildren<{
+export function ModalSheet({ visible, onClose, onShow, title, children, footer, headerAction }: PropsWithChildren<{
   visible: boolean;
   onClose: () => void;
   onShow?: () => void;
   title?: string;
   footer?: ReactNode;
+  /** Takes the place of Close in the top-right corner; the backdrop and back button still close. */
+  headerAction?: ReactNode;
 }>) {
   const { colors } = useAppTheme();
   return (
@@ -23,7 +25,7 @@ export function ModalSheet({ visible, onClose, onShow, title, children, footer }
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
           <View style={styles.heading}>
             {title ? <AppText variant="heading">{title}</AppText> : <View />}
-          <SilentPressable onPress={onClose} hitSlop={12}><AppText color="accent">Close</AppText></SilentPressable>
+            {headerAction ?? <SilentPressable onPress={onClose} hitSlop={12}><AppText color="accent">Close</AppText></SilentPressable>}
           </View>
           <KeyboardAwareScrollView
             avoidKeyboard={false}
