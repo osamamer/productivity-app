@@ -97,7 +97,7 @@ class TimeoutService {
             },
             windows: this.windows,
         };
-        this.appSessions = new AppSessionMonitor({ ...shared, windows: appWindows });
+        this.appSessions = new AppSessionMonitor({ ...shared, windows: appWindows, loadConfig: () => this.launchers.load() });
         this.browserSessions = new BrowserSessionMonitor(shared);
         this.dailyLimits = new DailyLimitMonitor({
             ...shared,

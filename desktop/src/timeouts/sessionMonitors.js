@@ -57,13 +57,14 @@ class Warnings {
  * available. Closing an app saves its remaining time for the next open.
  */
 class AppSessionMonitor {
-    constructor({ paths, popups, notify, appearance, onChange, windows = NO_WINDOW_CONTROL }) {
+    constructor({ paths, popups, notify, appearance, onChange, windows = NO_WINDOW_CONTROL, loadConfig = null }) {
         this.paths = paths;
         this.popups = popups;
         this.notify = notify;
         this.appearance = appearance;
         this.onChange = onChange;
         this.windows = windows;
+        this.loadConfig = loadConfig;
         this.active = new Map();
         this.holds = new Map();
     }
@@ -147,9 +148,16 @@ class AppSessionMonitor {
 
     /** Resumes saved budgets. Legacy systemd timers must not enforce a wall-clock deadline. */
     resume() {
+        const timed = this.timedIdentities();
         for (const session of listAppSessions(this.paths)) {
             const identity = session.identity ?? targetIdentity(session.target);
             if (this.active.has(identity)) continue;
+            // A launcher that now starts another program (or an auto-close turned off) leaves its old
+            // session behind; watching it would time a helper process as a second copy of the app.
+            if (timed && !timed.has(identity)) {
+                removeAppSession(this.paths, session.id);
+                continue;
+            }
             if (session.backstopUnit || session.remainingMs === undefined) {
                 cancelUnit(session.backstopUnit ?? `claritard-app-expire-${session.id}`);
                 delete session.backstopUnit;
@@ -159,6 +167,18 @@ class AppSessionMonitor {
                 continue;
             }
             void this.track(session);
+        }
+    }
+
+    /** The programs with an auto-close now, or null when the configuration cannot be read. */
+    timedIdentities() {
+        if (!this.loadConfig) return null;
+        try {
+            const apps = Object.values(this.loadConfig().apps ?? {});
+            return new Set(apps.filter(entry => entry.closeAfterSeconds).map(entry => entryProgram(entry).identity));
+        } catch (error) {
+            console.error('Could not read which apps have an auto-close:', error);
+            return null;
         }
     }
 

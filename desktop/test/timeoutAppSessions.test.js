@@ -171,6 +171,37 @@ test('a new monitor restores a closed app’s saved time without starting it', a
     }
 });
 
+test('a saved session for a program the launcher no longer starts is dropped instead of timed', () => {
+    const { paths, target, cleanup } = fakeApp();
+    const backup = path.join(paths.stateDir, 'music.desktop');
+    fs.mkdirSync(paths.stateDir, { recursive: true });
+    fs.writeFileSync(backup, `[Desktop Entry]\nType=Application\nName=Music\nExec=${target.executable}\n`);
+    const config = { apps: { 'music.desktop': { name: 'Music', backup, closeAfterSeconds: 60 } } };
+    const timing = new AppSessionMonitor({
+        paths, popups: { show() {}, close() {} }, notify() {}, appearance: () => null, onChange() {}, loadConfig: () => config,
+    });
+    const identity = targetIdentity(target);
+    const oldTarget = { executable: '/usr/bin/old-music-player' };
+    try {
+        saveAppSession(paths, {
+            id: 'old-music', identity: targetIdentity(oldTarget), name: 'Music', target: oldTarget,
+            processes: [], totalSeconds: 60, deadline: null, remainingMs: 25_000,
+        });
+        saveAppSession(paths, {
+            id: 'music', identity, name: 'Music', target, processes: [{ pid: 123, stamp: 'old' }],
+            totalSeconds: 60, deadline: null, remainingMs: 25_000,
+        });
+        timing.resume();
+
+        assert.equal(readAppSession(paths, 'old-music'), null, 'the old program’s session is gone');
+        assert.equal(timing.status(targetIdentity(oldTarget)), null);
+        assert.equal(timing.status(identity)?.state, 'closed', 'the current program’s saved time is kept');
+    } finally {
+        timing.forget(identity);
+        cleanup();
+    }
+});
+
 test('an auto-close session starts from what is left of the daily limit when that is shorter', () => {
     const { paths, target, cleanup } = fakeApp();
     try {

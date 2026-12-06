@@ -15,7 +15,7 @@ export function counterSecondsLeft(countdown: BoundaryCountdown, now: number): n
 /** The line above the clock: what happens, and whether the app is minimized or paused. */
 export function counterCaption(countdown: BoundaryCountdown): string {
     const verb = countdown.action === 'minimize' ? 'minimizes' : 'closes';
-    if (countdown.status === 'paused') return `${countdown.name} · paused while minimized`;
+    if (countdown.status === 'paused') return `${countdown.name} · paused`;
     if (countdown.status === 'minimized') return `${countdown.name} · minimized, ${verb} in`;
     return `${countdown.name} ${verb} in`;
 }

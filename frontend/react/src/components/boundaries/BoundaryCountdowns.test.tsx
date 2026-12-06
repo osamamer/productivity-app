@@ -62,7 +62,7 @@ describe('boundary countdowns in the corner of Home', () => {
         render(<BoundaryCountdowns timeouts={timeouts} />);
 
         expect(await screen.findByText('Music · minimized, closes in')).toBeInTheDocument();
-        expect(screen.getByText('Chat · paused while minimized')).toBeInTheDocument();
-        expect(screen.getByRole('timer', { name: 'Chat · paused while minimized, 7:00 left' })).toBeInTheDocument();
+        expect(screen.getByText('Chat · paused')).toBeInTheDocument();
+        expect(screen.getByRole('timer', { name: 'Chat paused while minimized, 7:00 left' })).toBeInTheDocument();
     });
 });

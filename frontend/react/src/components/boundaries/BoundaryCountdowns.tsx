@@ -69,7 +69,9 @@ function CountdownRow({ countdown, icon, now }: { countdown: BoundaryCountdown; 
     return (
         <Box
             role="timer"
-            aria-label={paused ? `${caption}, ${countdownClock(seconds)} left` : `${caption} ${countdownClock(seconds)}`}
+            aria-label={paused
+                ? `${countdown.name} paused while minimized, ${countdownClock(seconds)} left`
+                : `${caption} ${countdownClock(seconds)}`}
             sx={{ display: 'flex', alignItems: 'center', gap: 1.25, opacity: countdown.status && countdown.status !== 'running' ? 0.75 : 1, transition: 'opacity 300ms ease' }}
         >
             <Box sx={{ position: 'relative', width: RING_SIZE, height: RING_SIZE, flexShrink: 0 }}>
@@ -111,8 +113,9 @@ function CountdownRow({ countdown, icon, now }: { countdown: BoundaryCountdown; 
                     </Box>
                 )}
             </Box>
-            <Box sx={{ minWidth: 0, lineHeight: 1 }}>
-                <Typography noWrap sx={{ fontSize: '0.72rem', color: 'text.secondary', maxWidth: 140, lineHeight: 1.3 }}>
+            {/* Left-aligned, so every app's clock starts at the same place after its ring. */}
+            <Box sx={{ minWidth: 0, lineHeight: 1, textAlign: 'left' }}>
+                <Typography noWrap sx={{ fontSize: '0.72rem', color: 'text.secondary', maxWidth: 180, lineHeight: 1.3 }}>
                     {caption}
                 </Typography>
                 <Typography sx={{
