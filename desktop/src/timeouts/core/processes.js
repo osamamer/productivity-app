@@ -31,6 +31,39 @@ function flatpakInstances(appId) {
     return found;
 }
 
+function parentPid(pid) {
+    try {
+        const fields = fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(')').pop().trim().split(/\s+/);
+        return Number(fields[1]) || null;
+    } catch {
+        return null;
+    }
+}
+
+const isHelperProcess = argv => argv.slice(1).some(word => word.startsWith('--type='));
+const MAX_HELPER_DEPTH = 6;
+
+/**
+ * The `--profile` a process runs under. Chromium and Electron helpers (`--type=renderer`,
+ * `--type=zygote`, …) never repeat the browser's arguments, so they take the profile of the
+ * nearest ancestor that is not a helper: without this, a light profile's helpers looked like
+ * the default app's and closing the default app killed them.
+ */
+function processProfile(pid, info) {
+    let argv = info.argv;
+    let current = pid;
+    for (let depth = 0; depth < MAX_HELPER_DEPTH && isHelperProcess(argv); depth += 1) {
+        current = parentPid(current);
+        if (!current) break;
+        try {
+            argv = readProcess(current).argv;
+        } catch {
+            break;
+        }
+    }
+    return profileArgument(argv.slice(1));
+}
+
 function readProcess(pid) {
     const argv = fs.readFileSync(`/proc/${pid}/cmdline`).toString('utf8').split('\0');
     let executable = '';
@@ -46,7 +79,8 @@ function readProcess(pid) {
  * The current user's processes running `target`: `{ flatpak }` matches a Flatpak app's
  * instances, `{ executable, script? }` matches a native binary or an interpreter running a script.
  * A native process only matches when its `--profile` argument equals `target.profile` (none
- * matches none), so closing an app's default profile never ends one of its light profiles.
+ * matches none), so closing an app's default profile never ends one of its light profiles;
+ * Chromium helper processes count under their browser process's profile.
  * `anyProfile: true` turns that off, for Firefox timers that must close every profile.
  *
  * Limitation: Flatpak instances are matched by app ID alone, ignoring profiles.
@@ -70,7 +104,7 @@ function runningProcesses(target) {
         // Executable scripts appear as an argument to their interpreter.
         if (!same && isFile(target.executable)) same = info.argv.slice(0, 2).includes(target.executable);
         if (!same || (target.script && !info.argv.slice(1, 3).includes(target.script))) continue;
-        if (!target.anyProfile && profileArgument(info.argv.slice(1)) !== (target.profile ?? null)) continue;
+        if (!target.anyProfile && processProfile(pid, info) !== (target.profile ?? null)) continue;
         found.push({ pid, stamp });
     }
     return found;

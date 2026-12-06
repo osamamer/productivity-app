@@ -121,6 +121,37 @@ test('processes of one profile are never counted as another profile or the defau
     assert.deepEqual(pids({ executable: node, script, profile: 'focus' }), []);
 });
 
+test('helper processes of a light profile belong to that profile, not to the default app', async t => {
+    // Electron renderers and zygotes carry --type=… but not the browser's --profile.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'claritard-profiles-'));
+    const script = path.join(dir, 'player.js');
+    fs.writeFileSync(script, [
+        "const { spawn } = require('node:child_process');",
+        "if (!process.argv.includes('--type=renderer')) {",
+        "    const helper = spawn(process.execPath, [__filename, '--type=renderer'], { stdio: 'ignore' });",
+        "    process.on('SIGTERM', () => { helper.kill(); process.exit(); });",
+        '}',
+        'setTimeout(() => {}, 30000);',
+    ].join('\n'));
+    const calm = spawn(process.execPath, [script, '--profile', 'calm'], { stdio: 'ignore' });
+    const full = spawn(process.execPath, [script], { stdio: 'ignore' });
+    t.after(() => {
+        calm.kill();
+        full.kill();
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
+    await new Promise(resolve => setTimeout(resolve, 400));
+
+    const node = fs.realpathSync(process.execPath);
+    const calmPids = runningProcesses({ executable: node, script, profile: 'calm' }).map(proc => proc.pid);
+    const fullPids = runningProcesses({ executable: node, script }).map(proc => proc.pid);
+    assert.equal(calmPids.length, 2);
+    assert.ok(calmPids.includes(calm.pid));
+    assert.equal(fullPids.length, 2);
+    assert.ok(fullPids.includes(full.pid));
+    assert.ok(!fullPids.some(pid => calmPids.includes(pid)));
+});
+
 test('an ended Firefox timer closes Firefox started with any --profile', async t => {
     const { expireBrowser } = require('../src/timeouts/core/browserSession');
     const { timeoutPaths } = require('../src/timeouts/core/paths');
