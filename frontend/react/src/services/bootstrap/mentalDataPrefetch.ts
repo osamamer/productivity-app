@@ -4,6 +4,7 @@ import { meditationService } from '../api/meditationService';
 import { statService } from '../api/statService';
 import { sideNavSnapshotCache } from '../cache/sideNavSnapshotCache';
 import { getAuthCacheScope } from '../utils/authHeaders';
+import { isCurrentMentalState } from '../../../../shared/mentalStateWindow.ts';
 
 function localDate(date: Date): string {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -31,8 +32,7 @@ export function warmMentalData(): void {
         mentalStateService.getHistory(40).then(history => {
             if (scope !== getAuthCacheScope() || mentalStateService.getCachedHistory(40) !== history) return;
             const latest = history[0];
-            const age = latest ? Date.now() - Date.parse(latest.recordedAt) : Number.POSITIVE_INFINITY;
-            sideNavSnapshotCache.updateMentalState(age >= 0 && age <= 60 * 60 * 1000 ? latest.state : null);
+            sideNavSnapshotCache.updateMentalState(isCurrentMentalState(latest?.recordedAt) ? latest.state : null);
         }),
         warmMeditationStats(),
     ];

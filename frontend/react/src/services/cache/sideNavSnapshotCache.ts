@@ -3,6 +3,7 @@ import { taskService } from '../api/taskService';
 import { CachedResource } from './ttlCache';
 import { getAuthCacheScope } from '../utils/authHeaders';
 import { subscribeToResourceInvalidation } from './resourceInvalidation';
+import { isCurrentMentalState } from '../../../../shared/mentalStateWindow.ts';
 
 export interface TodaySnapshot {
     openTaskCount: number | null;
@@ -11,7 +12,6 @@ export interface TodaySnapshot {
 }
 
 const SNAPSHOT_TTL_MS = 24 * 60 * 60 * 1000;
-const MENTAL_STATE_FRESHNESS_WINDOW_MS = 60 * 60 * 1000;
 const snapshotCache = new CachedResource<TodaySnapshot>({ ttlMs: SNAPSHOT_TTL_MS, maxEntries: 4 });
 const snapshotListeners = new Set<(snapshot: TodaySnapshot) => void>();
 let refreshRequest: Promise<TodaySnapshot> | null = null;
@@ -28,13 +28,6 @@ function cacheKey(): string {
     return `${getAuthCacheScope()}:side-nav:${getLocalDateKey()}`;
 }
 
-function isFreshMentalState(recordedAt: string, now = Date.now()): boolean {
-    const recordedAtMs = Date.parse(recordedAt);
-    const ageMs = now - recordedAtMs;
-    return Number.isFinite(recordedAtMs)
-        && ageMs >= 0
-        && ageMs <= MENTAL_STATE_FRESHNESS_WINDOW_MS;
-}
 
 async function loadSnapshot(): Promise<TodaySnapshot> {
     const [tasksResult, pomodoroResult, mentalStateResult] = await Promise.allSettled([
@@ -73,7 +66,7 @@ async function loadSnapshot(): Promise<TodaySnapshot> {
         openTaskCount: tasks?.filter(task => !task.completed && !task.skipped).length ?? null,
         focusSeconds: focusSummary?.totalFocusSeconds ?? null,
         mentalState: latestMentalCheckIn
-            && isFreshMentalState(latestMentalCheckIn.recordedAt)
+            && isCurrentMentalState(latestMentalCheckIn.recordedAt)
             ? latestMentalCheckIn.state
             : null,
     };
@@ -86,7 +79,7 @@ export const sideNavSnapshotCache = {
         const history = mentalStateService.getCachedHistory(40);
         if (!history) return snapshot;
         const latest = history[0];
-        const mentalState = latest && isFreshMentalState(latest.recordedAt) ? latest.state : null;
+        const mentalState = latest && isCurrentMentalState(latest.recordedAt) ? latest.state : null;
         return mentalState === snapshot.mentalState ? snapshot : { ...snapshot, mentalState };
     },
 

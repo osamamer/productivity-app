@@ -14,14 +14,10 @@ import { sideNavSnapshotCache } from '../services/cache/sideNavSnapshotCache';
 import { MentalStateCheckIn } from '../types/MentalState';
 import { useAppRefresh } from '../hooks/useAppRefresh';
 import { keepUnchanged } from '../services/utils/keepUnchanged';
-
-const CURRENT_STATE_WINDOW_MS = 60 * 60 * 1000;
+import { isCurrentMentalState } from '../../../shared/mentalStateWindow.ts';
 
 function isCurrentCheckIn(checkIn: MentalStateCheckIn | null, now: number): boolean {
-    if (!checkIn) return false;
-
-    const recordedAt = Date.parse(checkIn.recordedAt);
-    return Number.isFinite(recordedAt) && now - recordedAt <= CURRENT_STATE_WINDOW_MS;
+    return isCurrentMentalState(checkIn?.recordedAt, now);
 }
 
 export function MentalStatePage() {

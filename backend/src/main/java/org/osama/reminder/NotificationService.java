@@ -39,7 +39,8 @@ public class NotificationService {
     private static final int PUSH_BATCH_SIZE = 100;
     private static final long CHECKUP_REPEAT_MINUTES = 30;
     private static final long CHECKUP_DELIVERY_WINDOW_MINUTES = 30;
-    private static final long CURRENT_MENTAL_STATE_WINDOW_MINUTES = 60;
+    // Must match CURRENT_MENTAL_STATE_WINDOW_MS in frontend/shared/mentalStateWindow.ts.
+    private static final long CURRENT_MENTAL_STATE_WINDOW_MINUTES = 120;
     // Kept short so a computer opened the next morning does not ask about last night.
     private static final Duration EVENING_DELIVERY_WINDOW = Duration.ofMinutes(60);
     private static final Duration CALENDAR_REMINDER_DELIVERY_GRACE = Duration.ofMinutes(1);

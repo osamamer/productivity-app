@@ -39,6 +39,7 @@ import { useTaskWorkspace } from '@/providers/TaskWorkspaceProvider';
 import { useAppTheme } from '@/providers/ThemeProvider';
 import { api, TASK_PAGE_BATCH_SIZE } from '@/services/api';
 import { MENTAL_STATE_GOAL_LABELS, type Calendar, type CalendarEvent, type Day, type MentalStateGoal, type Task, type TaskGroup } from '@/types/models';
+import { isCurrentMentalState } from '../../../../shared/mentalStateWindow';
 
 interface TodayData { day: Day }
 
@@ -71,26 +72,18 @@ interface DragTarget {
 const taskItemKey = (taskId: string): DragItemKey => `task:${taskId}`;
 const groupItemKey = (groupId: string): DragItemKey => `group:${groupId}`;
 const TASK_LIST_GAP = 10;
-const MENTAL_STATE_FRESHNESS_WINDOW_MS = 60 * 60 * 1000;
 
 interface TodaySnapshot {
   mentalState: string | null;
   mentalStateGoal: MentalStateGoal | null;
 }
 
-function isFreshMentalState(recordedAt: string, now = Date.now()): boolean {
-  const recordedAtMs = Date.parse(recordedAt);
-  const ageMs = now - recordedAtMs;
-  return Number.isFinite(recordedAtMs)
-    && ageMs >= 0
-    && ageMs <= MENTAL_STATE_FRESHNESS_WINDOW_MS;
-}
 
 async function loadTodaySnapshot(): Promise<TodaySnapshot> {
   try {
     const mentalCheckIns = await api.mentalState.history(1);
     const latestMentalCheckIn = mentalCheckIns[0];
-    const currentCheckIn = latestMentalCheckIn && isFreshMentalState(latestMentalCheckIn.recordedAt)
+    const currentCheckIn = latestMentalCheckIn && isCurrentMentalState(latestMentalCheckIn.recordedAt)
       ? latestMentalCheckIn
       : null;
     return {

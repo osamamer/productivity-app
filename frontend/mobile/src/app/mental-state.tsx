@@ -16,6 +16,7 @@ import { reportError } from '@/lib/errors';
 import { useAppTheme } from '@/providers/ThemeProvider';
 import { api } from '@/services/api';
 import { MENTAL_STATE_GOAL_LABELS, type MentalStateCheckIn, type MentalStateGoal, type MentalStateSignals } from '@/types/models';
+import { isCurrentMentalState } from '../../../shared/mentalStateWindow';
 
 const goals: MentalStateGoal[] = ['LABOR', 'LEISURE', 'RECOVERY'];
 
@@ -44,13 +45,8 @@ const signalGroups: { label: string; signals: { key: keyof MentalStateSignals; l
 ];
 
 const RECENT_CHECK_IN_LIMIT = 5;
-const CURRENT_STATE_WINDOW_MS = 60 * 60 * 1000;
-
 function isRecentCheckIn(checkIn: MentalStateCheckIn | null, now: number): boolean {
-  if (!checkIn) return false;
-
-  const recordedAt = Date.parse(checkIn.recordedAt);
-  return Number.isFinite(recordedAt) && now - recordedAt <= CURRENT_STATE_WINDOW_MS;
+  return isCurrentMentalState(checkIn?.recordedAt, now);
 }
 
 function formatCheckInDateTime(recordedAt: string): string {
