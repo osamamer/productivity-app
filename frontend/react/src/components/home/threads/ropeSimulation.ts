@@ -93,6 +93,33 @@ export function stepRope(rope: Rope, dt: number, forces: StepForces): void {
     }
 }
 
+/**
+ * Moves the rope's anchor by (`dx`, `dy`) while its free points keep their place for a moment,
+ * so the string swings after the page around it moves (the side drawer opening, for one).
+ * The shift is capped, so a big jump reads as a sway, not a whip.
+ */
+export function shiftAnchor(rope: Rope, dx: number, dy: number): void {
+    const cap = (value: number) => Math.max(-MAX_JOLT, Math.min(MAX_JOLT, value));
+    const sx = cap(dx);
+    const sy = cap(dy) * 0.5;
+    for (let i = 1; i < rope.points.length; i++) {
+        const point = rope.points[i];
+        point.x -= sx;
+        point.px -= sx;
+        point.y -= sy;
+        point.py -= sy;
+    }
+}
+
+/** Gives a rope a small sideways swing, as when the page it hangs in first appears. */
+export function nudgeRope(rope: Rope, strength: number): void {
+    for (let i = 1; i < rope.points.length; i++) {
+        rope.points[i].px -= strength * (i / (rope.points.length - 1));
+    }
+}
+
+const MAX_JOLT = 40;
+
 function push(point: RopePoint, pointer: NonNullable<StepForces['pointer']>, dt: number) {
     const distance = Math.hypot(point.x - pointer.x, point.y - pointer.y);
     if (distance > POINTER_RADIUS) return;

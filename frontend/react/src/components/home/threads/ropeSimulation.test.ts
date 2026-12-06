@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRope, ropePath, stepRope } from './ropeSimulation';
+import { createRope, nudgeRope, ropePath, shiftAnchor, stepRope } from './ropeSimulation';
 
 const run = (rope: ReturnType<typeof createRope>, seconds: number, wind = 0) => {
     for (let t = 0; t < seconds; t += 1 / 60) stepRope(rope, 1 / 60, { time: t, wind });
@@ -38,6 +38,22 @@ describe('a hanging string', () => {
         run(light, 1.5, 400);
         run(heavy, 1.5, 400);
         expect(Math.abs(end(heavy).x - 50)).toBeLessThan(Math.abs(end(light).x - 50));
+    });
+
+    it('lags behind and swings when the page it hangs in moves, then settles', () => {
+        const rope = createRope(50, 0, 120, 0);
+        shiftAnchor(rope, 30, 0);
+        run(rope, 0.1);
+        expect(end(rope).x).toBeLessThan(45);
+        run(rope, 6);
+        expect(end(rope).x).toBeCloseTo(50, 0);
+    });
+
+    it('swings a little when it first appears', () => {
+        const rope = createRope(50, 0, 120, 0);
+        nudgeRope(rope, 1.6);
+        run(rope, 0.2);
+        expect(Math.abs(end(rope).x - 50)).toBeGreaterThan(1);
     });
 
     it('is pushed aside by a pointer moving through it', () => {

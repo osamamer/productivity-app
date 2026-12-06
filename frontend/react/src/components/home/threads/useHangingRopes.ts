@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { createRope, ropePath, stepRope, type Rope } from './ropeSimulation';
+import { createRope, nudgeRope, ropePath, shiftAnchor, stepRope, type Rope } from './ropeSimulation';
 
 export type RopeSpec = { id: string; x: number; length: number; phase: number; heaviness: number };
 
@@ -13,11 +13,16 @@ export type RopeElements = {
 const STEP = 1 / 60;
 const WIND = 45;
 const ANCHOR_Y = -8;
+// A string first appears a little short and swinging, so it settles in as the page opens.
+const ARRIVAL_SHORTFALL = 0.88;
+const ARRIVAL_SWING = 1.6;
 
 /**
  * Runs the strings and draws them straight into their elements every frame; nothing goes through React
  * state, which would re-render Home sixty times a second. `reeled` pulls every string up to `stub`.
- * The pointer pushes strings only while it is over `area`. Frames stop while the window is hidden.
+ * The pointer pushes strings only while it is over `area`. When `area` moves on screen (the side
+ * drawer opening or closing shifts the page) the strings swing with the move. Frames stop while the
+ * window is hidden.
  */
 export function useHangingRopes(specs: RopeSpec[], reeled: boolean, stub: number, still: boolean, area: React.RefObject<HTMLElement | null>) {
     const ropes = useRef(new Map<string, Rope>());
@@ -32,6 +37,7 @@ export function useHangingRopes(specs: RopeSpec[], reeled: boolean, stub: number
         let carry = 0;
         let time = 0;
         let pointer: { x: number; y: number; vx: number; vy: number; at: number } | null = null;
+        let lastBox: { left: number; top: number } | null = null;
 
         const onPointerMove = (event: PointerEvent) => {
             const box = area.current?.getBoundingClientRect();
@@ -52,13 +58,23 @@ export function useHangingRopes(specs: RopeSpec[], reeled: boolean, stub: number
             last = now;
             // The pointer counts only while it is moving.
             const push = !calm && pointer && now - pointer.at < 60 ? pointer : null;
+            const box = area.current?.getBoundingClientRect();
+            const moved = box && lastBox && !calm
+                ? { dx: box.left - lastBox.left, dy: box.top - lastBox.top }
+                : null;
+            if (box) lastBox = { left: box.left, top: box.top };
+            if (moved && (moved.dx || moved.dy)) {
+                for (const rope of ropes.current.values()) shiftAnchor(rope, moved.dx, moved.dy);
+            }
             while (carry >= STEP) {
                 carry -= STEP;
                 time += STEP;
                 for (const spec of current) {
                     let rope = ropes.current.get(spec.id);
                     if (!rope) {
-                        rope = createRope(spec.x, ANCHOR_Y, up ? stubLength : spec.length, spec.phase, spec.heaviness);
+                        const arriving = !up && !calm;
+                        rope = createRope(spec.x, ANCHOR_Y, up ? stubLength : spec.length * (arriving ? ARRIVAL_SHORTFALL : 1), spec.phase, spec.heaviness);
+                        if (arriving) nudgeRope(rope, ARRIVAL_SWING * Math.sign(Math.sin(spec.phase * 3) || 1));
                         ropes.current.set(spec.id, rope);
                     }
                     rope.anchorX = spec.x;

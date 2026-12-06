@@ -20,12 +20,14 @@ const PAGE_PADDING = 16;
  * The open mental threads taking the most space, hanging as strings from the top of Home on the left:
  * coloured by their attention state, as thick as the load they carry. They sway in a soft breeze and
  * the pointer brushes them aside. Clicking one opens it. Hiding reels them up into the top edge,
- * leaving short stubs that let them drop again. Shown only where the page has room beside the tasks.
+ * leaving short stubs that let them drop again. During a focus session (`focusing`) they reel up by
+ * themselves and drop again after. Shown only where the page has room beside the tasks.
  */
-export function HangingThreads() {
+export function HangingThreads({ focusing = false }: { focusing?: boolean }) {
     const navigate = useNavigate();
     const threads = useOpenThreads();
-    const [hidden, setHidden] = useState(homeThreadsHidden);
+    const [hiddenByChoice, setHidden] = useState(homeThreadsHidden);
+    const hidden = hiddenByChoice || focusing;
     const still = useMediaQuery('(prefers-reduced-motion: reduce)');
     const area = useRef<HTMLDivElement>(null);
     const hung = hangingThreads(threads);
@@ -118,7 +120,7 @@ export function HangingThreads() {
                     </Tooltip>
                 );
             })}
-            {hidden ? (
+            {focusing ? null : hidden ? (
                 <ButtonBase
                     aria-label="Show threads"
                     onClick={() => toggle(false)}

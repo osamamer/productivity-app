@@ -52,6 +52,7 @@ import { wasLate } from '../components/evening/eveningClock';
 import { MorningPick } from '../components/nudges/MorningPick';
 import { HomeAttention } from '../components/home/attention/HomeAttention';
 import { NudgeCard } from '../components/nudges/NudgeCard';
+import { CardExit } from '../components/home/CardExit';
 import { useNudges } from '../hooks/useNudges';
 import { useEvening } from '../hooks/useEvening';
 import { homeGreeting } from './home/homeGreeting';
@@ -3407,7 +3408,7 @@ function LaborHome({ modeSwitch, notice, eveningStarted = false }: {
                 onDragOverCapture={keepDragTargetInView}
             >
                 {modeSwitch}
-                <HangingThreads />
+                <HangingThreads focusing={Boolean(restoredPomodoro)} />
                 <Box className={HOME_MODE_CONTENT_CLASS} sx={{ maxWidth: 500, width: '100%', mx: 'auto', pt: 10, pb: 8, px: 2 }}>
                     <Typography
                         variant="h4"
@@ -4094,15 +4095,14 @@ function HomeContent() {
     const attentionWaits = !nudges || phase !== 'day' || Boolean(followUp) || askingMorning || openNudge;
     const notice = (
         <>
-            {preference?.enabled && evening?.answer && <AnsweredNotice answer={evening.answer} />}
-            {followUp && <MorningFollowUp date={date} previous={previous} />}
-            {nudges?.preference.enabled && !eveningStarted && (
-                <>
-                    {(nudges.morning || new Date().getHours() < MORNING_ENDS_HOUR) && <MorningPick state={nudges} />}
-                    <NudgeCard state={nudges} />
-                </>
-            )}
-            <HomeAttention waiting={attentionWaits} nudges={nudges} />
+            <CardExit>{preference?.enabled && evening?.answer && <AnsweredNotice answer={evening.answer} />}</CardExit>
+            <CardExit>{followUp && <MorningFollowUp date={date} previous={previous} />}</CardExit>
+            <CardExit>
+                {nudges?.preference.enabled && !eveningStarted
+                    && (nudges.morning || new Date().getHours() < MORNING_ENDS_HOUR) && <MorningPick state={nudges} />}
+            </CardExit>
+            <CardExit>{nudges?.preference.enabled && !eveningStarted && <NudgeCard state={nudges} />}</CardExit>
+            <CardExit><HomeAttention waiting={attentionWaits} nudges={nudges} /></CardExit>
         </>
     );
     return <Box sx={homeModeEntranceSx(entrance)}><LaborHome modeSwitch={modeSwitch} notice={notice} eveningStarted={eveningStarted} /></Box>;
