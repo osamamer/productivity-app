@@ -16,9 +16,10 @@ import java.util.Locale
  *
  * What counts as an "open": unlocking the app - coming to the foreground while it is locked
  * (after the rule's delay, if it has one). Once unlocked, leaving and coming back as often as you
- * like costs nothing more. With a time per open ([AppRule.sessionMin]) the open lasts that long on
- * the clock from the unlock, whatever happens meanwhile (closing the app, the screen locking while
- * music plays), so reopening within it costs no open and no countdown. Without one, the app locks
+ * like costs nothing more. With a time per open ([AppRule.sessionMin]) the open lasts until that
+ * much time was spent in front, through screen locks, so reopening within it costs no open and no
+ * countdown; with [AppRule.countBackground] it runs on the clock from the unlock instead, whatever
+ * happens meanwhile (closing the app, the screen locking while music plays). Without one, the app locks
  * again when the phone's screen locks or turns off ([relockAll]). Either way it also locks when it
  * is kicked out ([endSession]).
  *
@@ -121,13 +122,20 @@ object UsageTracker {
     }
 
     /** Time left in the current open, or Long.MAX_VALUE when opens have no time limit. */
-    private fun sessionLeftMs(u: AppUsage, rule: AppRule, now: Long): Long =
-        if (rule.sessionMin == 0) Long.MAX_VALUE else rule.sessionMin * 60_000L - (now - u.sessionStartedAt)
+    private fun sessionLeftMs(u: AppUsage, rule: AppRule, now: Long): Long = when {
+        rule.sessionMin == 0 -> Long.MAX_VALUE
+        rule.countBackground -> rule.sessionMin * 60_000L - (now - u.sessionStartedAt)
+        else -> rule.sessionMin * 60_000L - u.sessionUsedMs
+    }
+
+    /** Time spent in the current open as its limit counts it. */
+    private fun sessionSpentMs(u: AppUsage, rule: AppRule, now: Long): Long =
+        if (rule.sessionMin > 0 && rule.countBackground) now - u.sessionStartedAt else u.sessionUsedMs
 
     /** When an app's time runs out, and the whole limit that time is part of. */
     data class Countdown(val deadline: Long, val totalMs: Long)
 
-    /** Wall-clock deadlines keep counting in the background; daily budgets count only in front. */
+    /** Opens that count background time keep counting there; everything else counts only in front. */
     @Synchronized
     fun countdowns(context: Context, now: Long, foreground: String?, rules: Map<String, AppRule>): Map<String, Countdown> {
         ensureLoaded(context, now)
@@ -136,6 +144,7 @@ object UsageTracker {
             for ((pkg, usage) in apps) {
                 val rule = rules[pkg] ?: continue
                 if (!usage.sessionActive || !rule.limitsInForceAt(calendar)) continue
+                if (pkg != foreground && !rule.countBackground) continue
                 val dailyLeft = if (pkg == foreground && rule.dailyLimitMin > 0)
                     rule.dailyLimitMin * 60_000L - usage.usedMs else Long.MAX_VALUE
                 val sessionLeft = sessionLeftMs(usage, rule, now)
@@ -323,7 +332,7 @@ object UsageTracker {
         SessionExpiryScheduler.scheduleNext(context, nextTimedSessionExpiry(context, now, BoundariesPrefs.getRules(context)))
     }
 
-    /** Timed opens expire on the wall clock, including while the screen is locked or another app is in front. */
+    /** Opens counting background time expire on the clock, including while the screen is locked or another app is in front. */
     @Synchronized
     fun expireTimedSessions(context: Context, now: Long, rules: Map<String, AppRule>): List<String> {
         ensureLoaded(context, now)
@@ -351,14 +360,16 @@ object UsageTracker {
     fun nextTimedSessionExpiry(context: Context, now: Long, rules: Map<String, AppRule>): Long? {
         ensureLoaded(context, now)
         return apps.mapNotNull { (pkg, usage) ->
-            val minutes = rules[pkg]?.sessionMin ?: 0
-            if (usage.sessionActive && minutes > 0) usage.sessionStartedAt + minutes * 60_000L else null
+            val rule = rules[pkg]
+            val minutes = rule?.sessionMin ?: 0
+            // Opens counted only in front cannot run out in the background.
+            if (usage.sessionActive && minutes > 0 && rule?.countBackground == true) usage.sessionStartedAt + minutes * 60_000L else null
         }.minOrNull()
     }
 
     /**
      * Today's usage as JSON for the UI: {pkg: {usedMs, opens, sessionUsedMs, sessionActive}}.
-     * For a timed open, sessionUsedMs is the time since it was unlocked.
+     * For an open counting background time, sessionUsedMs is the time since it was unlocked.
      */
     @Synchronized
     fun todayJson(context: Context): String {
@@ -369,7 +380,7 @@ object UsageTracker {
         for ((pkg, u) in apps) {
             val rule = rules[pkg]
             val live = if (rule != null) isUnlocked(u, rule, now) else u.sessionActive
-            val usedMs = if (rule != null && rule.sessionMin > 0) now - u.sessionStartedAt else u.sessionUsedMs
+            val usedMs = if (rule != null) sessionSpentMs(u, rule, now) else u.sessionUsedMs
             o.put(pkg, JSONObject()
                 .put("usedMs", u.usedMs)
                 .put("opens", u.opens)

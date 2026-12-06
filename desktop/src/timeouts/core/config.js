@@ -69,6 +69,8 @@ function appSettings(input) {
         dailyLimitSeconds: dailyLimit(input),
         autoOpen: input?.autoOpen !== false,
         message: typeof input?.message === 'string' ? input.message.slice(0, 300) : DEFAULT_MESSAGE,
+        // Off: auto-close and daily limits pause while every window of the app is minimized or hidden.
+        countMinimized: input?.countMinimized === true,
         onTimeUp: timeUpAction(input?.onTimeUp),
     };
 }

@@ -18,8 +18,10 @@ export interface AppRule {
   dailyLimitMin: number;
   /** 0 = unlimited */
   maxOpens: number;
-  /** minutes each open lasts on the clock from the unlock, through screen locks, before the app is force-quit; 0 = no per-open cap */
+  /** minutes of use each open allows, through screen locks, before the app is force-quit; 0 = no per-open cap */
   sessionMin: number;
+  /** the time per open also counts while the app is in the background (on the clock from the unlock); absent = only in front */
+  countBackground?: boolean;
   /** seconds of countdown before a locked app unlocks; 0 = none */
   delaySeconds: number;
   /** unlock when the countdown ends; false = the user taps Open */
@@ -51,6 +53,7 @@ export function emptyRule(pkg: string): AppRule {
     dailyLimitMin: 0,
     maxOpens: 0,
     sessionMin: 0,
+    countBackground: false,
     delaySeconds: 0,
     delayAutoOpen: true,
     delayMessage: '',
@@ -100,6 +103,7 @@ export function isLooser(prev: AppRule | undefined, next: AppRule | null): boole
     (lim(next.dailyLimitMin) > lim(prev.dailyLimitMin) ||
       lim(next.maxOpens) > lim(prev.maxOpens) ||
       lim(next.sessionMin) > lim(prev.sessionMin) ||
+      (prev.sessionMin > 0 && Boolean(prev.countBackground) && !next.countBackground) ||
       next.delaySeconds < prev.delaySeconds ||
       (prev.delaySeconds > 0 && next.delayAutoOpen && !prev.delayAutoOpen));
   for (let day = 0; day < 7; day++) {

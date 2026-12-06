@@ -80,7 +80,7 @@ class DailyLimitMonitor {
                 }
                 running.add(app.identity);
                 const showing = this.windows.isShowing(app.target, processes);
-                const counting = countsNow(showing);
+                const counting = countsNow(showing, app.countMinimized);
                 if (counting) visibleProcesses.set(app.identity, processes);
                 const previous = this.counting.get(app.identity);
                 const counted = previous && sameSession(app.target, previous, processes) ? step : 0;

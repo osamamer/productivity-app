@@ -101,6 +101,7 @@ test('launchers of one program share the most demanding rule', () => {
         const [app] = limitedApps(config);
         assert.equal(app.limitSeconds, 600);
         assert.equal(app.onTimeUp, 'close', 'one alias closing is enough');
+        assert.equal(app.countMinimized, true, 'one alias counting minimized time is enough');
     } finally {
         cleanup();
     }
@@ -133,6 +134,12 @@ test('timers run for visible windows and fall back to process tracking when wind
     assert.equal(countsNow(true), true);
     assert.equal(countsNow(false), false, 'minimized or hidden to the tray');
     assert.equal(countsNow(null), true, 'no window list on this desktop');
+    assert.equal(countsNow(false, true), true, 'a rule counting minimized time keeps counting');
+});
+
+test('minimized time is left out unless an app is set to count it', () => {
+    assert.equal(appSettings({ delaySeconds: 5 }).countMinimized, false);
+    assert.equal(appSettings({ delaySeconds: 5, countMinimized: true }).countMinimized, true);
 });
 
 test('notification countdowns announce each deadline once, and again when it moves', () => {
@@ -175,8 +182,8 @@ test('Home counters list what shows now, soonest first, and report only real cha
 
 // ---- Daily limits ----
 
-test('daily limits stay frozen while minimized even for old rules that opted in', async () => {
-    const { paths, entry, config, open, cleanup } = fakeApp({ dailyLimitSeconds: 3600, countMinimized: true });
+test('daily limits stay frozen while minimized by default', async () => {
+    const { paths, entry, config, open, cleanup } = fakeApp({ dailyLimitSeconds: 3600 });
     try {
         open();
         await sleep(200);
@@ -193,6 +200,22 @@ test('daily limits stay frozen while minimized even for old rules that opted in'
         await sleep(1100);
         await monitor.check();
         assert.ok(appUsageToday(paths, entry).usedSeconds >= 1, 'counts again once restored');
+    } finally {
+        cleanup();
+    }
+});
+
+test('daily limits keep counting while minimized for an app set to count it', async () => {
+    const { paths, entry, config, open, cleanup } = fakeApp({ dailyLimitSeconds: 3600, countMinimized: true });
+    try {
+        open();
+        await sleep(200);
+        const windows = fakeWindows(false);
+        const monitor = new DailyLimitMonitor({ paths, loadConfig: () => config, popups, notify() {}, appearance: () => null, onChange() {}, windows });
+        await monitor.check();
+        await sleep(1100);
+        await monitor.check();
+        assert.ok(appUsageToday(paths, entry).usedSeconds >= 1);
     } finally {
         cleanup();
     }

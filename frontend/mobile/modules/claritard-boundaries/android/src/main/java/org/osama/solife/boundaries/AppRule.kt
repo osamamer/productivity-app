@@ -42,8 +42,10 @@ data class TimeWindow(val days: Set<Int>, val startMin: Int, val endMin: Int) {
  * Per-app restriction. All of it is optional and combinable:
  *  - [blockMode]: "off", "always", or "scheduled" (blocked completely during [blockWindows]).
  *  - Limits (0 = no limit): [dailyLimitMin] minutes of use per day, [maxOpens] opens per day,
- *    [sessionMin] minutes each open lasts (on the clock, from the unlock) before the app gets
- *    force-quit; reopening the app within it, even after a screen lock, is part of the same open.
+ *    [sessionMin] minutes each open lasts before the app gets force-quit; reopening the app within
+ *    it, even after a screen lock, is part of the same open. Only time in front counts toward it,
+ *    unless [countBackground], when it runs on the clock from the unlock (the desktop's "count
+ *    time while minimized").
  *  - [delaySeconds]: a countdown shown over the app before it unlocks (0 = none). It only runs
  *    while the app stays in front with the screen on, and starts again from the top otherwise.
  *    With [delayAutoOpen] the app unlocks when it ends; without, the user taps Open. [delayMessage]
@@ -57,6 +59,7 @@ data class AppRule(
     val dailyLimitMin: Int = 0,
     val maxOpens: Int = 0,
     val sessionMin: Int = 0,
+    val countBackground: Boolean = false,
     val delaySeconds: Int = 0,
     val delayAutoOpen: Boolean = true,
     val delayMessage: String = "",
@@ -83,6 +86,7 @@ data class AppRule(
         .put("dailyLimitMin", dailyLimitMin)
         .put("maxOpens", maxOpens)
         .put("sessionMin", sessionMin)
+        .put("countBackground", countBackground)
         .put("delaySeconds", delaySeconds)
         .put("delayAutoOpen", delayAutoOpen)
         .put("delayMessage", delayMessage)
@@ -116,6 +120,7 @@ data class AppRule(
                 dailyLimitMin = o.optInt("dailyLimitMin", 0).coerceAtLeast(0),
                 maxOpens = o.optInt("maxOpens", 0).coerceAtLeast(0),
                 sessionMin = o.optInt("sessionMin", 0).coerceAtLeast(0),
+                countBackground = o.optBoolean("countBackground", false),
                 delaySeconds = o.optInt("delaySeconds", 0).coerceIn(0, MAX_DELAY_SECONDS),
                 delayAutoOpen = o.optBoolean("delayAutoOpen", true),
                 delayMessage = o.optString("delayMessage", "").take(MAX_DELAY_MESSAGE),

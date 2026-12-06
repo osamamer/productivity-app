@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, Switch, View } from 'react-native';
 
 import { useBoundariesAccess } from '@/components/boundaries/BoundariesGate';
 import { BoundariesLockCard } from '@/components/boundaries/BoundariesLock';
@@ -72,6 +72,7 @@ export default function BoundaryRuleEditor() {
   const [daily, setDaily] = useState('');
   const [opens, setOpens] = useState('');
   const [perOpen, setPerOpen] = useState('');
+  const [countBackground, setCountBackground] = useState(false);
   const [delay, setDelay] = useState<DelayDraft>({ seconds: '', autoOpen: true, message: '' });
   const [limitScope, setLimitScope] = useState<'always' | 'scheduled'>('always');
   const [limitWindows, setLimitWindows] = useState<WindowDraft[]>([]);
@@ -94,6 +95,7 @@ export default function BoundaryRuleEditor() {
       setDaily(numberText(rule.dailyLimitMin));
       setOpens(numberText(rule.maxOpens));
       setPerOpen(numberText(rule.sessionMin));
+      setCountBackground(rule.countBackground === true);
       setDelay({ seconds: numberText(rule.delaySeconds), autoOpen: rule.delayAutoOpen, message: rule.delayMessage });
       setLimitScope(rule.limitWindows.length ? 'scheduled' : 'always');
       setLimitWindows(rule.limitWindows.map(toDraft));
@@ -122,6 +124,7 @@ export default function BoundaryRuleEditor() {
       dailyLimitMin: Number(daily) || 0,
       maxOpens: Number(opens) || 0,
       sessionMin: Number(perOpen) || 0,
+      countBackground,
       delaySeconds,
       delayAutoOpen: delay.autoOpen,
       delayMessage: delay.message.trim(),
@@ -203,7 +206,16 @@ export default function BoundaryRuleEditor() {
                 <AppText variant="caption" color="muted">Leave blank for no limit.</AppText>
                 <LimitRow label="Daily time limit" hint="Total minutes a day. Closed when used up." value={daily} unit="min" onChange={setDaily} />
                 <LimitRow label="Opens per day" hint="Further opens are blocked once used up." value={opens} unit="opens" onChange={setOpens} />
-                <LimitRow label="Time per open" hint="Each open lasts this long, then the app is closed." value={perOpen} unit="min" onChange={setPerOpen} />
+                <LimitRow label="Time per open" hint={countBackground ? 'Each open lasts this long on the clock, then the app is closed.' : 'Each open allows this much time in front, then the app is closed.'} value={perOpen} unit="min" onChange={setPerOpen} />
+                {Number(perOpen) > 0 && (
+                  <View style={styles.switchRow}>
+                    <View style={styles.switchCopy}>
+                      <AppText variant="label">Count time in the background</AppText>
+                      <AppText variant="caption" color="muted">Off: time per open pauses while the app is not in front.</AppText>
+                    </View>
+                    <Switch value={countBackground} onValueChange={setCountBackground} />
+                  </View>
+                )}
                 <AppText variant="caption" color="muted">
                   An open unlocks the app. Leave and come back as often as you like: it stays unlocked until the screen
                   locks or the time for that open runs out. Counts reset at midnight.
@@ -260,6 +272,8 @@ export default function BoundaryRuleEditor() {
 }
 
 const styles = StyleSheet.create({
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  switchCopy: { flex: 1, gap: 2 },
   appRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   icon: { width: 52, height: 52, borderRadius: 14 },
   appCopy: { flex: 1, gap: 2 },

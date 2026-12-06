@@ -19,10 +19,11 @@ function isShowing(snapshot, target, processes) {
 }
 
 /**
- * Unknown window state falls back to process-based tracking on unsupported desktops.
+ * Whether time spent now counts toward a limit: while the program is on screen, always when its rule
+ * counts minimized time, and also when its windows are unknown (unsupported desktops track the process).
  */
-function countsNow(showing) {
-    return showing !== false;
+function countsNow(showing, countMinimized = false) {
+    return countMinimized || showing !== false;
 }
 
 module.exports = { programWindows, isShowing, countsNow };

@@ -34,6 +34,8 @@ test('new rules and tighter rules save without the master password', () => {
   assert.equal(isLooser(rule({ dailyLimitMin: 30 }), rule({ dailyLimitMin: 20 })), false);
   assert.equal(isLooser(rule({ dailyLimitMin: 30 }), rule({ blockMode: 'always' })), false);
   assert.equal(isLooser(rule({ maxOpens: 3 }), rule({ maxOpens: 3, sessionMin: 10 })), false);
+  assert.equal(isLooser(rule({ sessionMin: 10 }), rule({ sessionMin: 10, countBackground: true })), false,
+    'counting background time is stricter');
 });
 
 test('loosening or removing a rule needs the master password', () => {
@@ -41,6 +43,8 @@ test('loosening or removing a rule needs the master password', () => {
   assert.equal(isLooser(rule({ blockMode: 'always' }), rule({ dailyLimitMin: 30 })), true);
   assert.equal(isLooser(rule({ dailyLimitMin: 30 }), rule({ dailyLimitMin: 40 })), true);
   assert.equal(isLooser(rule({ maxOpens: 3 }), rule({})), true);
+  assert.equal(isLooser(rule({ sessionMin: 10, countBackground: true }), rule({ sessionMin: 10 })), true,
+    'no longer counting background time');
   assert.equal(isLooser(rule({ maxOpens: 3 }), rule({ maxOpens: 3, limitWindows: [{ days: [1], start: 0, end: 0 }] })), true);
   assert.equal(isLooser(
     rule({ blockMode: 'scheduled', blockWindows: [{ days: [1, 2], start: 540, end: 1020 }] }),

@@ -18,7 +18,7 @@ export interface AppPauseSettings {
     // Open as soon as the countdown ends, instead of waiting for an Open click.
     autoOpen: boolean;
     message: string;
-    // Send false for desktop builds that still let users count minimized time.
+    // Count auto-close and daily time while every window is minimized or hidden; off (absent) pauses it.
     countMinimized?: boolean;
     // What happens when time is up; absent in older builds, which always close.
     onTimeUp?: AppTimeUpAction;

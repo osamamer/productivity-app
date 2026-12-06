@@ -9,10 +9,12 @@ Autolinked as a local Expo module; there is no iOS or web implementation (`Bound
   are drawn by `BoundaryToast` as accessibility overlays in the colors the app last reported.
 - `UsageTracker` counts today's minutes and opens. An open is an unlock: once unlocked, the app
   can be left and reopened freely without counting another open or showing the countdown. With a
-  time per open, the open lasts that long on the clock from the unlock, through screen locks (so
-  music can play with the screen off); without one, it ends when the screen locks or turns off.
-  At expiry, the app is force-stopped even if its audio service is still playing behind a locked
-  screen. The accessibility ticker enforces this while awake and an alarm wakes it as a fallback.
+  time per open, the open lasts until that much time was spent in front, through screen locks;
+  with the rule's `countBackground` switch on, it runs on the clock from the unlock instead (so
+  music playing with the screen off uses it up). Without a time per open, it ends when the screen
+  locks or turns off. When a clock-timed open expires, the app is force-stopped even if its audio
+  service is still playing behind a locked screen; the accessibility ticker enforces this while
+  awake and an alarm wakes it as a fallback.
   Being kicked out also ends the open. Daily time only counts while the app is in front with the
   screen on and unlocked; counts reset at local midnight, while an ongoing timed open keeps its
   original deadline.

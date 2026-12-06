@@ -130,7 +130,6 @@ test('a minimized timed app shows no countdown or warnings, and shows them again
         const session = {
             id: 'player-3', identity: targetIdentity(target), name: 'Music Player', target,
             processes: runningProcesses(target), totalSeconds: 10, deadline: Date.now() + 1000,
-            countMinimized: true,
         };
         saveAppSession(paths, session);
         const watcher = new AppSessionMonitor({

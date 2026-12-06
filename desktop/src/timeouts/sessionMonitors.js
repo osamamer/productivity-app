@@ -120,6 +120,7 @@ class AppSessionMonitor {
             remainingMs: seconds * 1000,
             deadline: null,
             onTimeUp: entry.onTimeUp ?? 'close',
+            countMinimized: entry.countMinimized === true,
         };
         await this.track(session, Date.now() + START_WAIT_MS);
     }
@@ -223,7 +224,7 @@ class AppSessionMonitor {
                 if (!hasOpened && now >= live.expectUntil) return;
 
                 const state = processes.length
-                    ? (countsNow(showing) ? 'running' : 'paused')
+                    ? (countsNow(showing, session.countMinimized) ? 'running' : 'paused')
                     : now < live.expectUntil ? 'starting' : 'closed';
                 const changed = state !== live.state;
                 if (state === 'running') {

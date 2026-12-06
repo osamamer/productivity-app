@@ -172,7 +172,8 @@ computer, in local and cloud mode alike. It replaces the separate App Timeout to
   the session status (Paused, Closed, or a countdown while running) and how many sessions
   started today (`opens` in `daily-usage.json`; a site counts once per Firefox session).
 - **Minimized time and minimizing (KDE Plasma).** App session and daily limits pause when all
-  windows are minimized or hidden to the tray. A rule can also minimize the app instead of
+  windows are minimized or hidden to the tray, unless the app's rule is set to count minimized time
+  (`countMinimized`, off by default; one launcher of a program counting it is enough). A rule can also minimize the app instead of
   quitting it when time is up; it is then minimized again whenever restored, until it quits or is
   opened again through its pause (a new session). A small KWin script
   (`src/timeouts/kwin/claritard-windows.js`) reports which windows are minimized to the

@@ -51,6 +51,7 @@ export function AppPauseEditor({ app, timeouts, locked, windowControl, onSaved, 
     const [closeAfter, setCloseAfter] = useState(String(Math.round((settings?.closeAfterSeconds ?? 0) / 60)));
     const [daily, setDaily] = useState(String(Math.round((settings?.dailyLimitSeconds ?? 0) / 60)));
     const [onTimeUp, setOnTimeUp] = useState<AppTimeUpAction>(settings?.onTimeUp ?? 'close');
+    const [countMinimized, setCountMinimized] = useState(settings?.countMinimized === true);
     const [busy, setBusy] = useState(false);
     const lockReason = useLockReason(timeouts, app.id);
 
@@ -83,7 +84,7 @@ export function AppPauseEditor({ app, timeouts, locked, windowControl, onSaved, 
                 message,
                 closeAfterSeconds: closeAfterMinutes * 60,
                 dailyLimitSeconds: dailyMinutes * 60,
-                countMinimized: false,
+                countMinimized,
                 onTimeUp,
             }),
             `Saved the pause for ${app.name}.`,
@@ -179,6 +180,8 @@ export function AppPauseEditor({ app, timeouts, locked, windowControl, onSaved, 
                     windowControl={windowControl}
                     disabled={!editable}
                     setOnTimeUp={setOnTimeUp}
+                    countMinimized={countMinimized}
+                    setCountMinimized={setCountMinimized}
                 />
             )}
 
@@ -211,7 +214,9 @@ export function AppPauseEditor({ app, timeouts, locked, windowControl, onSaved, 
                 {isWindowsDesktop
                     ? 'Open the app from the Claritard Boundaries folder in Start to use its pause. Auto-close and daily limits also apply to supported apps opened directly.'
                     : "Applies to the app's launchers and their shortcuts. Apps that are already running, or started from a terminal, skip the pause. The daily limit applies however the app was started."}
-                {windowControl && ' Timers pause when all windows are minimized or hidden.'}
+                {windowControl && (countMinimized
+                    ? ' Timers keep counting while its windows are minimized or hidden.'
+                    : ' Timers pause when all windows are minimized or hidden.')}
             </Typography>
         </Box>
     );
@@ -222,11 +227,25 @@ interface TimeUpOptionsProps {
     windowControl: boolean;
     disabled: boolean;
     setOnTimeUp: (value: AppTimeUpAction) => void;
+    countMinimized: boolean;
+    setCountMinimized: (value: boolean) => void;
 }
 
-function TimeUpOptions({ onTimeUp, windowControl, disabled, setOnTimeUp }: TimeUpOptionsProps) {
+function TimeUpOptions({ onTimeUp, windowControl, disabled, setOnTimeUp, countMinimized, setCountMinimized }: TimeUpOptionsProps) {
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            {windowControl && (
+                <FormControlLabel
+                    control={(
+                        <Switch
+                            checked={countMinimized}
+                            disabled={disabled}
+                            onChange={event => setCountMinimized(event.target.checked)}
+                        />
+                    )}
+                    label={<Typography variant="body2">Count time while minimized</Typography>}
+                />
+            )}
             <Box>
                 <Typography variant="body2" fontWeight={600} sx={{ mb: 0.75 }}>When time is up</Typography>
                 <ToggleButtonGroup
