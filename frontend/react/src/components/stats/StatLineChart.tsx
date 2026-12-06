@@ -16,6 +16,7 @@ import {
 import { DurationStatChart } from './DurationStatChart';
 import { NumericStatChart } from './NumericStatChart';
 import { TimeStatChart } from './TimeStatChart';
+import { StatDayGrid } from './StatDayGrid';
 import { StatChartPoint, StatChartPointClickEvent } from './statChartTypes';
 import { AppTimeField } from '../input/AppPickerFields';
 import { AppNumberField } from '../input/AppNumberField';
@@ -304,7 +305,8 @@ export const StatLineChart = React.memo(function StatLineChart({
     const from = parseISO(fromStr);
     const displayTo = parseISO(displayToStr);
     const isYearView = dateRange >= 365;
-    const aggregateWeekly = dateRange >= 90 && definition.type !== 'TIME';
+    // Duration and time stats show every day in StatDayGrid instead of weekly averages.
+    const aggregateWeekly = dateRange >= 90 && definition.type !== 'TIME' && definition.type !== 'DURATION';
     const isBucketedView = aggregateWeekly;
     const comparisonId = comparisonDefinition?.id;
     const createChartPoints = (entries: StatEntry[], comparisonEntries: StatEntry[]) => aggregateWeekly
@@ -744,7 +746,8 @@ export const StatLineChart = React.memo(function StatLineChart({
     };
 
     const openSpecialEditor = (point: ChartPoint, event: StatChartPointClickEvent) => {
-        if (point.value === undefined || point.periodEnd || point.date > toStr || !chartRef.current) return;
+        // Days with nothing logged open too, so past days can be filled in.
+        if (point.periodEnd || point.date > toStr || !chartRef.current) return;
         chartHoveredRef.current = true;
         clearCloseTimer();
         setHoveredPoint(point);
@@ -756,7 +759,19 @@ export const StatLineChart = React.memo(function StatLineChart({
     };
 
     const comparisonHasSameType = !comparisonDefinition || comparisonDefinition.type === definition.type;
-    const specialChart = definition.type === 'TIME' && comparisonHasSameType
+    const dayGrid = (definition.type === 'TIME' || definition.type === 'DURATION') && dateRange >= 30 && comparisonHasSameType;
+    const specialChart = dayGrid
+        ? (
+            <StatDayGrid
+                definition={definition}
+                points={data}
+                lastLoggableDate={toStr}
+                theme={theme}
+                onPointClick={openSpecialEditor}
+                onDateContextMenu={onDateContextMenu}
+            />
+        )
+        : definition.type === 'TIME' && comparisonHasSameType
         ? (
             <TimeStatChart
                 definition={definition}
@@ -820,7 +835,7 @@ export const StatLineChart = React.memo(function StatLineChart({
                     event.stopPropagation();
                     onDateContextMenu(hoveredPoint.date, event);
                 }}
-                sx={{ minHeight: definition.type === 'TIME' && dateRange <= 7 ? 220 : 200, opacity: loading ? 0.55 : 1, transition: 'opacity 120ms ease', pb: (definition.type === 'DURATION' || ((definition.type === 'NUMBER' || definition.type === 'RANGE') && dateRange <= 7 && comparisonHasSameType)) ? 3 : 0 }}
+                sx={{ minHeight: definition.type === 'TIME' && dateRange <= 7 ? 220 : 200, opacity: loading ? 0.55 : 1, transition: 'opacity 120ms ease', pb: ((definition.type === 'DURATION' && !dayGrid) || ((definition.type === 'NUMBER' || definition.type === 'RANGE') && dateRange <= 7 && comparisonHasSameType)) ? 3 : 0 }}
             >
                 {specialChart ?? <ResponsiveContainer width="100%" height={200}>
                 <AreaChart

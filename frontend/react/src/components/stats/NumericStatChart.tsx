@@ -280,6 +280,15 @@ function SevenDayNumericBars({
                                         />
                                     </Box>
                                 )}
+                                {point.value === undefined && onPointClick && (
+                                    <Box
+                                        role="button"
+                                        aria-label={`${format(parseISO(point.date), 'EEEE, MMMM d')}: not logged, click to log`}
+                                        title="Click to log"
+                                        onClick={event => onPointClick(point, event)}
+                                        sx={{ position: 'absolute', inset: 0, borderRadius: 1, cursor: 'pointer', '&:hover': { bgcolor: 'action.hover' } }}
+                                    />
+                                )}
                                 {comparisonDefinition && point.comparisonValue !== undefined && (
                                     <Box sx={{ position: 'relative', width: 'clamp(3px, 12%, 5px)', height: '100%' }}>
                                         <NumericBar

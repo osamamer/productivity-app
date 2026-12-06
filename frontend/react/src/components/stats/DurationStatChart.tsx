@@ -185,6 +185,21 @@ function SevenDayDurationBars({ definition, comparisonDefinition, points, theme,
                                             </Box>
                                         </MuiTooltip>
                                     )}
+                                    {point.value === undefined && onPointClick && (
+                                        <Box
+                                            role="button"
+                                            aria-label={`${format(parseISO(point.date), 'EEEE, MMM d')}: not logged, click to log`}
+                                            title="Click to log"
+                                            onClick={event => onPointClick(point, event)}
+                                            sx={{
+                                                position: 'absolute',
+                                                inset: 0,
+                                                borderRadius: 1,
+                                                cursor: 'pointer',
+                                                '&:hover': { bgcolor: 'action.hover' },
+                                            }}
+                                        />
+                                    )}
                                     {comparisonDefinition && point.comparisonValue !== undefined && (
                                         <MuiTooltip
                                             title={`${format(parseISO(point.date), 'EEEE, MMM d')}: ${formatDurationValue(point.comparisonValue)}`}

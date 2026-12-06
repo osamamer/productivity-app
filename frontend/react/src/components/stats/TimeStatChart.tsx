@@ -139,6 +139,22 @@ function SevenDayTimingPlot({
                         </g>
                     );
                 })}
+                {onPointClick && points.map((point, index) => point.value !== undefined ? null : (
+                    <rect
+                        key={`empty-${point.date}`}
+                        role="button"
+                        aria-label={`${format(parseISO(point.date), 'EEEE, MMMM d')}: not logged, click to log`}
+                        x={left}
+                        y={yForIndex(index) - rowHeight / 2}
+                        width={plotWidth}
+                        height={rowHeight}
+                        fill="transparent"
+                        style={{ cursor: 'pointer' }}
+                        onClick={event => onPointClick(point, event)}
+                    >
+                        <title>Click to log</title>
+                    </rect>
+                ))}
                 {points.map((point, index) => point.value === undefined ? null : (
                     <g
                         key={`point-${point.date}`}
