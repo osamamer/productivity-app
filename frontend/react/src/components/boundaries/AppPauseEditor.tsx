@@ -171,7 +171,7 @@ export function AppPauseEditor({ app, timeouts, locked, windowControl, onSaved, 
                         </Typography>
                     </Box>
                 }
-                sx={{ alignItems: 'flex-start', ml: 0, gap: 1, '& .MuiSwitch-root': { mt: -0.5 } }}
+                sx={SWITCH_ROW_SX}
             />
 
             {timed && (
@@ -214,13 +214,13 @@ export function AppPauseEditor({ app, timeouts, locked, windowControl, onSaved, 
                 {isWindowsDesktop
                     ? 'Open the app from the Claritard Boundaries folder in Start to use its pause. Auto-close and daily limits also apply to supported apps opened directly.'
                     : "Applies to the app's launchers and their shortcuts. Apps that are already running, or started from a terminal, skip the pause. The daily limit applies however the app was started."}
-                {windowControl && (countMinimized
-                    ? ' Timers keep counting while its windows are minimized or hidden.'
-                    : ' Timers pause when all windows are minimized or hidden.')}
             </Typography>
         </Box>
     );
 }
+
+// A switch with a title and an explanation under it, its knob level with the title.
+const SWITCH_ROW_SX = { alignItems: 'flex-start', ml: 0, gap: 1, '& .MuiSwitch-root': { mt: -0.5 } } as const;
 
 interface TimeUpOptionsProps {
     onTimeUp: AppTimeUpAction;
@@ -243,7 +243,15 @@ function TimeUpOptions({ onTimeUp, windowControl, disabled, setOnTimeUp, countMi
                             onChange={event => setCountMinimized(event.target.checked)}
                         />
                     )}
-                    label={<Typography variant="body2">Count time while minimized</Typography>}
+                    label={
+                        <Box>
+                            <Typography variant="body2" fontWeight={600}>Count time while minimized</Typography>
+                            <Typography variant="caption" color="text.secondary">
+                                Off: its timers pause while all its windows are minimized or hidden.
+                            </Typography>
+                        </Box>
+                    }
+                    sx={SWITCH_ROW_SX}
                 />
             )}
             <Box>
