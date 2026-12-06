@@ -55,6 +55,13 @@ describe('homeAttention', () => {
         expect(attentionText(item)).toMatchObject({ title: '“Call” is at 10:40', text: 'That’s in 40 minutes.' });
     });
 
+    it('leaves out a task created for the coming hour, since it was only just put there', () => {
+        const justMade = makeTask({ taskId: 'just-made', name: 'Stretch', creationDateTime: `${TODAY}T09:55:00`, scheduledPerformDateTime: `${TODAY}T10:00:00` });
+        const plannedEarlier = makeTask({ taskId: 'planned', name: 'Call', creationDateTime: `${TODAY}T08:00:00`, scheduledPerformDateTime: `${TODAY}T10:30:00` });
+
+        expect(ids({ todayTasks: [justMade, plannedEarlier] })).toEqual(['task:planned']);
+    });
+
     it('brings up threads by their strongest reason: deadline, review, load, then quiet for two weeks', () => {
         const items = homeAttention(input({
             threads: [

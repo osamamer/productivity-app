@@ -59,12 +59,19 @@ function hasTime(schedule: string): boolean {
     return time.length === 5 && time !== '00:00';
 }
 
+/** A task made less than the due-soon window before it starts was just put there, so it is no news. */
+function createdWhenAlreadySoon(task: Task, schedule: string): boolean {
+    if (!task.creationDateTime) return false;
+    const leadMinutes = (parseISO(schedule).getTime() - parseISO(task.creationDateTime).getTime()) / 60_000;
+    return leadMinutes <= DUE_SOON_MINUTES;
+}
+
 function dueSoonItems({ todayTasks, now }: AttentionInput): AttentionItem[] {
     return todayTasks.flatMap(task => {
         const schedule = task.scheduledPerformDateTime;
         if (task.completed || task.skipped || task.parentId || !schedule || !hasTime(schedule)) return [];
         const minutesLeft = Math.round((parseISO(schedule).getTime() - now.getTime()) / 60_000);
-        if (minutesLeft < 0 || minutesLeft > DUE_SOON_MINUTES) return [];
+        if (minutesLeft < 0 || minutesLeft > DUE_SOON_MINUTES || createdWhenAlreadySoon(task, schedule)) return [];
         const score = 80 + (task.importance > HIGH_IMPORTANCE ? 5 : 0);
         return [{ kind: 'dueSoon', id: taskItemId(task.taskId), score, task, minutesLeft } as const];
     });
