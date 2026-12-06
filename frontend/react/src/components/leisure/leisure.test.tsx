@@ -10,6 +10,7 @@ import type { ActivitySession } from '../../types/ActivitySession';
 const notifications = vi.hoisted(() => ({ show: vi.fn(async () => undefined) }));
 vi.mock('../../services/systemNotifications', () => ({
     showSystemNotification: notifications.show,
+    expiresIn: (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString(),
     requestSystemNotificationPermission: async () => undefined,
 }));
 
