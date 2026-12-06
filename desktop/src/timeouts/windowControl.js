@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const dbus = require('dbus-next');
 const { desktopKind } = require('../usage/core/desktop');
-const { isShowing } = require('./core/windows');
+const { isShowing, isFocused } = require('./core/windows');
 
 const SERVICE = 'app.claritard.Windows';
 const OBJECT_PATH = '/app/claritard/Windows';
@@ -87,6 +87,7 @@ class WindowControl {
                 pid: Number(window.pid) || 0,
                 appId: String(window.appId ?? ''),
                 minimized: Boolean(window.minimized),
+                focused: Boolean(window.focused),
             }));
             this.onChange();
         } catch (error) {
@@ -120,6 +121,10 @@ class WindowControl {
     /** True when one of the program's windows is on screen; null when unknown. */
     isShowing(target, processes) {
         return isShowing(this.snapshot, target, processes);
+    }
+
+    isFocused(target, processes) {
+        return isFocused(this.snapshot, target, processes);
     }
 
     async callScripting(member, signature, body) {

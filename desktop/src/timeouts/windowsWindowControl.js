@@ -1,5 +1,5 @@
 const { observe, subscribe, currentSample, act } = require('../platform/windows');
-const { isShowing } = require('./core/windows');
+const { isShowing, isFocused } = require('./core/windows');
 
 class WindowsWindowControl {
     constructor({ onChange }) {
@@ -25,6 +25,10 @@ class WindowsWindowControl {
 
     isShowing(target, processes) {
         return isShowing(currentSample()?.windows, target, processes);
+    }
+
+    isFocused(target, processes) {
+        return isFocused(currentSample()?.windows, target, processes);
     }
 
     appIsShowing(target, processes) {

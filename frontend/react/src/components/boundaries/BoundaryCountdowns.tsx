@@ -70,7 +70,7 @@ function CountdownRow({ countdown, icon, now }: { countdown: BoundaryCountdown; 
         <Box
             role="timer"
             aria-label={paused
-                ? `${countdown.name} paused while minimized, ${countdownClock(seconds)} left`
+                ? `${countdown.name} paused while in the background, ${countdownClock(seconds)} left`
                 : `${caption} ${countdownClock(seconds)}`}
             sx={{ display: 'flex', alignItems: 'center', gap: 1.25, opacity: countdown.status && countdown.status !== 'running' ? 0.75 : 1, transition: 'opacity 300ms ease' }}
         >

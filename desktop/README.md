@@ -138,11 +138,12 @@ computer, in local and cloud mode alike. It replaces the separate App Timeout to
 - **App pauses.** Choosing an app rewrites its launcher in `~/.local/share/applications` (a backup of
   the original is kept in `~/.local/share/Claritard/timeouts/originals`; turning the pause off
   restores it exactly). Opening the app then shows a countdown that only runs while its window is
-  focused. Afterwards the app opens by itself, or after you click Open.
+  focused. Afterwards the app opens by itself, or after you click Open. Each launch through the
+  wrapped shortcut shows this wait, including when an earlier session has time left.
 - **Auto-close.** Optionally the app is closed a set time after it opens: a counter in the
   bottom-left corner of Home shows the time left, notifications warn at one minute and ten seconds, then the app gets SIGTERM
   and, five seconds later, SIGKILL (Flatpaks: `flatpak kill`). Closing the app freezes its
-  remaining time. Reopening it skips the launch delay and resumes that same session. With a daily
+  remaining time. Reopening it resumes that same session after the launch wait. With a daily
   limit, a session starts from whichever is shorter, its auto-close or the time left today, and the
   daily limit then shows no countdown of its own. Claritard saves the remaining budget while it
   monitors the app, so a restart resumes from the last checkpoint.
@@ -171,12 +172,12 @@ computer, in local and cloud mode alike. It replaces the separate App Timeout to
 - **Today.** The top of the Boundaries tab lists every app and site with a limit: time left today,
   the session status (Paused, Closed, or a countdown while running) and how many sessions
   started today (`opens` in `daily-usage.json`; a site counts once per Firefox session).
-- **Minimized time and minimizing (KDE Plasma).** App session and daily limits pause when all
-  windows are minimized or hidden to the tray, unless the app's rule is set to count minimized time
+- **Background time and minimizing (KDE Plasma and Windows).** App session and daily limits count
+  while a window has focus. They pause while the app is in the background or minimized, unless its rule is set to count background time
   (`countMinimized`, off by default; one launcher of a program counting it is enough). A rule can also minimize the app instead of
   quitting it when time is up; it is then minimized again whenever restored, until it quits or is
   opened again through its pause (a new session). A small KWin script
-  (`src/timeouts/kwin/claritard-windows.js`) reports which windows are minimized to the
+  (`src/timeouts/kwin/claritard-windows.js`) reports window focus and minimized state to the
   `app.claritard.Windows` D-Bus service, and one-off scripts do the minimizing
   (`src/timeouts/windowControl.js`). On GNOME and X11 desktops all time counts and apps are quit.
 - **Icons.** App icons come from the launcher's `Icon=` (hicolor, pixmaps, then the desktop's icon
@@ -186,7 +187,7 @@ computer, in local and cloud mode alike. It replaces the separate App Timeout to
 - **Time left on Home.** Every open app with an auto-close or daily limit, and every Firefox timer,
   is a counter stacked in the bottom-left corner of Home (`countdowns` in the Boundaries state, kept
   by `src/timeouts/countdownDisplay.js`; drawn by `BoundaryCountdowns` in the web app). A minimized
-  app that still counts is marked minimized; one whose time stops while minimized shows its time
+  app that still counts is marked minimized; one whose time stops in the background shows its time
   left held still and marked paused. A Boundaries setting (no password, `countdownDisplay` in
   `timeouts.json`) can add one system notification saying when the app closes (for a daily limit,
   only in its last five minutes), sent again only if the deadline moves. The one minute and ten

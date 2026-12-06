@@ -84,7 +84,7 @@ build_deb() {
     (
         cd "$SOURCE_DIR/desktop"
         npm version --no-git-tag-version --allow-same-version "$version" >/dev/null
-        npx electron-builder --linux deb --publish never
+        npx electron-builder --linux deb --publish never --config.electronDist="$SOURCE_DIR/desktop/node_modules/electron/dist"
     )
     git -C "$SOURCE_DIR" checkout -q -- desktop/package.json desktop/package-lock.json
     deb="$SOURCE_DIR/desktop/dist/${PACKAGE}_${version}_amd64.deb"

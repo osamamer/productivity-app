@@ -53,7 +53,7 @@ class Warnings {
 }
 
 /**
- * One session per program. Only time with a visible window counts where window state is
+ * One session per program. Only time with a focused window counts where window state is
  * available. Closing an app saves its remaining time for the next open.
  */
 class AppSessionMonitor {
@@ -88,11 +88,8 @@ class AppSessionMonitor {
         return { deadline: live.session.deadline, totalSeconds: live.session.totalSeconds, state: live.state };
     }
 
-    /**
-     * True when `entry`'s app still has time left from an earlier open, so it may open again
-     * without a countdown. Makes sure that session is being watched.
-     */
-    hasTimeLeft(entry) {
+    /** Resumes a saved budget when Windows observes an app opened outside its shortcut. */
+    hasSavedTime(entry) {
         if (!entry.closeAfterSeconds) return false;
         const { identity } = entryProgram(entry);
         if (!liveAppSession(this.paths, identity)) return false;
@@ -236,6 +233,7 @@ class AppSessionMonitor {
                 const processes = runningProcesses(session.target);
                 const same = sameSession(session.target, session.processes, processes);
                 const showing = processes.length ? this.windows.isShowing(session.target, processes) : false;
+                const focused = processes.length ? this.windows.isFocused?.(session.target, processes) ?? showing : false;
                 if (processes.length && !hasOpened) {
                     this.countOpen(session.identity);
                     hasOpened = true;
@@ -244,7 +242,7 @@ class AppSessionMonitor {
                 if (!hasOpened && now >= live.expectUntil) return;
 
                 const state = processes.length
-                    ? (countsNow(showing, session.countMinimized) ? 'running' : 'paused')
+                    ? (countsNow(focused, session.countMinimized) ? 'running' : 'paused')
                     : now < live.expectUntil ? 'starting' : 'closed';
                 const changed = state !== live.state;
                 if (state === 'running') {

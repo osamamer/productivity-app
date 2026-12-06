@@ -1,5 +1,5 @@
-// KWin script (Plasma 6) loaded by Claritard's Boundaries: reports which windows are minimized,
-// so limits can leave out minimized time. Wayland hides other apps' windows from ordinary clients.
+// KWin script (Plasma 6) loaded by Claritard's Boundaries: reports which windows have focus
+// and which are minimized. Wayland hides other apps' windows from ordinary clients.
 const SERVICE = 'app.claritard.Windows';
 const PATH = '/app/claritard/Windows';
 const INTERFACE = 'app.claritard.Windows';
@@ -16,6 +16,7 @@ function report(removed) {
             pid: window.pid || 0,
             appId: String(window.desktopFileName || window.resourceClass || ''),
             minimized: Boolean(window.minimized),
+            focused: window === workspace.activeWindow,
         });
     }
     callDBus(SERVICE, PATH, INTERFACE, 'Windows', JSON.stringify(windows));
@@ -31,4 +32,5 @@ workspace.windowAdded.connect(window => {
     report(null);
 });
 workspace.windowRemoved.connect(window => report(window));
+workspace.windowActivated.connect(() => report(null));
 report(null);

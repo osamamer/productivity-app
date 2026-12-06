@@ -8,6 +8,7 @@ const { timeoutPaths } = require('../src/timeouts/core/paths');
 const { runningProcesses } = require('../src/timeouts/core/processes');
 const { targetIdentity, saveAppSession, readAppSession, liveAppSession } = require('../src/timeouts/core/appSessions');
 const { AppSessionMonitor } = require('../src/timeouts/sessionMonitors');
+const { TimeoutService } = require('../src/timeouts/service');
 const { addDailyUsage } = require('../src/timeouts/core/dailyUsage');
 
 function sleep(ms) {
@@ -61,7 +62,7 @@ function monitor(paths, popups, windows) {
     });
 }
 
-test('a timed app keeps its time left after it is closed, so reopening it needs no countdown', () => {
+test('a timed app keeps its time left after it is closed', () => {
     const { paths, target, cleanup } = fakeApp();
     try {
         const identity = targetIdentity(target);
@@ -71,6 +72,32 @@ test('a timed app keeps its time left after it is closed, so reopening it needs 
         assert.equal(liveAppSession(paths, identity).id, 'a');
         assert.equal(liveAppSession(paths, identity, Date.now() + 61_000), null, 'not once the time has run out');
         assert.equal(liveAppSession(paths, 'never-opened'), null);
+    } finally {
+        cleanup();
+    }
+});
+
+test('opening a timed app presents its configured wait even with a saved budget', async () => {
+    const { paths, target, cleanup } = fakeApp();
+    const backup = path.join(paths.stateDir, 'music.desktop');
+    const entry = { name: 'Music Player', backup, delaySeconds: 30, closeAfterSeconds: 3600,
+        dailyLimitSeconds: 0, message: 'Take a breath', autoOpen: false };
+    try {
+        fs.mkdirSync(paths.stateDir, { recursive: true });
+        fs.writeFileSync(backup, `[Desktop Entry]\nType=Application\nName=Music Player\nExec=${target.executable}\n`);
+        saveAppSession(paths, { id: 'saved', identity: targetIdentity(target), target,
+            processes: [], remainingMs: 900_000, deadline: null });
+        const countdowns = [];
+        await TimeoutService.prototype.launch.call({
+            paths,
+            launchers: { load: () => ({ apps: { 'music.desktop': entry } }) },
+            openCountdown: (key, options) => countdowns.push({ key, options }),
+        }, { appId: 'music.desktop' });
+
+        assert.equal(countdowns.length, 1);
+        assert.equal(countdowns[0].key, 'launch:music.desktop');
+        assert.equal(countdowns[0].options.seconds, 30);
+        assert.equal(countdowns[0].options.message, 'Take a breath');
     } finally {
         cleanup();
     }

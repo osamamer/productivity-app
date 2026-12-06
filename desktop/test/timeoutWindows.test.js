@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { timeoutPaths } = require('../src/timeouts/core/paths');
 const { appSettings, countdownDisplay, saveConfig, emptyConfig } = require('../src/timeouts/core/config');
-const { programWindows, isShowing, countsNow } = require('../src/timeouts/core/windows');
+const { programWindows, isShowing, isFocused, countsNow } = require('../src/timeouts/core/windows');
 const { addDailyUsage } = require('../src/timeouts/core/dailyUsage');
 const { appUsageToday, entryProgram, limitedApps } = require('../src/timeouts/core/appDailyLimits');
 const { runningProcesses } = require('../src/timeouts/core/processes');
@@ -58,9 +58,13 @@ function fakeApp(rule) {
 function fakeWindows(showing) {
     return {
         showing,
+        focused: null,
         minimized: 0,
         isShowing() {
             return this.showing;
+        },
+        isFocused() {
+            return this.focused ?? this.showing;
         },
         async minimize() {
             this.minimized += 1;
@@ -122,6 +126,9 @@ test('an app is showing while one of its windows is not minimized', () => {
     assert.equal(isShowing(snapshot.slice(0, 1), target, processes), false, 'only minimized windows');
     assert.equal(isShowing([], target, processes), false, 'no windows: hidden to the tray');
     assert.equal(isShowing(null, target, processes), null, 'unknown without window control');
+    assert.equal(isFocused([{ pid: 11, focused: true }], target, processes), true);
+    assert.equal(isFocused([{ pid: 11, focused: false }], target, processes), false);
+    assert.equal(isFocused(null, target, processes), null);
 });
 
 test('a Flatpak window matches by its app ID, whatever process drew it', () => {
@@ -215,6 +222,29 @@ test('daily limits stay frozen while minimized by default', async () => {
         await sleep(1100);
         await monitor.check();
         assert.ok(appUsageToday(paths, entry).usedSeconds >= 1, 'counts again once restored');
+    } finally {
+        cleanup();
+    }
+});
+
+test('a visible app in the background does not consume its daily limit', async () => {
+    const { paths, entry, config, open, cleanup } = fakeApp({ dailyLimitSeconds: 3600 });
+    try {
+        open();
+        await sleep(200);
+        const windows = fakeWindows(true);
+        windows.focused = false;
+        const monitor = new DailyLimitMonitor({ paths, loadConfig: () => config, popups, notify() {}, appearance: () => null, onChange() {}, windows });
+        await monitor.check();
+        await sleep(1100);
+        await monitor.check();
+        assert.equal(appUsageToday(paths, entry).usedSeconds, 0);
+
+        windows.focused = true;
+        await monitor.check();
+        await sleep(1100);
+        await monitor.check();
+        assert.ok(appUsageToday(paths, entry).usedSeconds >= 1);
     } finally {
         cleanup();
     }

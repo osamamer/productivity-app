@@ -245,9 +245,9 @@ function TimeUpOptions({ onTimeUp, windowControl, disabled, setOnTimeUp, countMi
                     )}
                     label={
                         <Box>
-                            <Typography variant="body2" fontWeight={600}>Count time while minimized</Typography>
+                            <Typography variant="body2" fontWeight={600}>Count time in the background</Typography>
                             <Typography variant="caption" color="text.secondary">
-                                Off: its timers pause while all its windows are minimized or hidden.
+                                Off: its timers run only while one of its windows has focus.
                             </Typography>
                         </Box>
                     }

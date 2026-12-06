@@ -1,5 +1,5 @@
 /**
- * What the compositor reports about open windows, `[{ pid, appId, minimized }]`, matched to a
+ * What the compositor reports about open windows, `[{ pid, appId, minimized, focused }]`, matched to a
  * running program. Pure, so it can be tested without a desktop.
  */
 
@@ -18,12 +18,18 @@ function isShowing(snapshot, target, processes) {
     return programWindows(snapshot, target, processes).some(window => !window.minimized);
 }
 
+/** True when a window of this program has focus, or null when focus cannot be observed. */
+function isFocused(snapshot, target, processes) {
+    if (!snapshot) return null;
+    return programWindows(snapshot, target, processes).some(window => window.focused === true);
+}
+
 /**
- * Whether time spent now counts toward a limit: while the program is on screen, always when its rule
- * counts minimized time, and also when its windows are unknown (unsupported desktops track the process).
+ * Whether time spent now counts toward a limit: while the program has focus, always when its rule
+ * counts minimized time, and also when focus is unknown (unsupported desktops track the process).
  */
 function countsNow(showing, countMinimized = false) {
     return countMinimized || showing !== false;
 }
 
-module.exports = { programWindows, isShowing, countsNow };
+module.exports = { programWindows, isShowing, isFocused, countsNow };

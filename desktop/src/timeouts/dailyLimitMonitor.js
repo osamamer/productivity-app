@@ -14,7 +14,7 @@ const EXPECT_MS = 60_000;
 
 /**
  * Counts how long each app with a daily limit runs, however it was started, and closes it when
- * the day's time is used up. Where window state is available, at least one window must be visible.
+ * the day's time is used up. Where window focus is available, the app must have focus.
  * A rule may minimize the app instead of closing it; it is minimized again whenever restored.
  *
  * While an auto-close session times the app, that session's countdown (already cut to the daily
@@ -80,10 +80,11 @@ class DailyLimitMonitor {
                 }
                 running.add(app.identity);
                 const showing = this.windows.isShowing(app.target, processes);
-                const counting = countsNow(showing, app.countMinimized);
+                const focused = this.windows.isFocused?.(app.target, processes) ?? showing;
+                const counting = countsNow(focused, app.countMinimized);
                 if (counting) visibleProcesses.set(app.identity, processes);
                 const previous = this.counting.get(app.identity);
-                const counted = previous && sameSession(app.target, previous, processes) ? step : 0;
+                const counted = counting && previous && sameSession(app.target, previous, processes) ? step : 0;
                 addDailyUsage(this.paths, 'apps', app.identity, counted, now);
                 const left = remainingSeconds(app.limitSeconds, (usage.apps[app.identity] ?? 0) + counted);
                 await this.enforce(app, processes, left, now, counting, showing);
