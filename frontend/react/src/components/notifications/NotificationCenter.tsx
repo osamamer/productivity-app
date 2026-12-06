@@ -5,7 +5,8 @@ import { useUser } from '../../hooks/useUser';
 import { createAuthenticatedStompClient } from '../../services/authenticatedStompClient';
 import { notificationService } from '../../services/api/notificationService';
 import { playPomodoroTransitionSound } from '../../services/pomodoroTransitionSound';
-import { showSystemNotification } from '../../services/systemNotifications';
+import { closeExpiredSystemNotifications, showSystemNotification } from '../../services/systemNotifications';
+import { useAppRefresh } from '../../hooks/useAppRefresh';
 import { desktopBridge } from '../../services/desktop';
 import { ApplicationNotification } from '../../types/ApplicationNotification';
 
@@ -63,6 +64,8 @@ export function NotificationCenter() {
     const openedPushAcknowledgement = useRef<string | null>(null);
     const [fallbackQueue, setFallbackQueue] = useState<ApplicationNotification[]>([]);
 
+    useAppRefresh(() => void closeExpiredSystemNotifications());
+
     // In the desktop app a clicked notification opens its page here instead of via the service worker.
     useEffect(() => desktopBridge?.onNotificationClick(targetUrl => navigate(targetUrl)), [navigate]);
 
@@ -79,6 +82,7 @@ export function NotificationCenter() {
                         body,
                         tag: `productivity-${notification.notificationId}`,
                         data: { targetUrl: notification.targetUrl },
+                        expiresAt: notification.expiresAt,
                     });
                     if (systemNotificationShown) {
                         rememberPresentation(notification.notificationId);

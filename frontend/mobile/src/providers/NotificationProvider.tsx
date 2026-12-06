@@ -6,6 +6,7 @@ import { AppState, Platform } from 'react-native';
 
 import { useAuth } from '@/providers/AuthProvider';
 import { api } from '@/services/api';
+import { dismissExpiredNotifications } from '@/services/expiredNotifications';
 import {
   clearLegacyLocalNotifications,
   ensureNotificationPermission,
@@ -13,6 +14,8 @@ import {
   LOCAL_TASK_REMINDER_KIND,
   MEDITATION_COMPLETION_NOTIFICATION_KIND,
 } from '@/services/localNotifications';
+
+const EXPIRY_SWEEP_INTERVAL_MS = 5 * 60_000;
 
 interface NotificationData {
   kind?: string;
@@ -95,6 +98,7 @@ export function NotificationProvider({ children }: PropsWithChildren) {
 
   const acknowledgePresentedNotifications = useCallback(async () => {
     if (!isAuthenticated || Platform.OS === 'web') return;
+    await dismissExpiredNotifications();
     try {
       const presented = await Notifications.getPresentedNotificationsAsync();
       const notificationIds = [...new Set(presented.map(notification => {
@@ -171,7 +175,11 @@ export function NotificationProvider({ children }: PropsWithChildren) {
     const appStateSubscription = AppState.addEventListener('change', state => {
       if (state === 'active') void acknowledgePresentedNotifications();
     });
-    return () => appStateSubscription.remove();
+    const expirySweep = setInterval(() => void dismissExpiredNotifications(), EXPIRY_SWEEP_INTERVAL_MS);
+    return () => {
+      appStateSubscription.remove();
+      clearInterval(expirySweep);
+    };
   }, [acknowledgePresentedNotifications, authLoading, isAuthenticated]);
 
   useEffect(() => {
@@ -243,6 +251,7 @@ export function NotificationProvider({ children }: PropsWithChildren) {
 
     const responseSubscription = Notifications.addNotificationResponseReceivedListener(openNotification);
     const receivedSubscription = Notifications.addNotificationReceivedListener(notification => {
+      void dismissExpiredNotifications();
       const data = notification.request.content.data as NotificationData | null | undefined;
       if (!data?.notificationId) return;
       void acknowledgeNotification(data.notificationId).catch(cause => {

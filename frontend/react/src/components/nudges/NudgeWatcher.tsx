@@ -6,7 +6,9 @@ import { activityTimerStore } from '../../services/cache/activityTimerStore';
 import { nudgeStore } from '../../services/cache/nudgeStore';
 import { loadPathsOverview } from '../../services/cache/pathsOverviewCache';
 import { desktopUsage, type UsageSegment } from '../../services/desktop';
-import { showSystemNotification } from '../../services/systemNotifications';
+import { expiresIn, showSystemNotification } from '../../services/systemNotifications';
+
+const NUDGE_NOTIFICATION_MINUTES = 60;
 import type { NudgeKind, NudgeState } from '../../types/Nudge';
 import { getDriftApps } from './driftApps';
 import { canNudge, DRIFT_WINDOW_MINUTES, dueNudge } from './nudgeRules';
@@ -43,6 +45,7 @@ async function check(state: NudgeState): Promise<void> {
         body: 'Open Claritard to choose what to do.',
         tag: `nudge-${state.date}-${due.kind}`,
         data: { targetUrl: '/' },
+        expiresAt: expiresIn(NUDGE_NOTIFICATION_MINUTES),
     });
 }
 

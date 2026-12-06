@@ -12,6 +12,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
@@ -80,6 +81,8 @@ public class ExpoPushNotificationService {
         data.put("targetUrl", reminder.getTargetUrl());
         data.put("type", reminder.getNotificationType().name());
         if (reminder.getTaskId() != null) data.put("taskId", reminder.getTaskId());
+        Instant expiresAt = NotificationExpiry.expiresAt(reminder.getNotificationType(), reminder.getDateTime());
+        if (expiresAt != null) data.put("expiresAt", expiresAt.toString());
 
         Map<String, Object> message = new HashMap<>();
         message.put("to", token);
@@ -91,6 +94,8 @@ public class ExpoPushNotificationService {
         message.put("sound", "default");
         if (reminder.getNotificationType() == NotificationType.MENTAL_STATE_CHECKUP) {
             message.put("expiration", reminder.getDateTime().plus(30, ChronoUnit.MINUTES).getEpochSecond());
+        } else if (expiresAt != null) {
+            message.put("expiration", expiresAt.getEpochSecond());
         }
         return message;
     }

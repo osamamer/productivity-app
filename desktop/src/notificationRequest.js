@@ -18,11 +18,13 @@ function sanitizeNotificationRequest(input) {
         && !input.targetUrl.startsWith('//')
         ? input.targetUrl
         : null;
+    const expiresAt = typeof input?.expiresAt === 'string' ? Date.parse(input.expiresAt) : NaN;
     return {
         title,
         body: text(input?.body, MAX_BODY),
         tag: text(input?.tag, MAX_TAG) || null,
         targetUrl,
+        expiresAt: Number.isFinite(expiresAt) ? expiresAt : null,
     };
 }
 

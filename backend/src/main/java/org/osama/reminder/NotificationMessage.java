@@ -11,7 +11,8 @@ public record NotificationMessage(
         Instant scheduledAt,
         Instant eventStart,
         Boolean allDay,
-        String taskId
+        String taskId,
+        Instant expiresAt
 ) {
     static NotificationMessage from(Reminder reminder) {
         if (reminder.getNotificationType() == NotificationType.CALENDAR_EVENT && reminder.getEvent() != null) {
@@ -26,6 +27,7 @@ public record NotificationMessage(
                     reminder.getDateTime(),
                     eventStart,
                     event.isAllDay(),
+                    null,
                     null
             );
         }
@@ -39,7 +41,8 @@ public record NotificationMessage(
                 reminder.getDateTime(),
                 null,
                 null,
-                reminder.getTaskId()
+                reminder.getTaskId(),
+                NotificationExpiry.expiresAt(reminder.getNotificationType(), reminder.getDateTime())
         );
     }
 }

@@ -1,5 +1,15 @@
+// Notifications carry an expiresAt from the server; event and task reminders have none and stay.
+async function closeExpiredNotifications() {
+    const now = Date.now();
+    for (const shown of await self.registration.getNotifications()) {
+        const expiresAt = Date.parse(shown.data?.expiresAt ?? '');
+        if (Number.isFinite(expiresAt) && expiresAt <= now) shown.close();
+    }
+}
+
 self.addEventListener('push', event => {
     event.waitUntil((async () => {
+        await closeExpiredNotifications();
         let notification = {};
         try {
             notification = event.data ? event.data.json() : {};
@@ -13,6 +23,8 @@ self.addEventListener('push', event => {
         const tag = `productivity-${notificationId}`;
         const existing = await self.registration.getNotifications({ tag });
         if (existing.length > 0) return;
+        const expiresAt = Date.parse(notification.expiresAt ?? '');
+        if (Number.isFinite(expiresAt) && expiresAt <= Date.now()) return;
 
         let body = notification.body || '';
         if (notification.type === 'CALENDAR_EVENT') {
@@ -33,6 +45,7 @@ self.addEventListener('push', event => {
             data: {
                 notificationId,
                 targetUrl: notification.targetUrl || '/',
+                expiresAt: notification.expiresAt || null,
             },
         });
 

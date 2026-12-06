@@ -12,6 +12,8 @@ import { PreferencesProvider } from '@/providers/PreferencesProvider';
 import { PopupProvider } from '@/providers/PopupProvider';
 import { TaskWorkspaceProvider } from '@/providers/TaskWorkspaceProvider';
 import { AppThemeProvider, useAppTheme } from '@/providers/ThemeProvider';
+// Defines the background task at module scope, as expo-task-manager requires.
+import '@/services/expiredNotifications';
 
 void SplashScreen.preventAutoHideAsync();
 

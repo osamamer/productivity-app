@@ -7,6 +7,8 @@ export interface DesktopNotification {
     tag?: string;
     // An in-app path to open when the notification is clicked.
     targetUrl?: string;
+    // ISO instant after which the notification closes itself; absent ones stay until dismissed.
+    expiresAt?: string;
 }
 
 export interface AppPauseSettings {

@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 import { useActivityTimer } from '../../hooks/useActivityTimer';
 import { activityTimerStore } from '../../services/cache/activityTimerStore';
-import { showSystemNotification } from '../../services/systemNotifications';
+import { expiresIn, showSystemNotification } from '../../services/systemNotifications';
+
+const TIME_UP_NOTIFICATION_MINUTES = 30;
 
 // A countdown that ended long before the app noticed (it was closed) is not announced late.
 const LATE_NOTICE_MS = 60_000;
@@ -27,6 +29,7 @@ export function ActivityTimerAlert() {
                 body: 'The time you set aside is over.',
                 tag: `activity-timer-${session.id}`,
                 data: { targetUrl: '/?mode=leisure' },
+                expiresAt: expiresIn(TIME_UP_NOTIFICATION_MINUTES),
             });
         });
     }, []);
