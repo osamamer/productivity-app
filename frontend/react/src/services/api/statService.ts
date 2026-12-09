@@ -2,7 +2,7 @@ import { apiFetch } from '../utils/apiFetch';
 import {
     StatBootstrapResponse, StatDefinition, StatEntry, StatEntryStatus, StatSummary, StatInsights,
     StatFocusTimeEntry, CreateDefinitionRequest, RecordEntryRequest, UpdateDefinitionRequest,
-    StatRecurringTaskDraft, StatWeeklyTaskSchedule, StatWeeklyTaskScheduleDraft, StatType,
+    StatRecurringTaskDraft, StatWeeklyTaskSchedule, StatWeeklyTaskScheduleDraft, StatType, StatLinkedTasks,
 } from '../../types/Stats';
 import { TaskSeries } from '../../types/TaskSeries';
 import { getAuthCacheScope, getAuthHeaders } from '../utils/authHeaders';
@@ -602,6 +602,16 @@ export const statService = {
             headers: getStatAuthHeaders(),
         });
         if (!response.ok) throw new Error('Failed to fetch recurring task');
+        return response.json();
+    },
+
+    async getLinkedTasks(definitionId: string): Promise<StatLinkedTasks> {
+        const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        const response = await apiFetch(
+            `${STATS_URL}/definitions/${definitionId}/linked-tasks?${new URLSearchParams({ timeZone })}`,
+            { headers: getStatAuthHeaders() },
+        );
+        if (!response.ok) throw new Error('Failed to fetch the connected tasks');
         return response.json();
     },
 

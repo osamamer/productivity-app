@@ -122,6 +122,50 @@ public class StatTaskLinkService {
                 .toList();
     }
 
+    /**
+     * Every task whose completion or deletion feeds {@code definition}, with the reason it is linked. Mirrors
+     * {@link #linkedBooleanDefinitions}: tasks planned for the stat, its repeating task's occurrences and, only
+     * while it has no repeating task, tasks named like one of its linked task names. Deleted occurrences are
+     * not included.
+     */
+    @Transactional(readOnly = true)
+    public List<LinkedTask> linkedTasks(StatDefinition definition, String userId) {
+        Map<String, LinkedTask> linked = new LinkedHashMap<>();
+        taskRepository.findAllByLinkedStatDefinitionIdAndUserId(definition.getId(), userId)
+                .forEach(task -> linked.put(task.getTaskId(), new LinkedTask(task, StatTaskLinkReason.PLANNED)));
+        if (definition.getRecurringTaskSeriesId() != null) {
+            taskRepository.findAllByTaskSeriesIdAndUserIdOrderBySeriesOccurrenceAtAsc(
+                            definition.getRecurringTaskSeriesId(), userId)
+                    .forEach(task -> linked.put(task.getTaskId(),
+                            new LinkedTask(task, StatTaskLinkReason.REPEATING_TASK)));
+        } else {
+            linkedTaskNames(definition).stream()
+                    .flatMap(name -> taskRepository.findAllByUserIdAndNameIgnoreCase(userId, name).stream())
+                    .forEach(task -> linked.putIfAbsent(task.getTaskId(),
+                            new LinkedTask(task, StatTaskLinkReason.SAME_NAME)));
+        }
+        return List.copyOf(linked.values());
+    }
+
+    public record LinkedTask(Task task, StatTaskLinkReason reason) {}
+
+    /**
+     * Tasks named like the stat's linked tasks that do not count for it, because the stat has its own
+     * repeating task. They look connected in the task list, so they are worth showing next to the real links.
+     */
+    @Transactional(readOnly = true)
+    public List<Task> lookalikeTasks(StatDefinition definition, String userId) {
+        if (definition.getRecurringTaskSeriesId() == null) return List.of();
+        java.util.Set<String> linkedIds = linkedTasks(definition, userId).stream()
+                .map(link -> link.task().getTaskId())
+                .collect(Collectors.toSet());
+        return linkedTaskNames(definition).stream()
+                .flatMap(name -> taskRepository.findAllByUserIdAndNameIgnoreCase(userId, name).stream())
+                .filter(task -> !linkedIds.contains(task.getTaskId()))
+                .collect(Collectors.toMap(Task::getTaskId, task -> task, (first, ignored) -> first, LinkedHashMap::new))
+                .values().stream().toList();
+    }
+
     @Transactional
     public void synchronizeTaskCompletion(Task task, String userId) {
         synchronizeTaskCompletion(task, userId, null);

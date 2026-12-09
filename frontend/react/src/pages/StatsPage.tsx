@@ -1906,6 +1906,11 @@ export function StatsPage() {
                         setWeeklyTaskError(null);
                     }}
                     onConfirm={handleSaveWeeklyTaskSchedule}
+                    onConnectedTasksChanged={updated => {
+                        if (updated) setWeeklyTaskTarget(current => current?.id === updated.id ? updated : current);
+                        setResourceRefreshKey(previous => previous + 1);
+                        void loadDefinitions();
+                    }}
                 />
 
                 <StatRecurringTaskDialog

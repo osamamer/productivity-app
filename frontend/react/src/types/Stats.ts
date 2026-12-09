@@ -1,3 +1,5 @@
+import { TaskRecurrenceDay, TaskRecurrenceFrequency, TaskRecurrenceUnit } from './TaskRecurrence';
+
 export type StatType = 'NUMBER' | 'BOOLEAN' | 'RANGE' | 'TIME' | 'DURATION';
 export type StatMorality = 'GOOD' | 'BAD' | 'NEUTRAL' | 'NICE_TO_HAVE' | 'NICE_TO_AVOID';
 export type StatEntryStatus = 'RECORDED' | 'NOT_PLANNED';
@@ -26,6 +28,38 @@ export type StatWeeklyTaskScheduleDraft = {
 export type StatWeeklyTaskSchedule = Omit<StatWeeklyTaskScheduleDraft, 'weekCount'> & {
     weekStartDate: string;
 };
+
+export type StatTaskLinkReason = 'REPEATING_TASK' | 'PLANNED' | 'SAME_NAME';
+
+export interface StatLinkedSeries {
+    seriesId: string;
+    name: string;
+    /** Null for a lookalike: named like a linked task but not counting. */
+    reason: StatTaskLinkReason | null;
+    statsOwnRepeatingTask: boolean;
+    active: boolean;
+    recurrenceFrequency: Exclude<TaskRecurrenceFrequency, 'NONE'>;
+    recurrenceInterval: number | null;
+    recurrenceUnit: TaskRecurrenceUnit | null;
+    recurrenceDaysOfWeek: TaskRecurrenceDay[];
+    nextAt: string | null;
+    upcomingCount: number;
+    completedCount: number;
+}
+
+export interface StatLinkedOneOffTask {
+    taskId: string;
+    name: string;
+    reason: StatTaskLinkReason;
+    scheduledAt: string;
+    completed: boolean;
+}
+
+export interface StatLinkedTasks {
+    series: StatLinkedSeries[];
+    tasks: StatLinkedOneOffTask[];
+    lookalikeSeries: StatLinkedSeries[];
+}
 
 export interface StatDefinition {
     id: string;

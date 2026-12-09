@@ -21,10 +21,13 @@ public class StatController {
     private final StatInsightService statInsightService;
     private final CurrentUserService currentUserService;
     private final SecretStatsAccessService secretStatsAccessService;
+    private final StatLinkedTasksService statLinkedTasksService;
 
     public StatController(StatService statService, StatInsightService statInsightService,
                           CurrentUserService currentUserService,
-                          SecretStatsAccessService secretStatsAccessService) {
+                          SecretStatsAccessService secretStatsAccessService,
+                          StatLinkedTasksService statLinkedTasksService) {
+        this.statLinkedTasksService = statLinkedTasksService;
         this.statService = statService;
         this.statInsightService = statInsightService;
         this.currentUserService = currentUserService;
@@ -175,6 +178,16 @@ public class StatController {
         String userId = currentUserService.getCurrentUserId();
         secretStatsAccessService.requireDefinitionAccess(id, userId, accessToken);
         return statService.getRecurringTask(id, userId);
+    }
+
+    @GetMapping("/definitions/{id}/linked-tasks")
+    public StatLinkedTasksResponse getLinkedTasks(
+            @PathVariable String id,
+            @RequestParam(required = false) String timeZone,
+            @RequestHeader(value = "X-Secret-Stats-Access", required = false) String accessToken) {
+        String userId = currentUserService.getCurrentUserId();
+        secretStatsAccessService.requireDefinitionAccess(id, userId, accessToken);
+        return statLinkedTasksService.linkedTasks(id, statService.resolveTaskTimeZone(timeZone), userId);
     }
 
     @GetMapping("/definitions/{id}/weekly-task-schedule")

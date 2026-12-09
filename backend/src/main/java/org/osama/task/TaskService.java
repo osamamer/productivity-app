@@ -822,7 +822,7 @@ public class TaskService {
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found: " + taskId));
 
         if (task.getTaskSeriesId() != null) {
-            return deleteRecurringSeriesCompletely(task.getTaskSeriesId(), userId, markLinkedStatsNo);
+            return deleteRecurringSeriesCompletely(task.getTaskSeriesId(), userId);
         }
 
         List<Task> subtasks = findTaskDescendants(List.of(taskId), userId);
@@ -881,13 +881,12 @@ public class TaskService {
                 subtaskRuntime.merge(occurrenceRuntime), Map.of(), Map.of(), statEntriesToRestore);
     }
 
+    /**
+     * Deletes the occurrences after the selected one and ends the series there. Linked stat entries are left
+     * alone: an upcoming day that no longer has a task is unplanned, not a No.
+     */
     @Transactional
     public TaskDeletionReceipt deleteTaskFutureOccurrences(String taskId, String userId) {
-        return deleteTaskFutureOccurrences(taskId, userId, true);
-    }
-
-    @Transactional
-    public TaskDeletionReceipt deleteTaskFutureOccurrences(String taskId, String userId, boolean markLinkedStatsNo) {
         Task selectedTask = taskRepository.findTaskByTaskIdAndUserId(taskId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found: " + taskId));
         String seriesId = selectedTask.getTaskSeriesId();
@@ -913,9 +912,6 @@ public class TaskService {
         List<String> reminderIds = reminderIdsForTasks(taskIds, userId);
         TaskDeletionReceipt.TaskSeriesState previousSeriesState = new TaskDeletionReceipt.TaskSeriesState(
                 series.getRecurrenceEndDate(), series.isActive());
-        List<TaskDeletionReceipt.StatEntryState> statEntriesToRestore = markLinkedStatsNo
-                ? statTaskLinkService.synchronizeTaskDeletion(occurrences, userId)
-                : List.of();
 
         taskGroupService.removeTasksFromGroups(taskIds, userId);
         deleteTaskReminders(taskIds, userId);
@@ -929,16 +925,15 @@ public class TaskService {
         log.info("Future recurring task occurrences deleted: userId={} taskId={} seriesId={} boundary={} occurrenceCount={}",
                 userId, taskId, seriesId, boundary, occurrences.size());
         return deletionReceipt(tasks, List.of(), groups, reminderIds, runtime, Map.of(),
-                Map.of(seriesId, previousSeriesState), statEntriesToRestore);
+                Map.of(seriesId, previousSeriesState), List.of());
     }
 
+    /**
+     * Deletes a series with every occurrence. Linked stat entries are history and stay as they are; only
+     * deleting a single occurrence records that day as a No.
+     */
     @Transactional
     public TaskDeletionReceipt deleteRecurringSeriesCompletely(String seriesId, String userId) {
-        return deleteRecurringSeriesCompletely(seriesId, userId, true);
-    }
-
-    @Transactional
-    public TaskDeletionReceipt deleteRecurringSeriesCompletely(String seriesId, String userId, boolean markLinkedStatsNo) {
         var series = taskSeriesRepository.findBySeriesIdAndUserId(seriesId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Task series not found: " + seriesId));
         List<Task> occurrences = taskRepository
@@ -954,9 +949,6 @@ public class TaskService {
                 .getRecurringSeriesLink(seriesId, userId)
                 .map(definitionId -> Map.of(seriesId, definitionId))
                 .orElseGet(Map::of);
-        List<TaskDeletionReceipt.StatEntryState> statEntriesToRestore = markLinkedStatsNo
-                ? statTaskLinkService.synchronizeTaskDeletion(occurrences, userId)
-                : List.of();
 
         taskGroupService.removeTasksFromGroups(taskIds, userId);
         deleteTaskReminders(taskIds, userId);
@@ -968,7 +960,7 @@ public class TaskService {
         log.info("Recurring task series soft-deleted: userId={} seriesId={} occurrenceCount={}",
                 userId, seriesId, occurrences.size());
         return deletionReceipt(tasks, List.of(seriesId), groups, reminderIds, runtime,
-                linkedDefinitions, Map.of(), statEntriesToRestore);
+                linkedDefinitions, Map.of(), List.of());
     }
 
     @Transactional

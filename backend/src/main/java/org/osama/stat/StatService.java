@@ -590,7 +590,7 @@ public class StatService {
                         && task.getSeriesOccurrenceAt().isAfter(now))
                 .map(Task::getTaskId)
                 .toList();
-        futureTaskIds.forEach(taskId -> taskService.deleteTaskOccurrence(taskId, userId));
+        futureTaskIds.forEach(taskId -> taskService.deleteTaskOccurrence(taskId, userId, false));
         taskSeriesService.deactivateSeries(seriesId, userId);
         statTaskLinkService.preserveRecurringTaskLinks(seriesId, definitionId, userId);
         definition.setRecurringTaskSeriesId(null);
@@ -823,7 +823,7 @@ public class StatService {
         String seriesId = definition.getRecurringTaskSeriesId();
         if (seriesId == null) return withFocusTaskNames(definition);
 
-        taskService.deleteRecurringSeriesCompletely(seriesId, userId, false);
+        taskService.deleteRecurringSeriesCompletely(seriesId, userId);
         definition.setRecurringTaskSeriesId(null);
         StatDefinition savedDefinition = definitionRepository.save(definition);
         log.info("Recurring task series deleted for boolean stat: userId={} statDefinitionId={} seriesId={}",

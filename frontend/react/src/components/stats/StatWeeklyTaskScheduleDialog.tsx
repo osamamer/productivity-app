@@ -11,6 +11,7 @@ import {
     isStatScheduleDayAvailable,
 } from './statRecurringTaskUtils';
 import { MAX_STAT_TASK_SCHEDULE_WEEKS, StatTaskSchedulePeriodFields } from './StatTaskSchedulePeriodFields';
+import { StatConnectedTasks } from './StatConnectedTasks';
 
 type PopupPosition = { top: number; left: number };
 
@@ -25,6 +26,7 @@ type Props = {
     onWeekChange: (weekStartDate: string) => void;
     onClose: () => void;
     onConfirm: (draft: StatWeeklyTaskScheduleDraft, keepRepeating: boolean) => void;
+    onConnectedTasksChanged: (updated?: StatDefinition) => void;
 };
 
 const PRIORITY_OPTIONS = [
@@ -50,6 +52,7 @@ export function StatWeeklyTaskScheduleDialog({
     onWeekChange,
     onClose,
     onConfirm,
+    onConnectedTasksChanged,
 }: Props) {
     const [draft, setDraft] = useState<StatWeeklyTaskScheduleDraft>(defaultStatWeeklyTaskScheduleDraft());
     const [keepRepeating, setKeepRepeating] = useState(false);
@@ -206,6 +209,13 @@ export function StatWeeklyTaskScheduleDialog({
                             </Stack>
                         </Box>
                         {error && <Alert severity="error">{error}</Alert>}
+                        {definition && (
+                            <StatConnectedTasks
+                                definition={definition}
+                                disabled={saving}
+                                onChanged={onConnectedTasksChanged}
+                            />
+                        )}
                     </Stack>
                 </DialogContent>
                 <DialogActions>
