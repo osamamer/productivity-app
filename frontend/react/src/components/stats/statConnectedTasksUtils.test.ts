@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { StatLinkedSeries } from '../../types/Stats';
-import { describeRepeat, hasCompetingRepeatingTasks, visibleSeries } from './statConnectedTasks';
+import { describeRepeat, hasCompetingRepeatingTasks, visibleSeries } from './statConnectedTasksUtils';
 
 function series(overrides: Partial<StatLinkedSeries> = {}): StatLinkedSeries {
     return {

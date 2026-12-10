@@ -5,7 +5,7 @@ import { format, parseISO } from 'date-fns';
 import { StatDefinition } from '../../types/Stats';
 import { formatDurationValue, formatTimeValue } from '../../services/utils/statValues';
 import { StatChartPoint, StatChartPointClickEvent } from './statChartTypes';
-import { dayGridWeeks, durationIntensity, timeShift, type DayGridCell } from './statDayGrid';
+import { dayGridWeeks, durationIntensity, timeShift, type DayGridCell } from './statDayGridUtils';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Up to a month each day is a labelled tile; longer ranges become a compact heatmap.

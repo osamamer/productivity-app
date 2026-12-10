@@ -5,7 +5,7 @@ import { statService } from '../../services/api/statService';
 import { taskService } from '../../services/api/taskService';
 import {
     describeRepeat, formatWhen, hasCompetingRepeatingTasks, linkReasonText, visibleSeries,
-} from './statConnectedTasks';
+} from './statConnectedTasksUtils';
 
 type Props = {
     definition: StatDefinition;

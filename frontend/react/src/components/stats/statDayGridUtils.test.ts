@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayGridWeeks, durationIntensity, timeShift } from './statDayGrid';
+import { dayGridWeeks, durationIntensity, timeShift } from './statDayGridUtils';
 
 describe('the per-day grid for duration and time stats', () => {
     it('lays days out in weeks starting on Sunday, empty days included', () => {
