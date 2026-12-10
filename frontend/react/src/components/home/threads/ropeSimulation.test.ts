@@ -61,6 +61,29 @@ describe('a hanging string', () => {
         expect(furthest).toBeGreaterThan(10);
     });
 
+    it('swings less for a small move of the page than for a long one', () => {
+        const swing = (frames: number) => {
+            const rope = createRope(50, 0, 120, 0);
+            let furthest = 0;
+            for (let frame = 0; frame < 240; frame++) {
+                if (frame < frames) shiftAnchor(rope, 10);
+                stepRope(rope, 1 / 60, { time: 0, wind: 0 });
+                furthest = Math.max(furthest, Math.abs(end(rope).x - 50));
+            }
+            return furthest;
+        };
+        expect(swing(2)).toBeLessThan(swing(20) / 2);
+    });
+
+    it('bends like a string when the page moves, the top following first', () => {
+        const rope = createRope(50, 0, 120, 0);
+        shiftAnchor(rope, 20);
+        run(rope, 0.05);
+        const middle = rope.points[Math.floor(rope.points.length / 2)];
+        const straightLine = 50 + (end(rope).x - 50) * (Math.floor(rope.points.length / 2) / (rope.points.length - 1));
+        expect(Math.abs(middle.x - straightLine)).toBeGreaterThan(2);
+    });
+
     it('swings a little when it first appears', () => {
         const rope = createRope(50, 0, 120, 0);
         nudgeRope(rope, 1.6);

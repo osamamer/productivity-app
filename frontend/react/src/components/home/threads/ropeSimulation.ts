@@ -95,20 +95,19 @@ export function stepRope(rope: Rope, dt: number, forces: StepForces): void {
 
 /**
  * Lets the string lag behind when the page around it moves sideways by `dx` (the side drawer opening,
- * for one), so it swings after. However far or long the page moves, the free end never trails by more
- * than `MAX_SWAY`, about what a quick pass of the pointer does.
+ * for one). Every free point keeps part of its place on screen, the same amount all the way down, so
+ * the top is pulled along first and the bend runs down the string, as when the pointer brushes it.
+ * The further the free end already trails, the less a move in the same direction adds, so a long
+ * move ends in a sway of about `MAX_SWAY` instead of a whip; nothing is clamped, so the swing carries on.
  */
 export function shiftAnchor(rope: Rope, dx: number): void {
+    const trail = rope.points[rope.points.length - 1].x - rope.anchorX;
+    const growing = Math.sign(trail) === -Math.sign(dx);
+    const room = growing ? Math.max(0, 1 - Math.abs(trail) / MAX_SWAY) : 1;
+    const shift = dx * INERTIA * room * room;
     for (let i = 1; i < rope.points.length; i++) {
-        const point = rope.points[i];
-        const limit = MAX_SWAY * (i / (rope.points.length - 1));
-        const offset = point.x - rope.anchorX;
-        // A point already further out than the limit is left where it is rather than yanked back.
-        const lagged = Math.max(Math.min(-limit, offset), Math.min(Math.max(limit, offset), offset - dx));
-        const shift = lagged - offset;
-        point.x += shift;
-        // Held at the limit it also loses its sideways speed, or the move would keep feeding the swing.
-        point.px = Math.abs(shift + dx) < 0.01 ? point.px + shift : point.x;
+        rope.points[i].x -= shift;
+        rope.points[i].px -= shift;
     }
 }
 
@@ -119,7 +118,9 @@ export function nudgeRope(rope: Rope, strength: number): void {
     }
 }
 
-const MAX_SWAY = 32;
+const MAX_SWAY = 36;
+// The share of its place on screen a string keeps when the page moves under it.
+const INERTIA = 0.5;
 
 function push(point: RopePoint, pointer: NonNullable<StepForces['pointer']>, dt: number) {
     const distance = Math.hypot(point.x - pointer.x, point.y - pointer.y);
