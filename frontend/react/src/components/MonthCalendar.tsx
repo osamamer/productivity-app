@@ -69,6 +69,8 @@ import { dayService, taskService } from "../services/api";
 import { AppDateField } from "./input/AppPickerFields";
 import { timePopperSx } from "./input/pickerPopperStyles";
 import { TaskRecurrenceCustomOptions, TaskRecurrencePicker } from "./task/TaskRecurrencePicker";
+import { ScopeChoice } from './task/when/ScopeChoice';
+import type { ChangeScope } from './task/when/whenModel';
 import { TaskReminderPicker } from "./task/TaskReminderPicker";
 import { useEventSizeRemeasure } from './calendar/useEventSizeRemeasure';
 import { WeekPlanner } from './calendar/week-plan/WeekPlanner';
@@ -250,6 +252,7 @@ export function MonthCalendar({
         importance: number;
     } | null>(null);
     const [taskPriorityScope, setTaskPriorityScope] = useState<'occurrence' | 'series' | null>(null);
+    const [taskReminderScope, setTaskReminderScope] = useState<ChangeScope>('occurrence');
     const [taskCalendarScopeRequest, setTaskCalendarScopeRequest] = useState<{
         anchorEl: HTMLElement;
         calendarId: string;
@@ -1262,6 +1265,7 @@ export function MonthCalendar({
         setSelectedTaskSnapshot(task);
         setTaskPriorityScopeRequest(null);
         setTaskPriorityScope(null);
+        setTaskReminderScope('occurrence');
         setTaskCalendarScopeRequest(null);
         setTaskCalendarScope(null);
         setRecurrenceLoading(Boolean(task.taskSeriesId) && !task.optimisticRecurrence);
@@ -1697,6 +1701,7 @@ export function MonthCalendar({
         setTaskDialogOpen(false);
         setTaskPriorityScopeRequest(null);
         setTaskPriorityScope(null);
+        setTaskReminderScope('occurrence');
         setTaskCalendarScopeRequest(null);
         setTaskCalendarScope(null);
         setTaskDeleteConfirmationOpen(false);
@@ -1861,6 +1866,11 @@ export function MonthCalendar({
                     taskDraft.scheduledPerformDateTime ?? '',
                 );
             }
+            const reminder = taskDraft.reminderMinutesBefore ?? null;
+            if (taskReminderScope === 'all' && selectedTask.taskSeriesId
+                && reminder !== (selectedTask.reminderMinutesBefore ?? null)) {
+                await taskService.updateTaskSeriesReminder(selectedTask.taskSeriesId, reminder);
+            }
             if (updatePriorityForSeries && selectedTask.taskSeriesId) {
                 taskSeriesRef.current = await taskService.updateTaskSeriesImportance(
                     selectedTask.taskSeriesId,
@@ -1875,7 +1885,7 @@ export function MonthCalendar({
         } finally {
             setTaskSaving(false);
         }
-    }, [closeTaskDialog, onRefreshTasks, onUpdateTask, saveTaskRecurrence, selectedTask, taskDraft, taskPriorityScope, taskCalendarScope]);
+    }, [closeTaskDialog, onRefreshTasks, onUpdateTask, saveTaskRecurrence, selectedTask, taskDraft, taskPriorityScope, taskReminderScope, taskCalendarScope]);
 
     const completedDayTaskEvents = moreDayPopover?.events.filter(eventApi =>
         eventApi.extendedProps.eventType === 'task' && eventApi.extendedProps.completed === true,
@@ -3418,6 +3428,14 @@ export function MonthCalendar({
                                     ? { ...prev, reminderMinutesBefore }
                                     : prev)}
                             />
+                            {selectedTask.taskSeriesId && (taskDraft.reminderMinutesBefore ?? null)
+                                !== (selectedTask.reminderMinutesBefore ?? null) && (
+                                <ScopeChoice
+                                    label="Apply the new reminder to"
+                                    value={taskReminderScope}
+                                    onChange={setTaskReminderScope}
+                                />
+                            )}
 
                             {selectedTask.tag && (
                                 <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'left' }}>

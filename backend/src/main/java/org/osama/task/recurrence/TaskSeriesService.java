@@ -225,8 +225,9 @@ public class TaskSeriesService {
     }
 
     /**
-     * Sets the reminder of the series and of every unfinished occurrence from now on; past and completed
-     * occurrences keep theirs.
+     * Sets the reminder of the series and of every unfinished occurrence from today on, today's included
+     * even when its time has passed, as it may be the one being edited. Earlier and completed occurrences
+     * keep theirs.
      */
     @Transactional
     public TaskSeriesResponse updateReminder(String seriesId, Integer reminderMinutesBefore, String userId) {
@@ -234,11 +235,11 @@ public class TaskSeriesService {
                 .orElseThrow(() -> new ResourceNotFoundException("Task series not found: " + seriesId));
         series.setReminderMinutesBefore(reminderMinutesBefore);
         TaskSeries saved = seriesRepository.save(series);
-        LocalDateTime now = LocalDateTime.now(ZoneId.of(series.getTimeZone()));
+        LocalDateTime today = LocalDate.now(ZoneId.of(series.getTimeZone())).atStartOfDay();
         List<Task> upcoming = taskRepository.findAllByTaskSeriesIdAndUserIdOrderBySeriesOccurrenceAtAsc(seriesId, userId)
                 .stream()
                 .filter(task -> !task.isCompleted() && task.getScheduledPerformDateTime() != null
-                        && task.getScheduledPerformDateTime().isAfter(now))
+                        && !task.getScheduledPerformDateTime().isBefore(today))
                 .toList();
         upcoming.forEach(task -> {
             UpdateTaskRequest update = new UpdateTaskRequest();

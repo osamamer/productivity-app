@@ -84,7 +84,7 @@ import { taskCompletionFeedbackKind } from '../services/utils/taskCompletionFeed
 import { taskDateKey } from '../services/utils/taskDate';
 import { BulkTaskDatePopover } from '../components/task/BulkTaskDatePopover';
 import { findKeyboardDeleteAnchor, useKeyboardDelete } from '../hooks/useKeyboardDelete';
-import { TaskReminderPicker } from '../components/task/TaskReminderPicker';
+import { HomeTaskReminderEditor } from '../components/home/HomeTaskReminderEditor';
 import { usePomodoro } from '../hooks/usePomodoro';
 import { TodayEventsSection } from '../components/home/TodayEventsSection';
 import { SectionErrorBoundary } from '../components/SectionErrorBoundary';
@@ -766,6 +766,16 @@ function LaborHome({ modeSwitch, notice, eveningStarted = false }: {
             await refreshTaskBuckets(true);
         }
     }, [allTasks, homeDayEndHour, homeDisplayDayKey, homeTodayTasks, refreshTaskBuckets, updateTaskInState]);
+
+    const updateSeriesReminder = async (seriesId: string, reminderMinutesBefore: number | null) => {
+        try {
+            await taskService.updateTaskSeriesReminder(seriesId, reminderMinutesBefore);
+        } catch (err) {
+            console.error('Error updating the series reminder:', err);
+            showTaskFeedback('error', 'Could not change the reminder right now.');
+        }
+        await refreshTaskBuckets(true);
+    };
 
     const handleScheduledDateEditComplete = useCallback((taskId: string) => {
         const pendingEdit = pendingHomeDateEditsRef.current.get(taskId);
@@ -3895,34 +3905,12 @@ function LaborHome({ modeSwitch, notice, eveningStarted = false }: {
                         const task = allTasks.find(item => item.taskId === taskReminderEditor.taskId);
                         if (!task) return null;
                         return (
-                            <Box onClick={event => event.stopPropagation()}>
-                                <Typography variant="subtitle2" sx={{ mb: 1.25 }} noWrap>
-                                    {task.reminderMinutesBefore == null ? 'Add reminder' : 'Edit reminder'}
-                                </Typography>
-                                <TaskReminderPicker
-                                    value={task.reminderMinutesBefore}
-                                    scheduledAt={task.scheduledPerformDateTime}
-                                    disabled={!task.scheduledPerformDateTime}
-                                    onChange={reminderMinutesBefore => {
-                                        void updateTask(task.taskId, { reminderMinutesBefore });
-                                    }}
-                                />
-                                {!task.scheduledPerformDateTime && (
-                                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-                                        Schedule this task first to add a reminder.
-                                    </Typography>
-                                )}
-                                {task.reminderMinutesBefore != null && (
-                                    <Button
-                                        size="small"
-                                        color="error"
-                                        sx={{ mt: 1.25 }}
-                                        onClick={() => void updateTask(task.taskId, { reminderMinutesBefore: null })}
-                                    >
-                                        Delete reminder
-                                    </Button>
-                                )}
-                            </Box>
+                            <HomeTaskReminderEditor
+                                key={task.taskId}
+                                task={task}
+                                onSave={reminderMinutesBefore => void updateTask(task.taskId, { reminderMinutesBefore })}
+                                onSaveSeries={(seriesId, reminderMinutesBefore) => void updateSeriesReminder(seriesId, reminderMinutesBefore)}
+                            />
                         );
                     })()}
                 </Popover>

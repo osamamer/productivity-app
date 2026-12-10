@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -367,6 +368,19 @@ class TaskSeriesServiceTest {
                 .stream()
                 .map(task -> taskService.getTaskForUserOrThrow(task.getTaskId(), USER_ID).getReminderMinutesBefore())
                 .allMatch(minutes -> Integer.valueOf(15).equals(minutes)));
+    }
+
+    @Test
+    void settingTheSeriesReminderIncludesTodaysOccurrenceAfterItsTimeHasPassed() {
+        LocalDateTime midnight = LocalDate.now(ZoneOffset.UTC).atStartOfDay();
+        NewTaskRequest request = request(midnight);
+        request.setRecurrenceFrequency(TaskRecurrenceFrequency.DAILY);
+        request.setRecurrenceEndDate(midnight.toLocalDate().plusDays(1));
+        Task today = taskSeriesService.createSeries(request, USER_ID);
+
+        taskSeriesService.updateReminder(today.getTaskSeriesId(), 15, USER_ID);
+
+        assertEquals(15, taskService.getTaskForUserOrThrow(today.getTaskId(), USER_ID).getReminderMinutesBefore());
     }
 
     @Test
