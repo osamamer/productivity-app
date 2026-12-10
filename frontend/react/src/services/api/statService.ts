@@ -410,6 +410,9 @@ export const statService = {
         if (secret && !this.hasSecretStatsAccess()) {
             lockedSecretDefinitionIds.add(id);
             clearSecretStatsCaches();
+        } else {
+            lockedSecretDefinitionIds.delete(id);
+            invalidateDefinitionsCache();
         }
         invalidateResource('stats', 'stat-definition');
         return definition;

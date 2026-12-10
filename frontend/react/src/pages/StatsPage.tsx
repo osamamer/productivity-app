@@ -106,6 +106,15 @@ function popupPositionForElement(element: HTMLElement): PopupPosition {
     return { top: bounds.bottom + 8, left: bounds.left };
 }
 
+/**
+ * The selected stats that pass `keep`, as the same array when all do. A new array for an unchanged
+ * selection loops rendering: the selection popup's layout effect runs again on every change.
+ */
+function keepSelected(selected: string[], keep: (id: string) => boolean): string[] {
+    const next = selected.filter(keep);
+    return next.length === selected.length ? selected : next;
+}
+
 export function StatsPage() {
     const theme = useTheme();
     const navigate = useNavigate();
@@ -176,6 +185,7 @@ export function StatsPage() {
     const [focusTaskAnchorPosition, setFocusTaskAnchorPosition] = useState<PopupPosition | null>(null);
     const [focusTaskFeedback, setFocusTaskFeedback] = useState<string | null>(null);
     const [errorSnackbar, setErrorSnackbar] = useState<string | null>(null);
+    const [secretFeedback, setSecretFeedback] = useState<string | null>(null);
     const [secretStatsEnabled, setSecretStatsEnabled] = useState(() => statService.hasSecretStatsAccess());
     const [showArchived, setShowArchived] = useState(false);
     const showArchivedRef = useRef(false);
@@ -267,9 +277,8 @@ export function StatsPage() {
                     if (prev && visibleDefs.some(d => d.id === prev)) return prev;
                     return visibleDefs[0]?.id ?? null;
                 });
-                setSelectedStatIds(previous => previous.filter(id =>
-                    listDefinitions(mergedDefinitions).some(definition => definition.id === id),
-                ));
+                setSelectedStatIds(previous => keepSelected(previous, id =>
+                    listDefinitions(mergedDefinitions).some(definition => definition.id === id),));
             })
             .catch(e => {
                 console.error('Failed to load stat definitions:', e);
@@ -323,9 +332,8 @@ export function StatsPage() {
                 setSelectedId(previous => listableDefinitions.some(definition => definition.id === previous)
                     ? previous
                     : listableDefinitions[0]?.id ?? null);
-                setSelectedStatIds(previous => previous.filter(id =>
-                    listableDefinitions.some(definition => definition.id === id),
-                ));
+                setSelectedStatIds(previous => keepSelected(previous, id =>
+                    listableDefinitions.some(definition => definition.id === id),));
             }
         }
         void loadDefinitions(origin === 'secret-access');
@@ -434,7 +442,7 @@ export function StatsPage() {
         }));
         setGroups(groupsRef.current);
         setSelectedId(current => current === pending.tempId ? null : current);
-        setSelectedStatIds(previous => previous.filter(id => id !== pending.tempId));
+        setSelectedStatIds(previous => keepSelected(previous, id => id !== pending.tempId));
         if (selectionAnchorRef.current === pending.tempId) selectionAnchorRef.current = null;
         showErrorSnackbar('Could not create that statistic.');
     };
@@ -570,7 +578,7 @@ export function StatsPage() {
             setDefinitions(next);
         };
         apply(archived);
-        if (archived && !showArchivedRef.current) setSelectedStatIds(previous => previous.filter(id => id !== definition.id));
+        if (archived && !showArchivedRef.current) setSelectedStatIds(previous => keepSelected(previous, id => id !== definition.id));
         void statService.updateArchived(definition.id, archived).catch(error => {
             console.error('Failed to archive stat:', error);
             apply(!archived);
@@ -582,6 +590,10 @@ export function StatsPage() {
         closeContextMenu();
         try {
             const updated = await statService.updateSecret(definition.id, !definition.secret);
+            reconcileDefinition(updated);
+            setSecretFeedback(updated.secret
+                ? `“${updated.name}” is now secret.`
+                : `Secret protection removed from “${updated.name}”.`);
             if (updated.secret && !statService.hasSecretStatsAccess()) {
                 const visibleDefinitions = definitionsRef.current.filter(item => item.id !== updated.id);
                 definitionsRef.current = visibleDefinitions;
@@ -589,7 +601,7 @@ export function StatsPage() {
                 setSelectedId(previous => previous === updated.id
                     ? listDefinitions(visibleDefinitions)[0]?.id ?? null
                     : previous);
-                setSelectedStatIds(previous => previous.filter(id => id !== updated.id));
+                setSelectedStatIds(previous => keepSelected(previous, id => id !== updated.id));
             }
         } catch {
             showErrorSnackbar('Could not update statistic privacy.');
@@ -907,7 +919,7 @@ export function StatsPage() {
             ...group,
             statDefinitionIds: group.statDefinitionIds.filter(id => id !== target.id),
         })));
-        setSelectedStatIds(previous => previous.filter(id => id !== target.id));
+        setSelectedStatIds(previous => keepSelected(previous, id => id !== target.id));
         if (selectedId === target.id) {
             setSelectedId(listDefinitions(nextDefinitions).find(definition =>
                 !pendingStatCreationsRef.current.has(definition.id),
@@ -1692,32 +1704,34 @@ export function StatsPage() {
                 >
                     <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ flex: 1 }}>
                         <Typography variant="h5" fontWeight={600}>Statistics</Typography>
-                        <FormControlLabel
-                            control={(
-                                <Switch
-                                    size="small"
-                                    checked={secretStatsEnabled}
-                                    onChange={handleSecretVisibilityChange}
-                                    inputProps={{ 'aria-label': 'Show secret statistics' }}
-                                />
-                            )}
-                            label="Show secret stats"
-                            sx={{ m: 0, '& .MuiFormControlLabel-label': { fontSize: '0.8rem' } }}
-                        />
-                        {(showArchived || hasArchivedStats(definitions)) && (
+                        <Stack direction="row" alignItems="center" justifyContent="flex-end" flexWrap="wrap" columnGap={2} sx={{ mr: { sm: 1 } }}>
                             <FormControlLabel
                                 control={(
                                     <Switch
                                         size="small"
-                                        checked={showArchived}
-                                        onChange={event => setShowArchived(event.target.checked)}
-                                        inputProps={{ 'aria-label': 'Show archived statistics' }}
+                                        checked={secretStatsEnabled}
+                                        onChange={handleSecretVisibilityChange}
+                                        inputProps={{ 'aria-label': 'Show secret statistics' }}
                                     />
                                 )}
-                                label="Show archived"
+                                label="Show secret stats"
                                 sx={{ m: 0, '& .MuiFormControlLabel-label': { fontSize: '0.8rem' } }}
                             />
-                        )}
+                            {(showArchived || hasArchivedStats(definitions)) && (
+                                <FormControlLabel
+                                    control={(
+                                        <Switch
+                                            size="small"
+                                            checked={showArchived}
+                                            onChange={event => setShowArchived(event.target.checked)}
+                                            inputProps={{ 'aria-label': 'Show archived statistics' }}
+                                        />
+                                    )}
+                                    label="Show archived"
+                                    sx={{ m: 0, '& .MuiFormControlLabel-label': { fontSize: '0.8rem' } }}
+                                />
+                            )}
+                        </Stack>
                     </Stack>
                     <Stack direction="row" spacing={1} justifyContent={{ xs: 'flex-end', sm: 'flex-start' }}>
                         <Button
@@ -2538,6 +2552,12 @@ export function StatsPage() {
                     {errorSnackbar}
                 </Alert>
             </Snackbar>
+            <Snackbar
+                open={Boolean(secretFeedback)}
+                autoHideDuration={4000}
+                onClose={() => setSecretFeedback(null)}
+                message={secretFeedback ?? ''}
+            />
             <Snackbar
                 open={Boolean(recurringTaskFeedback)}
                 autoHideDuration={4000}
