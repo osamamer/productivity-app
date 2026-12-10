@@ -1,6 +1,6 @@
 const KEY = 'claritard:home-attention-hidden';
 
-type Stored = { date: string; ids: string[] };
+type Stored = { date: string; ids: string[]; all?: boolean };
 
 function read(): Stored | null {
     try {
@@ -17,14 +17,28 @@ export function hiddenAttention(date: string): string[] {
     return stored?.date === date ? stored.ids : [];
 }
 
-/** Hides an item for the rest of `date`; returns everything hidden that day. */
-export function hideAttention(date: string, id: string): string[] {
-    const ids = [...hiddenAttention(date).filter(hidden => hidden !== id), id];
+/** Whether every suggestion was closed on `date`, ones that turn up later included. */
+export function attentionClosed(date: string): boolean {
+    const stored = read();
+    return stored?.date === date && stored.all === true;
+}
+
+function write(stored: Stored): void {
     try {
-        window.localStorage.setItem(KEY, JSON.stringify({ date, ids }));
+        window.localStorage.setItem(KEY, JSON.stringify(stored));
     } catch (error) {
         // Still hidden for this visit; it may come back after a reload.
         console.error('Could not remember a hidden Home suggestion:', error);
     }
+}
+
+export function closeAttention(date: string): void {
+    write({ date, ids: hiddenAttention(date), all: true });
+}
+
+/** Hides an item for the rest of `date`; returns everything hidden that day. */
+export function hideAttention(date: string, id: string): string[] {
+    const ids = [...hiddenAttention(date).filter(hidden => hidden !== id), id];
+    write({ date, ids, all: attentionClosed(date) });
     return ids;
 }

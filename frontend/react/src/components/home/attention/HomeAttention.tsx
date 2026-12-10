@@ -20,7 +20,7 @@ import { NudgeCardShell } from '../../nudges/NudgeCardShell';
 import { useNudgeAction } from '../../nudges/useNudgeAction';
 import { attentionQueue, AttentionItem, homeAttention } from './attentionModel';
 import { attentionText } from './attentionText';
-import { hiddenAttention, hideAttention } from './attentionDismissals';
+import { attentionClosed, closeAttention, hiddenAttention, hideAttention } from './attentionDismissals';
 import { useOpenThreads } from './useOpenThreads';
 
 const NOTHING_DELETED: ReadonlySet<string> = new Set();
@@ -28,8 +28,8 @@ const SCHEDULE_FORMAT = "yyyy-MM-dd'T'HH:mm:ss";
 
 /**
  * One thing on Home worth a look, above the task input: an important task left from an earlier
- * day, a thread that wants attention, a task starting soon or one that keeps moving. It can be
- * hidden for today or passed over for the next one. `waiting` keeps it back while another card
+ * day, a thread that wants attention, a task starting soon or one that keeps moving. Next passes
+ * over it for another; closing the card hides every suggestion for today. `waiting` keeps it back while another card
  * (the morning question, a nudge, last night's follow-up) is speaking.
  */
 export function HomeAttention({ waiting, nudges }: { waiting: boolean; nudges: NudgeState | null }) {
@@ -43,7 +43,11 @@ export function HomeAttention({ waiting, nudges }: { waiting: boolean; nudges: N
     const { busy, failed, run } = useNudgeAction();
     const [hidden, setHidden] = useState(() => ({ date, ids: hiddenAttention(date) }));
     const [passed, setPassed] = useState<string[]>([]);
-    if (hidden.date !== date) setHidden({ date, ids: hiddenAttention(date) });
+    const [closedOn, setClosedOn] = useState(() => (attentionClosed(date) ? date : null));
+    if (hidden.date !== date) {
+        setHidden({ date, ids: hiddenAttention(date) });
+        setClosedOn(attentionClosed(date) ? date : null);
+    }
 
     const items = useMemo(() => homeAttention({
         now: new Date(now),
@@ -58,9 +62,13 @@ export function HomeAttention({ waiting, nudges }: { waiting: boolean; nudges: N
 
     const queue = attentionQueue(items, passed);
     const item = queue[0];
-    if (waiting || activePomodoro?.active || !item) return null;
+    if (closedOn === date || waiting || activePomodoro?.active || !item) return null;
 
     const hide = (target: AttentionItem) => setHidden({ date, ids: hideAttention(date, target.id) });
+    const close = () => {
+        closeAttention(date);
+        setClosedOn(date);
+    };
     const next = () => setPassed(previous => [...previous.filter(id => id !== item.id), item.id]);
     const update = (taskId: string, updates: TaskUpdate, done?: () => void) => run(async () => {
         replaceTaskInState(taskId, await taskService.updateTask(taskId, updates));
@@ -127,7 +135,7 @@ export function HomeAttention({ waiting, nudges }: { waiting: boolean; nudges: N
                 why={why}
                 failed={failed}
                 aside={(
-                    <IconButton size="small" aria-label="Hide for today" title="Hide for today" onClick={() => hide(item)} sx={{ mt: -0.5, mr: -1 }}>
+                    <IconButton size="small" aria-label="Hide all for today" title="Hide all for today" onClick={close} sx={{ mt: -0.5, mr: -1 }}>
                         <CloseRoundedIcon fontSize="small" />
                     </IconButton>
                 )}

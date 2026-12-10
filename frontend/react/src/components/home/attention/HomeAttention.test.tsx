@@ -31,21 +31,21 @@ describe('Home attention', () => {
         expect(backend.tasks.find(task => task.taskId === 'rent')?.scheduledPerformDateTime).toBe(`${TODAY}T09:00:00`);
     });
 
-    it('stays hidden for the rest of the day once hidden', async () => {
+    it('closes every suggestion for the rest of the day', async () => {
         const user = userEvent.setup();
-        await renderHome({ now: NOW, tasks: [rent()] });
-        await user.click(within(await card()).getByRole('button', { name: 'Hide for today' }));
+        const call = () => makeTask({ taskId: 'call', name: 'Call the bank', importance: 6, scheduledPerformDateTime: `${YESTERDAY}T11:00:00` });
+        await renderHome({ now: NOW, tasks: [rent(), call()] });
+        await user.click(within(await card()).getByRole('button', { name: 'Hide all for today' }));
         expect(screen.queryByRole('region', { name: 'Worth a look' })).not.toBeInTheDocument();
 
         const stored = window.localStorage.getItem('claritard:home-attention-hidden');
         cleanup();
         window.localStorage.setItem('claritard:home-attention-hidden', stored ?? '');
-        const call = makeTask({ taskId: 'call', name: 'Call the bank', importance: 6, scheduledPerformDateTime: `${YESTERDAY}T11:00:00` });
-        await renderHome({ now: `${TODAY}T16:00:00`, tasks: [rent(), call] });
+        const soon = makeTask({ taskId: 'train', name: 'Catch the train', scheduledPerformDateTime: `${TODAY}T16:30:00` });
+        await renderHome({ now: `${TODAY}T16:00:00`, tasks: [rent(), call(), soon] });
 
-        const shown = await card();
-        expect(within(shown).getByText('“Call the bank” is still open from yesterday')).toBeInTheDocument();
-        expect(within(shown).queryByRole('button', { name: /Next/ })).not.toBeInTheDocument();
+        expect(await screen.findByText('Catch the train', {}, LOADED)).toBeInTheDocument();
+        expect(screen.queryByRole('region', { name: 'Worth a look' })).not.toBeInTheDocument();
     });
 
     it('goes round the suggestions with next', async () => {
