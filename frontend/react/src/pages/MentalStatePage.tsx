@@ -68,6 +68,8 @@ export function MentalStatePage() {
     const handleSaved = (checkIn: MentalStateCheckIn) => {
         historyMutationVersion.current += 1;
         setHistory(current => [checkIn, ...current]);
+        // The clock below ticks once a minute; the new check-in is later than its last tick.
+        setNow(Date.now());
         setSelected(null);
         setError(null);
         sideNavSnapshotCache.updateMentalState(checkIn.state);

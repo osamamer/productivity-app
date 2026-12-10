@@ -5,10 +5,13 @@
  */
 export const CURRENT_MENTAL_STATE_WINDOW_MS = 2 * 60 * 60 * 1000;
 
+/** The server stamps a check-in, so a device clock a little behind it must not read it as from the future. */
+const CLOCK_SKEW_TOLERANCE_MS = 2 * 60 * 1000;
+
 /** Whether a check-in recorded at `recordedAt` (ISO) still counts as the current state at `now`. */
 export function isCurrentMentalState(recordedAt: string | null | undefined, now = Date.now()): boolean {
     if (!recordedAt) return false;
     const recordedAtMs = Date.parse(recordedAt);
     const ageMs = now - recordedAtMs;
-    return Number.isFinite(recordedAtMs) && ageMs >= 0 && ageMs <= CURRENT_MENTAL_STATE_WINDOW_MS;
+    return Number.isFinite(recordedAtMs) && ageMs >= -CLOCK_SKEW_TOLERANCE_MS && ageMs <= CURRENT_MENTAL_STATE_WINDOW_MS;
 }

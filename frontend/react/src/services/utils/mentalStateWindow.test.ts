@@ -14,4 +14,8 @@ describe('the current mental state', () => {
         expect(isCurrentMentalState(null, now)).toBe(false);
         expect(isCurrentMentalState('2026-12-06T12:05:00Z', now)).toBe(false);
     });
+
+    it('allows for a device clock slightly behind the server', () => {
+        expect(isCurrentMentalState('2026-12-06T12:01:00Z', now)).toBe(true);
+    });
 });
