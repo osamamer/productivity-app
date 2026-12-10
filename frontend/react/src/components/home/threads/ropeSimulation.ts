@@ -94,20 +94,21 @@ export function stepRope(rope: Rope, dt: number, forces: StepForces): void {
 }
 
 /**
- * Moves the rope's anchor by (`dx`, `dy`) while its free points keep their place for a moment,
- * so the string swings after the page around it moves (the side drawer opening, for one).
- * The shift is capped, so a big jump reads as a sway, not a whip.
+ * Lets the string lag behind when the page around it moves sideways by `dx` (the side drawer opening,
+ * for one), so it swings after. However far or long the page moves, the free end never trails by more
+ * than `MAX_SWAY`, about what a quick pass of the pointer does.
  */
-export function shiftAnchor(rope: Rope, dx: number, dy: number): void {
-    const cap = (value: number) => Math.max(-MAX_JOLT, Math.min(MAX_JOLT, value));
-    const sx = cap(dx);
-    const sy = cap(dy) * 0.5;
+export function shiftAnchor(rope: Rope, dx: number): void {
     for (let i = 1; i < rope.points.length; i++) {
         const point = rope.points[i];
-        point.x -= sx;
-        point.px -= sx;
-        point.y -= sy;
-        point.py -= sy;
+        const limit = MAX_SWAY * (i / (rope.points.length - 1));
+        const offset = point.x - rope.anchorX;
+        // A point already further out than the limit is left where it is rather than yanked back.
+        const lagged = Math.max(Math.min(-limit, offset), Math.min(Math.max(limit, offset), offset - dx));
+        const shift = lagged - offset;
+        point.x += shift;
+        // Held at the limit it also loses its sideways speed, or the move would keep feeding the swing.
+        point.px = Math.abs(shift + dx) < 0.01 ? point.px + shift : point.x;
     }
 }
 
@@ -118,7 +119,7 @@ export function nudgeRope(rope: Rope, strength: number): void {
     }
 }
 
-const MAX_JOLT = 40;
+const MAX_SWAY = 32;
 
 function push(point: RopePoint, pointer: NonNullable<StepForces['pointer']>, dt: number) {
     const distance = Math.hypot(point.x - pointer.x, point.y - pointer.y);

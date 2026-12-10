@@ -42,11 +42,23 @@ describe('a hanging string', () => {
 
     it('lags behind and swings when the page it hangs in moves, then settles', () => {
         const rope = createRope(50, 0, 120, 0);
-        shiftAnchor(rope, 30, 0);
+        shiftAnchor(rope, 30);
         run(rope, 0.1);
         expect(end(rope).x).toBeLessThan(45);
         run(rope, 6);
         expect(end(rope).x).toBeCloseTo(50, 0);
+    });
+
+    it('never swings far, however far the page moves', () => {
+        const rope = createRope(50, 0, 120, 0);
+        let furthest = 0;
+        for (let frame = 0; frame < 240; frame++) {
+            if (frame < 14) shiftAnchor(rope, 20);
+            stepRope(rope, 1 / 60, { time: 0, wind: 0 });
+            furthest = Math.max(furthest, Math.abs(end(rope).x - 50));
+        }
+        expect(furthest).toBeLessThan(40);
+        expect(furthest).toBeGreaterThan(10);
     });
 
     it('swings a little when it first appears', () => {

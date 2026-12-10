@@ -12,6 +12,7 @@ export type RopeElements = {
 
 const STEP = 1 / 60;
 const WIND = 45;
+const MAX_POINTER_SPEED = 1500;
 const ANCHOR_Y = -8;
 // A string first appears a little short and swinging, so it settles in as the page opens.
 const ARRIVAL_SHORTFALL = 0.88;
@@ -37,7 +38,7 @@ export function useHangingRopes(specs: RopeSpec[], reeled: boolean, stub: number
         let carry = 0;
         let time = 0;
         let pointer: { x: number; y: number; vx: number; vy: number; at: number } | null = null;
-        let lastBox: { left: number; top: number } | null = null;
+        let lastLeft: number | null = null;
 
         const onPointerMove = (event: PointerEvent) => {
             const box = area.current?.getBoundingClientRect();
@@ -46,8 +47,10 @@ export function useHangingRopes(specs: RopeSpec[], reeled: boolean, stub: number
             const y = event.clientY - box.top;
             const now = performance.now();
             const dt = pointer ? Math.max(1, now - pointer.at) / 1000 : 1;
+            // Events bunched into one millisecond would read as an impossibly fast pointer.
+            const speed = (distance: number) => Math.max(-MAX_POINTER_SPEED, Math.min(MAX_POINTER_SPEED, distance / dt));
             pointer = pointer
-                ? { x, y, vx: (x - pointer.x) / dt, vy: (y - pointer.y) / dt, at: now }
+                ? { x, y, vx: speed(x - pointer.x), vy: speed(y - pointer.y), at: now }
                 : { x, y, vx: 0, vy: 0, at: now };
         };
         window.addEventListener('pointermove', onPointerMove, { passive: true });
@@ -59,12 +62,10 @@ export function useHangingRopes(specs: RopeSpec[], reeled: boolean, stub: number
             // The pointer counts only while it is moving.
             const push = !calm && pointer && now - pointer.at < 60 ? pointer : null;
             const box = area.current?.getBoundingClientRect();
-            const moved = box && lastBox && !calm
-                ? { dx: box.left - lastBox.left, dy: box.top - lastBox.top }
-                : null;
-            if (box) lastBox = { left: box.left, top: box.top };
-            if (moved && (moved.dx || moved.dy)) {
-                for (const rope of ropes.current.values()) shiftAnchor(rope, moved.dx, moved.dy);
+            const moved = box && lastLeft !== null && !calm ? box.left - lastLeft : 0;
+            if (box) lastLeft = box.left;
+            if (moved) {
+                for (const rope of ropes.current.values()) shiftAnchor(rope, moved);
             }
             while (carry >= STEP) {
                 carry -= STEP;
