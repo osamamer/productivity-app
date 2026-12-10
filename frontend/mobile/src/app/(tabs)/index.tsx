@@ -5,9 +5,11 @@ import { replaceStandIns, settlingTaskIds, standInsForSettling } from '../../../
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, unstable_batchedUpdates, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { router, useFocusEffect } from 'expo-router';
 
 import { calendarColorHex } from '@/components/calendar/CalendarControls';
+import { HomeSkeleton } from '@/components/home/HomeSkeleton';
 import { TaskComposerSheet } from '@/components/tasks/TaskComposerSheet';
 import { TaskDetailSheet } from '@/components/tasks/TaskDetailSheet';
 import { useBulkTaskDeletion } from '@/components/tasks/useBulkTaskDeletion';
@@ -25,7 +27,7 @@ import { MentalStateBadge } from '@/components/mind/MentalStateBadge';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppText } from '@/components/ui/AppText';
 import { Card } from '@/components/ui/Card';
-import { ErrorView, LoadingView } from '@/components/ui/StateView';
+import { ErrorView } from '@/components/ui/StateView';
 import { Screen } from '@/components/ui/Screen';
 import { SilentPressable } from '@/components/ui/SilentPressable';
 import { formatCalendarTime, localDate } from '@/lib/date';
@@ -358,6 +360,7 @@ export default function TodayScreen() {
     allTasks,
     displayDayKey,
     todayTasks,
+    ready: tasksReady,
     pastTasks,
     hasMorePastTasks,
     loadMorePastTasks,
@@ -842,6 +845,14 @@ export default function TodayScreen() {
     }
   }
 
+  // Home appears in one go: every part it shows has either arrived or failed.
+  const homeReady = homeDisplayPreferencesReady && tasksReady
+    && Boolean(resource.data || resource.error)
+    && (!showTodaySnapshot || snapshotResource.data !== null)
+    && (!showTodayEvents || Boolean(
+      (eventsResource.data || eventsResource.error) && (calendarsResource.data || calendarsResource.error),
+    ));
+
   return (
     <GroupCollapseContext.Provider value={movingGroups}>
     <Screen
@@ -864,10 +875,10 @@ export default function TodayScreen() {
           onDismiss={clearSelection}
         />
       )}>
-      {(resource.loading || !homeDisplayPreferencesReady) && <LoadingView label="Gathering your day…" />}
-      {homeDisplayPreferencesReady && resource.error && !resource.data && <ErrorView message={resource.error} retry={() => void resource.reload()} />}
-      {homeDisplayPreferencesReady && resource.data && (
-        <>
+      {!homeReady && <HomeSkeleton snapshot={showTodaySnapshot} events={showTodayEvents} />}
+      {homeReady && resource.error && !resource.data && <ErrorView message={resource.error} retry={() => void resource.reload()} />}
+      {homeReady && resource.data && (
+        <Reanimated.View entering={FadeIn.duration(220)} style={styles.page}>
           {showTodaySnapshot && <TodaySnapshotCard snapshot={snapshotResource.data} />}
 
           <View style={styles.spaceBetween}>
@@ -1132,7 +1143,7 @@ export default function TodayScreen() {
             </RowMotion>
           )}
 
-        </>
+        </Reanimated.View>
       )}
       <TaskComposerSheet
         visible={composerOpen}
@@ -1206,6 +1217,8 @@ const styles = StyleSheet.create({
   cancelled: { textDecorationLine: 'line-through', opacity: 0.62 },
   spaceBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14 },
   taskActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // The gap Screen puts between its children.
+  page: { gap: 16 },
   list: { gap: TASK_LIST_GAP },
   // Siblings are stacked by their wrappers, so the dragged row's own zIndex is not enough.
   draggedRow: { zIndex: 20 },
