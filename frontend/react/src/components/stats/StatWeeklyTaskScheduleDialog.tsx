@@ -3,15 +3,15 @@ import {
     Alert, Box, Button, Chip, DialogActions, DialogContent, DialogTitle,
     Popover, Stack, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
-import { MouseEvent } from 'react';
 import { AppTimeField } from '../input/AppPickerFields';
 import { StatDefinition, StatWeeklyTaskScheduleDraft } from '../../types/Stats';
 import {
-    normalizeStatWeekStartDate, STAT_RECURRENCE_DAYS, defaultStatWeeklyTaskScheduleDraft,
-    isStatScheduleDayAvailable,
+    defaultStatWeeklyTaskScheduleDraft, editableStatScheduleDays, isStatSchedulePastWeek,
+    mergeStatScheduleDays, normalizeStatWeekStartDate,
 } from './statRecurringTaskUtils';
 import { MAX_STAT_TASK_SCHEDULE_WEEKS, StatTaskSchedulePeriodFields } from './StatTaskSchedulePeriodFields';
 import { StatConnectedTasks } from './StatConnectedTasks';
+import { StatWeekDaysPicker } from './StatWeekDaysPicker';
 
 type PopupPosition = { top: number; left: number };
 
@@ -67,11 +67,23 @@ export function StatWeeklyTaskScheduleDialog({
 
     const timeMissing = !/^\d{2}:\d{2}$/.test(draft.timeOfDay);
     const nameMissing = !draft.taskName.trim();
+    const pastWeek = !keepRepeating && isStatSchedulePastWeek(draft.weekStartDate);
     const periodInvalid = !draft.weekStartDate || !Number.isInteger(draft.weekCount)
         || draft.weekCount < 1 || draft.weekCount > MAX_STAT_TASK_SCHEDULE_WEEKS;
 
-    const updateDays = (_event: MouseEvent<HTMLElement>, selectedDays: typeof draft.daysOfWeek) => {
-        setDraft(current => ({ ...current, daysOfWeek: selectedDays }));
+    const updateMode = (nextKeepRepeating: boolean) => {
+        setKeepRepeating(nextKeepRepeating);
+        setDraft(current => ({
+            ...current,
+            daysOfWeek: nextKeepRepeating
+                ? mergeStatScheduleDays(current.daysOfWeek, current.pastDaysOfWeek)
+                : editableStatScheduleDays(
+                    current.daysOfWeek,
+                    current.timeOfDay,
+                    current.weekStartDate,
+                    false,
+                ),
+        }));
     };
 
     const updateWeekStart = (selectedDate: string) => {
@@ -79,9 +91,8 @@ export function StatWeeklyTaskScheduleDialog({
         setDraft(current => ({
             ...current,
             weekStartDate,
-            daysOfWeek: current.daysOfWeek.filter(day =>
-                isStatScheduleDayAvailable(day, current.timeOfDay, weekStartDate),
-            ),
+            pastDaysOfWeek: [],
+            daysOfWeek: editableStatScheduleDays(current.daysOfWeek, current.timeOfDay, weekStartDate, false),
         }));
         if (weekStartDate) onWeekChange(weekStartDate);
     };
@@ -113,7 +124,7 @@ export function StatWeeklyTaskScheduleDialog({
                             size="small"
                             value={keepRepeating ? 'ongoing' : 'weeks'}
                             onChange={(_, value: 'weeks' | 'ongoing' | null) => {
-                                if (value) setKeepRepeating(value === 'ongoing');
+                                if (value) updateMode(value === 'ongoing');
                             }}
                             disabled={saving || loading}
                         >
@@ -140,44 +151,29 @@ export function StatWeeklyTaskScheduleDialog({
                                 )}
                             </>
                         )}
-                        <Box>
-                            <Typography variant="body2" color="text.secondary" sx={{ mb: 0.75 }}>
-                                Days each week
-                            </Typography>
-                            <ToggleButtonGroup
-                                value={draft.daysOfWeek}
-                                onChange={updateDays}
-                                aria-label="Days each week"
-                                disabled={saving || (!keepRepeating && loading)}
-                                fullWidth
-                                size="small"
-                            >
-                                {STAT_RECURRENCE_DAYS.map(day => (
-                                    <ToggleButton
-                                        key={day.value}
-                                        value={day.value}
-                                        aria-label={day.value}
-                                        disabled={!keepRepeating && !isStatScheduleDayAvailable(
-                                            day.value,
-                                            draft.timeOfDay,
-                                            draft.weekStartDate,
-                                        )}
-                                    >
-                                        {day.label}
-                                    </ToggleButton>
-                                ))}
-                            </ToggleButtonGroup>
-                        </Box>
+                        <StatWeekDaysPicker
+                            daysOfWeek={draft.daysOfWeek}
+                            pastDaysOfWeek={draft.pastDaysOfWeek}
+                            timeOfDay={draft.timeOfDay}
+                            weekStartDate={draft.weekStartDate}
+                            keepRepeating={keepRepeating}
+                            disabled={saving || (!keepRepeating && loading)}
+                            onChange={daysOfWeek => setDraft(current => ({ ...current, daysOfWeek }))}
+                        />
                         <AppTimeField
                             label="Task time"
                             value={draft.timeOfDay}
                             onChange={timeOfDay => setDraft(current => ({
                                 ...current,
                                 timeOfDay,
-                                daysOfWeek: current.daysOfWeek.filter(day => keepRepeating
-                                    || isStatScheduleDayAvailable(day, timeOfDay, current.weekStartDate)),
+                                daysOfWeek: editableStatScheduleDays(
+                                    current.daysOfWeek,
+                                    timeOfDay,
+                                    current.weekStartDate,
+                                    keepRepeating,
+                                ),
                             }))}
-                            disabled={saving || (!keepRepeating && loading)}
+                            disabled={saving || (!keepRepeating && (loading || pastWeek))}
                             error={timeMissing}
                             helperText={timeMissing ? 'Choose a task time.' : undefined}
                         />
@@ -196,7 +192,7 @@ export function StatWeeklyTaskScheduleDialog({
                                                 ...current,
                                                 importance: option.value,
                                             }))}
-                                            disabled={saving || (!keepRepeating && loading)}
+                                            disabled={saving || (!keepRepeating && (loading || pastWeek))}
                                             sx={{
                                                 border: `1px solid ${option.color}`,
                                                 color: selected ? '#fff' : option.color,
@@ -223,8 +219,8 @@ export function StatWeeklyTaskScheduleDialog({
                     <Button
                         variant="contained"
                         onClick={() => onConfirm(draft, keepRepeating)}
-                        disabled={saving || (!keepRepeating && loading) || !definition || nameMissing || timeMissing
-                            || draft.daysOfWeek.length === 0 || (!keepRepeating && periodInvalid)}
+                        disabled={saving || (!keepRepeating && (loading || pastWeek || periodInvalid))
+                            || !definition || nameMissing || timeMissing || draft.daysOfWeek.length === 0}
                     >
                         {saving ? 'Saving…' : keepRepeating ? 'Save recurring schedule' : 'Schedule selected weeks'}
                     </Button>

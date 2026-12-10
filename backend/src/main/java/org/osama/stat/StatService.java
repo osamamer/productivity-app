@@ -478,42 +478,53 @@ public class StatService {
         StatDefinition definition = requireBooleanTaskStat(definitionId, userId);
         ZoneId timeZone = resolveTaskTimeZone(requestedTimeZone);
         LocalDate today = LocalDate.now(timeZone);
-        LocalDate weekStart = resolveScheduleWeekStart(requestedWeekStartDate, today);
+        LocalDate weekStart = normalizeScheduleWeekStart(requestedWeekStartDate, today);
         LocalDateTime now = LocalDateTime.now(timeZone);
+        LocalDateTime weekStartAt = weekStart.atStartOfDay();
         LocalDateTime weekEnd = weekStart.plusWeeks(1).atStartOfDay();
 
-        Map<String, Task> upcomingTasks = taskRepository
-                .findAllByLinkedStatDefinitionIdAndStatScheduleWeekStartAndUserId(
-                        definitionId, weekStart, userId)
+        Map<String, Task> weekTasks = new LinkedHashMap<>();
+        taskRepository.findAllByLinkedStatDefinitionIdAndUserId(definitionId, userId)
                 .stream()
-                .filter(task -> isUpcomingTask(task, now, weekEnd))
-                .collect(Collectors.toMap(Task::getTaskId, task -> task, (first, ignored) -> first,
-                        LinkedHashMap::new));
+                .filter(task -> isPlannedTaskInWeek(task, weekStartAt, weekEnd))
+                .forEach(task -> weekTasks.putIfAbsent(task.getTaskId(), task));
 
         if (definition.getRecurringTaskSeriesId() != null) {
             taskRepository.findAllByTaskSeriesIdAndUserIdOrderBySeriesOccurrenceAtAsc(
                             definition.getRecurringTaskSeriesId(), userId)
                     .stream()
                     .filter(task -> task.getSeriesOccurrenceAt() != null)
-                    .filter(task -> isUpcomingTask(task, now, weekEnd))
-                    .forEach(task -> upcomingTasks.putIfAbsent(task.getTaskId(), task));
+                    .filter(task -> isPlannedTaskInWeek(task, weekStartAt, weekEnd))
+                    .forEach(task -> weekTasks.putIfAbsent(task.getTaskId(), task));
         }
 
-        List<Task> sortedTasks = upcomingTasks.values().stream()
-                .sorted((left, right) -> taskScheduledAt(left).compareTo(taskScheduledAt(right)))
+        List<Task> sortedWeekTasks = weekTasks.values().stream()
+                .sorted(Comparator.comparing(this::taskScheduledAt))
                 .toList();
-        List<DayOfWeek> days = sortedTasks.stream()
+        List<Task> upcomingTasks = sortedWeekTasks.stream()
+                .filter(task -> isUpcomingTask(task, now, weekEnd))
+                .toList();
+        List<DayOfWeek> upcomingDays = upcomingTasks.stream()
                 .map(task -> taskScheduledAt(task).getDayOfWeek())
                 .distinct()
                 .toList();
-        Task firstTask = sortedTasks.isEmpty() ? null : sortedTasks.get(0);
-        LocalTime defaultTime = LocalDateTime.now(timeZone).plusMinutes(5).toLocalTime();
+        Set<DayOfWeek> upcomingDaySet = Set.copyOf(upcomingDays);
+        List<DayOfWeek> pastDays = sortedWeekTasks.stream()
+                .map(task -> taskScheduledAt(task).getDayOfWeek())
+                .filter(day -> !upcomingDaySet.contains(day))
+                .distinct()
+                .toList();
+        Task referenceTask = !upcomingTasks.isEmpty()
+                ? upcomingTasks.get(0)
+                : (sortedWeekTasks.isEmpty() ? null : sortedWeekTasks.get(0));
+        LocalTime defaultTime = now.plusMinutes(5).toLocalTime();
         return new StatWeeklyTaskScheduleResponse(
                 weekStart,
-                days,
-                firstTask == null ? definition.getName() : firstTask.getName(),
-                (firstTask == null ? defaultTime : taskScheduledAt(firstTask).toLocalTime()).toString().substring(0, 5),
-                firstTask == null ? 3 : firstTask.getImportance());
+                upcomingDays,
+                pastDays,
+                referenceTask == null ? definition.getName() : referenceTask.getName(),
+                (referenceTask == null ? defaultTime : taskScheduledAt(referenceTask).toLocalTime()).toString().substring(0, 5),
+                referenceTask == null ? 3 : referenceTask.getImportance());
     }
 
     @Transactional
@@ -612,6 +623,12 @@ public class StatService {
         return definition;
     }
 
+    private boolean isPlannedTaskInWeek(Task task, LocalDateTime weekStartAt, LocalDateTime weekEnd) {
+        LocalDateTime scheduledAt = taskScheduledAt(task);
+        return scheduledAt != null && !scheduledAt.isBefore(weekStartAt) && scheduledAt.isBefore(weekEnd)
+                && !task.isSkipped();
+    }
+
     private boolean isUpcomingTask(Task task, LocalDateTime now, LocalDateTime weekEnd) {
         LocalDateTime scheduledAt = taskScheduledAt(task);
         return scheduledAt != null && scheduledAt.isAfter(now) && scheduledAt.isBefore(weekEnd)
@@ -686,10 +703,14 @@ public class StatService {
         }
     }
 
+    private LocalDate normalizeScheduleWeekStart(LocalDate requestedWeekStartDate, LocalDate today) {
+        LocalDate requested = requestedWeekStartDate == null ? today : requestedWeekStartDate;
+        return requested.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
+    }
+
     LocalDate resolveScheduleWeekStart(LocalDate requestedWeekStartDate, LocalDate today) {
         LocalDate currentWeekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
-        LocalDate requested = requestedWeekStartDate == null ? currentWeekStart : requestedWeekStartDate;
-        LocalDate weekStart = requested.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
+        LocalDate weekStart = normalizeScheduleWeekStart(requestedWeekStartDate, today);
         if (weekStart.isBefore(currentWeekStart)) {
             throw new IllegalArgumentException("A stat task schedule cannot start in a past week.");
         }

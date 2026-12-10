@@ -46,6 +46,7 @@ export function defaultStatWeeklyTaskScheduleDraft(taskName = ''): StatWeeklyTas
     return {
         taskName,
         daysOfWeek: [STAT_RECURRENCE_DAYS[next.getDay()].value],
+        pastDaysOfWeek: [],
         timeOfDay: upcomingTimeOfDay(),
         importance: 3,
         weekStartDate: currentWeekStartDate(),
@@ -53,10 +54,14 @@ export function defaultStatWeeklyTaskScheduleDraft(taskName = ''): StatWeeklyTas
     };
 }
 
-export function currentWeekStartDate(): string {
-    const today = new Date();
+export function currentWeekStartDate(now = new Date()): string {
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     today.setDate(today.getDate() - today.getDay());
     return formatDateOnly(today);
+}
+
+export function isStatSchedulePastWeek(weekStartDate: string, now = new Date()): boolean {
+    return Boolean(weekStartDate) && weekStartDate < currentWeekStartDate(now);
 }
 
 export function normalizeStatWeekStartDate(date: string): string {
@@ -78,15 +83,42 @@ export function isStatScheduleDayAvailable(
     day: StatRecurrenceDay,
     timeOfDay: string,
     weekStartDate = currentWeekStartDate(),
+    now = new Date(),
 ): boolean {
-    const currentWeekStart = currentWeekStartDate();
+    const currentWeekStart = currentWeekStartDate(now);
     if (weekStartDate > currentWeekStart) return true;
     if (weekStartDate < currentWeekStart) return false;
     const dayIndex = STAT_RECURRENCE_DAYS.findIndex(option => option.value === day);
-    const now = new Date();
     if (dayIndex < now.getDay()) return false;
     if (dayIndex > now.getDay()) return true;
     if (!/^\d{2}:\d{2}$/.test(timeOfDay)) return true;
     const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     return new Date(`${date}T${timeOfDay}:00`).getTime() > now.getTime();
+}
+
+export function mergeStatScheduleDays(
+    daysOfWeek: StatRecurrenceDay[],
+    pastDaysOfWeek: StatRecurrenceDay[] = [],
+): StatRecurrenceDay[] {
+    const selected = new Set([...pastDaysOfWeek, ...daysOfWeek]);
+    return STAT_RECURRENCE_DAYS.map(day => day.value).filter(day => selected.has(day));
+}
+
+export function visibleStatScheduleDays(
+    daysOfWeek: StatRecurrenceDay[],
+    pastDaysOfWeek: StatRecurrenceDay[] = [],
+    keepRepeating = false,
+): StatRecurrenceDay[] {
+    return keepRepeating ? daysOfWeek : mergeStatScheduleDays(daysOfWeek, pastDaysOfWeek);
+}
+
+export function editableStatScheduleDays(
+    selectedDays: StatRecurrenceDay[],
+    timeOfDay: string,
+    weekStartDate: string,
+    keepRepeating = false,
+    now = new Date(),
+): StatRecurrenceDay[] {
+    return selectedDays.filter(day => keepRepeating
+        || isStatScheduleDayAvailable(day, timeOfDay, weekStartDate, now));
 }
