@@ -52,6 +52,7 @@ import {
     type TaskSectionName,
 } from '../services/utils/taskPagePreferences';
 import { subscribeToAppRefresh } from '../services/utils/appRefresh';
+import { useTaskPagePlace } from '../hooks/useTaskPagePlace';
 import { formatLocalDateTime } from '../services/utils/taskDate';
 import {
     deleteTasksForScope,
@@ -152,6 +153,7 @@ export function TaskPage() {
     const undatedRef = useRef<HTMLDivElement>(null);
     const [upcomingTaskLimit, setUpcomingTaskLimit] = useState(TASK_PAGE_BATCH_SIZE);
     const [leftoverTaskLimit, setLeftoverTaskLimit] = useState(TASK_PAGE_BATCH_SIZE);
+    const pageRef = useRef<HTMLDivElement>(null);
     const [hasMoreUpcomingTasks, setHasMoreUpcomingTasks] = useState(taskPageHasMoreFutureTasks);
     const [hasMoreLeftoverTasks, setHasMoreLeftoverTasks] = useState(taskPageHasMorePastTasks);
     const [loadingMoreUpcomingTasks, setLoadingMoreUpcomingTasks] = useState(false);
@@ -164,7 +166,8 @@ export function TaskPage() {
     const { heldCompletions, holdCompleted } = useSettlingCompletions();
     allTasksRef.current = allTasks;
 
-    useEffect(() => {
+    // Before the layout effect that brings the last highlighted task back.
+    useLayoutEffect(() => {
         setHighlightedTask(null);
     }, [setHighlightedTask]);
 
@@ -608,6 +611,20 @@ export function TaskPage() {
         && visibleTaskIds.has(highlightedTask.taskId)
         ? highlightedTask
         : null;
+    const restoreHighlightedTask = useCallback((taskId: string) => {
+        const task = allTasksRef.current.find(candidate => candidate.taskId === taskId);
+        if (!task) return;
+        setTaskSelectionEnabled(true);
+        setSelectedTaskIds([taskId]);
+        setHighlightedTask(task);
+        selectionAnchorRef.current = taskId;
+    }, [setHighlightedTask]);
+    useTaskPagePlace({
+        root: pageRef,
+        ready: tasksLoaded && taskGroupsLoaded && !loading,
+        taskId: selectedTask?.taskId ?? null,
+        restoreTask: restoreHighlightedTask,
+    });
     const selectedEditRequestId = editRequest && editRequest.taskId === selectedTask?.taskId
         ? editRequest.requestId
         : null;
@@ -1336,6 +1353,7 @@ export function TaskPage() {
     return (
         <PageWrapper>
             <Box
+                ref={pageRef}
                 onClick={handlePageClick}
                 sx={{
                     flex: 1,

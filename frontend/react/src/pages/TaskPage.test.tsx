@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
@@ -15,6 +15,46 @@ const renderTasks = (tasks: Task[]) => renderPage(async () => {
     const { default: TaskPage } = await import('./TaskPage');
     return <TaskPage />;
 }, { tasks, path: '/tasks' });
+
+/** jsdom has no layout, so it forgets scroll positions; this keeps them as a browser would. */
+function keepScrollPositions() {
+    const positions = new WeakMap<Element, number>();
+    Object.defineProperty(HTMLElement.prototype, 'scrollTop', {
+        configurable: true,
+        get(this: Element) { return positions.get(this) ?? 0; },
+        set(this: Element, value: number) { positions.set(this, value); },
+    });
+    return () => { delete (HTMLElement.prototype as { scrollTop?: number }).scrollTop; };
+}
+
+describe('Tasks page place', () => {
+    it('comes back with the same task highlighted and the same scroll position', async () => {
+        const forgetScrollPositions = keepScrollPositions();
+        window.sessionStorage.clear();
+        const user = userEvent.setup();
+        const tasks = ['Alpha', 'Bravo'].map(name => makeTask({ name, scheduledPerformDateTime: `${TODAY}T10:00:00` }));
+        const detailsOf = (name: string) => screen.findByRole('button', { name: `Delete ${name}` });
+        // The outermost scrolling box around the list is the page itself.
+        const scroller = () => {
+            let found: HTMLElement | null = null;
+            for (let node = screen.getAllByText('Alpha')[0].parentElement; node; node = node.parentElement) {
+                if (/auto|scroll/.test(window.getComputedStyle(node).overflowY)) found = node;
+            }
+            return found as HTMLElement;
+        };
+        await renderTasks(tasks);
+        await user.click(await screen.findByText('Bravo'));
+        scroller().scrollTop = 240;
+        fireEvent.scroll(scroller());
+        cleanup();
+
+        await renderTasks(tasks);
+
+        expect(await detailsOf('Bravo')).toBeInTheDocument();
+        expect(scroller().scrollTop).toBe(240);
+        forgetScrollPositions();
+    });
+});
 
 describe('Tasks page subtasks', () => {
     it('keeps the new subtask where it was added when the server stamps it with an earlier time', async () => {
