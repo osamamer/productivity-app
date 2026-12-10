@@ -19,6 +19,7 @@ export type StatRecurringTaskDraft = {
 export type StatWeeklyTaskScheduleDraft = {
     taskName: string;
     daysOfWeek: StatRecurrenceDay[];
+    pastDaysOfWeek?: StatRecurrenceDay[];
     timeOfDay: string;
     importance: number;
     weekStartDate: string;
@@ -27,6 +28,7 @@ export type StatWeeklyTaskScheduleDraft = {
 
 export type StatWeeklyTaskSchedule = Omit<StatWeeklyTaskScheduleDraft, 'weekCount'> & {
     weekStartDate: string;
+    pastDaysOfWeek: StatRecurrenceDay[];
 };
 
 export type StatTaskLinkReason = 'REPEATING_TASK' | 'PLANNED' | 'SAME_NAME';

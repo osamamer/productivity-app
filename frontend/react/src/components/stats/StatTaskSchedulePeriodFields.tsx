@@ -1,6 +1,6 @@
 import { Stack, TextField, Typography } from '@mui/material';
 import { AppDateField } from '../input/AppPickerFields';
-import { currentWeekStartDate, normalizeStatWeekStartDate } from './statRecurringTaskUtils';
+import { isStatSchedulePastWeek, normalizeStatWeekStartDate } from './statRecurringTaskUtils';
 
 export const MAX_STAT_TASK_SCHEDULE_WEEKS = 104;
 
@@ -19,6 +19,7 @@ export function StatTaskSchedulePeriodFields({
     onWeekStartDateChange,
     onWeekCountChange,
 }: Props) {
+    const pastWeek = isStatSchedulePastWeek(weekStartDate);
     const countInvalid = !Number.isInteger(weekCount)
         || weekCount < 1
         || weekCount > MAX_STAT_TASK_SCHEDULE_WEEKS;
@@ -29,7 +30,6 @@ export function StatTaskSchedulePeriodFields({
                 label="Week of"
                 value={weekStartDate}
                 onChange={date => onWeekStartDateChange(normalizeStatWeekStartDate(date))}
-                minDate={currentWeekStartDate()}
                 disabled={disabled}
                 error={!weekStartDate}
                 helperText={!weekStartDate ? 'Choose a week.' : 'Choose any date in the week.'}
@@ -41,15 +41,17 @@ export function StatTaskSchedulePeriodFields({
                 fullWidth
                 value={weekCount}
                 onChange={event => onWeekCountChange(Number(event.target.value))}
-                disabled={disabled}
-                error={countInvalid}
+                disabled={disabled || pastWeek}
+                error={!pastWeek && countInvalid}
                 inputProps={{ min: 1, max: MAX_STAT_TASK_SCHEDULE_WEEKS, step: 1 }}
-                helperText={countInvalid
+                helperText={!pastWeek && countInvalid
                     ? `Choose between 1 and ${MAX_STAT_TASK_SCHEDULE_WEEKS} weeks.`
                     : 'Repeat on the selected days each week.'}
             />
             <Typography variant="caption" color="text.secondary">
-                Weeks start on Sunday. Tasks are scheduled on the selected days for each chosen week.
+                {pastWeek
+                    ? 'Past week — showing what was planned. Choose this week or later to schedule tasks.'
+                    : 'Weeks start on Sunday. Tasks are scheduled on the selected days for each chosen week.'}
             </Typography>
         </Stack>
     );

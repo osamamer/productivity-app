@@ -637,7 +637,12 @@ export const statService = {
         const response = await apiFetch(`${STATS_URL}/definitions/${definitionId}/weekly-task-schedule`, {
             method: 'PUT',
             body: JSON.stringify({
-                ...schedule,
+                taskName: schedule.taskName,
+                daysOfWeek: schedule.daysOfWeek,
+                timeOfDay: schedule.timeOfDay,
+                importance: schedule.importance,
+                weekStartDate: schedule.weekStartDate,
+                weekCount: schedule.weekCount,
                 timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
             }),
             headers: { 'Content-Type': 'application/json; charset=UTF-8', ...getStatAuthHeaders() },

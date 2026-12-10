@@ -1,17 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     Alert, Box, Button, Chip, DialogActions, DialogContent, DialogTitle,
     Popover, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import { StatDefinition, StatRecurringTaskDraft, StatWeeklyTaskScheduleDraft } from '../../types/Stats';
 import {
-    defaultStatRecurringTaskDraft, defaultStatWeeklyTaskScheduleDraft, STAT_RECURRENCE_DAYS,
-    isStatScheduleDayAvailable,
+    defaultStatRecurringTaskDraft, defaultStatWeeklyTaskScheduleDraft,
+    editableStatScheduleDays, isStatSchedulePastWeek,
 } from './statRecurringTaskUtils';
 import { StatRecurringTaskOptions } from './StatRecurringTaskDialog';
 import { AppTimeField } from '../input/AppPickerFields';
 import { TaskReminderPicker } from '../task/TaskReminderPicker';
 import { MAX_STAT_TASK_SCHEDULE_WEEKS, StatTaskSchedulePeriodFields } from './StatTaskSchedulePeriodFields';
+import { StatWeekDaysPicker } from './StatWeekDaysPicker';
+import { statService } from '../../services/api/statService';
 
 type PopupPosition = { top: number; left: number };
 
@@ -64,9 +66,13 @@ export function StatCreateLinkedTaskDialog({
     const [weeklySchedule, setWeeklySchedule] = useState<StatWeeklyTaskScheduleDraft>(
         defaultStatWeeklyTaskScheduleDraft(),
     );
+    const [weeklyLoading, setWeeklyLoading] = useState(false);
+    const weeklyLoadVersionRef = useRef(0);
 
     useEffect(() => {
         if (!open) return;
+        weeklyLoadVersionRef.current += 1;
+        setWeeklyLoading(false);
         setTaskName(definition?.name ?? '');
         setImportance(3);
         setMode('once');
@@ -77,11 +83,40 @@ export function StatCreateLinkedTaskDialog({
         setWeeklySchedule(defaultStatWeeklyTaskScheduleDraft(definition?.name ?? ''));
     }, [definition?.id, definition?.name, open]);
 
+    useEffect(() => {
+        if (!open || mode !== 'week' || !definition || definition.type !== 'BOOLEAN' || !weeklySchedule.weekStartDate) {
+            return;
+        }
+        const requestVersion = ++weeklyLoadVersionRef.current;
+        setWeeklyLoading(true);
+        void statService.getWeeklyTaskSchedule(definition.id, weeklySchedule.weekStartDate)
+            .then(schedule => {
+                if (requestVersion !== weeklyLoadVersionRef.current) return;
+                setWeeklySchedule(current => ({
+                    ...current,
+                    pastDaysOfWeek: schedule.pastDaysOfWeek ?? [],
+                    daysOfWeek: schedule.daysOfWeek.length > 0
+                        ? schedule.daysOfWeek
+                        : isStatSchedulePastWeek(schedule.weekStartDate)
+                            ? []
+                            : editableStatScheduleDays(current.daysOfWeek, current.timeOfDay, schedule.weekStartDate, false),
+                }));
+            })
+            .catch(loadError => {
+                if (requestVersion !== weeklyLoadVersionRef.current) return;
+                console.error('Failed to load the stat task schedule:', loadError);
+            })
+            .finally(() => {
+                if (requestVersion === weeklyLoadVersionRef.current) setWeeklyLoading(false);
+            });
+    }, [open, mode, definition, weeklySchedule.weekStartDate]);
+
     const trimmedTaskName = taskName.trim();
     const customDaysMissing = recurrence.recurrenceFrequency === 'CUSTOM'
         && recurrence.recurrenceDaysOfWeek.length === 0;
     const timeMissing = !/^\d{2}:\d{2}$/.test(recurrence.timeOfDay);
     const weeklyTimeMissing = !/^\d{2}:\d{2}$/.test(weeklySchedule.timeOfDay);
+    const weeklyPastWeek = isStatSchedulePastWeek(weeklySchedule.weekStartDate);
     const weeklyPeriodInvalid = !weeklySchedule.weekStartDate
         || !Number.isInteger(weeklySchedule.weekCount)
         || weeklySchedule.weekCount < 1
@@ -91,7 +126,8 @@ export function StatCreateLinkedTaskDialog({
         && (mode === 'once'
             ? !oneTimeMissing
             : mode === 'week'
-                ? weeklySchedule.daysOfWeek.length > 0 && !weeklyTimeMissing && !weeklyPeriodInvalid
+                ? !weeklyLoading && !weeklyPastWeek && weeklySchedule.daysOfWeek.length > 0
+                    && !weeklyTimeMissing && !weeklyPeriodInvalid
                 : !customDaysMissing && !timeMissing));
 
     return (
@@ -177,8 +213,12 @@ export function StatCreateLinkedTaskDialog({
                                         onWeekStartDateChange={weekStartDate => setWeeklySchedule(current => ({
                                             ...current,
                                             weekStartDate,
-                                            daysOfWeek: current.daysOfWeek.filter(day =>
-                                                isStatScheduleDayAvailable(day, current.timeOfDay, weekStartDate),
+                                            pastDaysOfWeek: [],
+                                            daysOfWeek: editableStatScheduleDays(
+                                                current.daysOfWeek,
+                                                current.timeOfDay,
+                                                weekStartDate,
+                                                false,
                                             ),
                                         }))}
                                         onWeekCountChange={weekCount => setWeeklySchedule(current => ({
@@ -186,48 +226,37 @@ export function StatCreateLinkedTaskDialog({
                                             weekCount,
                                         }))}
                                     />
-                                    <Box>
-                                        <Typography variant="body2" color="text.secondary" sx={{ mb: 0.75 }}>
-                                            Days each week
+                                    {weeklyLoading && (
+                                        <Typography variant="body2" color="text.secondary">
+                                            Loading that week's tasks…
                                         </Typography>
-                                        <ToggleButtonGroup
-                                            value={weeklySchedule.daysOfWeek}
-                                            onChange={(_event, daysOfWeek) => setWeeklySchedule(current => ({
-                                                ...current,
-                                                daysOfWeek,
-                                            }))}
-                                            aria-label="Days this week"
-                                            disabled={saving}
-                                            fullWidth
-                                            size="small"
-                                        >
-                                            {STAT_RECURRENCE_DAYS.map(day => (
-                                                <ToggleButton
-                                                    key={day.value}
-                                                    value={day.value}
-                                                    aria-label={day.value}
-                                                    disabled={!isStatScheduleDayAvailable(
-                                                        day.value,
-                                                        weeklySchedule.timeOfDay,
-                                                        weeklySchedule.weekStartDate,
-                                                    )}
-                                                >
-                                                    {day.label}
-                                                </ToggleButton>
-                                            ))}
-                                        </ToggleButtonGroup>
-                                    </Box>
+                                    )}
+                                    <StatWeekDaysPicker
+                                        daysOfWeek={weeklySchedule.daysOfWeek}
+                                        pastDaysOfWeek={weeklySchedule.pastDaysOfWeek}
+                                        timeOfDay={weeklySchedule.timeOfDay}
+                                        weekStartDate={weeklySchedule.weekStartDate}
+                                        disabled={saving || weeklyLoading}
+                                        ariaLabel="Days this week"
+                                        onChange={daysOfWeek => setWeeklySchedule(current => ({
+                                            ...current,
+                                            daysOfWeek,
+                                        }))}
+                                    />
                                     <AppTimeField
                                         label="Task time"
                                         value={weeklySchedule.timeOfDay}
                                         onChange={timeOfDay => setWeeklySchedule(current => ({
                                             ...current,
                                             timeOfDay,
-                                            daysOfWeek: current.daysOfWeek.filter(day =>
-                                                isStatScheduleDayAvailable(day, timeOfDay, current.weekStartDate),
+                                            daysOfWeek: editableStatScheduleDays(
+                                                current.daysOfWeek,
+                                                timeOfDay,
+                                                current.weekStartDate,
+                                                false,
                                             ),
                                         }))}
-                                        disabled={saving}
+                                        disabled={saving || weeklyLoading || weeklyPastWeek}
                                         error={weeklyTimeMissing}
                                         helperText={weeklyTimeMissing ? 'Choose a task time.' : undefined}
                                     />
