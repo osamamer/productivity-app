@@ -15,11 +15,15 @@ import { TaskToCreate } from '../../types/TaskToCreate.tsx';
 import { FlatTaskRow } from '../FlatTaskRow.tsx';
 import { SmartTaskInput } from '../input/SmartTaskInput.tsx';
 
-interface ThreadTasksSectionProps {
+export interface ThreadTasksSectionProps {
     tasks: Task[];
     canAddTasks: boolean;
     readOnly?: boolean;
-    onCreate: (task: TaskToCreate) => Promise<Task>;
+    onCreate: (
+        task: TaskToCreate,
+        onShown: (optimisticId: string) => void,
+        onSaved: (optimisticId: string, taskId: string) => void,
+    ) => Promise<void>;
     onToggle: (task: Task) => Promise<void>;
     onUpdate: (taskId: string, updates: Partial<Task>) => Promise<void>;
     onDelete: (task: Task) => Promise<void>;
@@ -47,16 +51,18 @@ export function ThreadTasksSection({
     const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
     const [deleteRequest, setDeleteRequest] = useState<{ task: Task; anchorEl: HTMLElement } | null>(null);
     const [deleteSubmitting, setDeleteSubmitting] = useState(false);
-    const [newTaskId, setNewTaskId] = useState<string | null>(null);
+    const [newTaskKey, setNewTaskKey] = useState<string | null>(null);
+    // A row keeps its optimistic id as its key, so saving it does not redraw it.
+    const savedRowKeys = useRef(new Map<string, string>());
+    const rowKey = (taskId: string) => savedRowKeys.current.get(taskId) ?? taskId;
     const [error, setError] = useState<string | null>(null);
     const taskRowRefs = useRef(new Map<string, HTMLDivElement>());
-    const previousTaskPositions = useRef(new Map<string, DOMRect>());
+    const previousTaskPositions = useRef(new Map<string, number>());
 
     const handleCreate = async (task: TaskToCreate) => {
         setError(null);
         try {
-            const createdTask = await onCreate(task);
-            setNewTaskId(createdTask.taskId);
+            await onCreate(task, setNewTaskKey, (optimisticId, taskId) => savedRowKeys.current.set(taskId, optimisticId));
         } catch (caughtError) {
             setError(caughtError instanceof Error ? caughtError.message : 'Could not create the task.');
         }
@@ -123,31 +129,30 @@ export function ThreadTasksSection({
     );
 
     useEffect(() => {
-        if (!newTaskId) return;
-        const timeoutId = window.setTimeout(() => setNewTaskId(null), 360);
+        if (!newTaskKey) return;
+        const timeoutId = window.setTimeout(() => setNewTaskKey(null), 360);
         return () => window.clearTimeout(timeoutId);
-    }, [newTaskId]);
+    }, [newTaskKey]);
 
+    // Rows that changed places slide there. Positions are within the list, so scrolling the pane
+    // between two changes does not read as every row having moved.
     useLayoutEffect(() => {
-        const nextPositions = new Map<string, DOMRect>();
+        const nextPositions = new Map<string, number>();
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
         orderedTasks.forEach(task => {
-            const element = taskRowRefs.current.get(task.taskId);
+            const key = rowKey(task.taskId);
+            const element = taskRowRefs.current.get(key);
             if (!element) return;
 
-            const nextPosition = element.getBoundingClientRect();
-            nextPositions.set(task.taskId, nextPosition);
-            const previousPosition = previousTaskPositions.current.get(task.taskId);
-            if (!previousPosition || reducedMotion) return;
-
-            const deltaX = previousPosition.left - nextPosition.left;
-            const deltaY = previousPosition.top - nextPosition.top;
-            if (Math.abs(deltaX) < 1 && Math.abs(deltaY) < 1) return;
+            const top = element.offsetTop;
+            nextPositions.set(key, top);
+            const previousTop = previousTaskPositions.current.get(key);
+            if (previousTop === undefined || reducedMotion || Math.abs(previousTop - top) < 1) return;
 
             element.animate(
                 [
-                    { transform: `translate3d(${deltaX}px, ${deltaY}px, 0)` },
+                    { transform: `translate3d(0, ${previousTop - top}px, 0)` },
                     { transform: 'translate3d(0, 0, 0)' },
                 ],
                 { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
@@ -170,15 +175,17 @@ export function ThreadTasksSection({
                 )}
             </Stack>
 
-            <Stack spacing={0.25} sx={{ mt: 0.25 }}>
+            <Stack spacing={0.25} sx={{ mt: 0.25, position: 'relative' }}>
                 {orderedTasks.map(task => (
                     <Box
-                        key={task.taskId}
+                        key={rowKey(task.taskId)}
                         ref={element => {
-                            if (element) taskRowRefs.current.set(task.taskId, element as HTMLDivElement);
-                            else taskRowRefs.current.delete(task.taskId);
+                            if (element) taskRowRefs.current.set(rowKey(task.taskId), element as HTMLDivElement);
+                            else taskRowRefs.current.delete(rowKey(task.taskId));
                         }}
-                        sx={task.taskId === newTaskId ? {
+                        // Nothing can be done with a task until the server knows it.
+                        style={task.taskId.startsWith('optimistic-') ? { pointerEvents: 'none' } : undefined}
+                        sx={rowKey(task.taskId) === newTaskKey ? {
                             animation: 'threadTaskEnter 260ms cubic-bezier(0.22, 1, 0.36, 1)',
                             '@keyframes threadTaskEnter': {
                                 from: { opacity: 0, transform: 'translateY(-8px)' },

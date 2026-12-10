@@ -16,13 +16,12 @@ import TaskAltRoundedIcon from '@mui/icons-material/TaskAltRounded';
 import CheckCircleOutlineRoundedIcon from '@mui/icons-material/CheckCircleOutlineRounded';
 import { AttentionState, MentalThread, MentalThreadInput, MentalThreadLoadEntry } from '../../types/MentalThread.ts';
 import { Task } from '../../types/Task.tsx';
-import { TaskToCreate } from '../../types/TaskToCreate.tsx';
 import { mentalThreadService } from '../../services/api/mentalThreadService.ts';
 import {
     cacheMentalThreadHistory,
     getCachedMentalThreadHistory,
 } from '../../services/cache/mentalThreadHistoryCache.ts';
-import { ThreadTasksSection } from './ThreadTasksSection.tsx';
+import { ThreadTasksSection, type ThreadTasksSectionProps } from './ThreadTasksSection.tsx';
 import { MentalThreadInlineEditor } from './MentalThreadInlineEditor.tsx';
 import {
     attentionStateDetails,
@@ -38,7 +37,7 @@ interface MentalThreadDetailProps {
     onCloseThread: () => void;
     onReopen: () => void;
     tasks: Task[];
-    onCreateTask: (task: TaskToCreate) => Promise<Task>;
+    onCreateTask: ThreadTasksSectionProps['onCreate'];
     onToggleTask: (task: Task) => Promise<void>;
     onUpdateTask: (taskId: string, updates: Partial<Task>) => Promise<void>;
     onDeleteTask: (task: Task) => Promise<void>;

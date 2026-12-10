@@ -32,6 +32,7 @@ import {
 import { useMentalThreadsWorkspace } from '../hooks/useMentalThreadsWorkspace.ts';
 import { useGlobalTasks } from '../hooks/useGlobalTasks';
 import { taskService } from '../services/api/taskService.ts';
+import { createOptimisticTask } from './home/homeTaskDates';
 import { Task } from '../types/Task.tsx';
 import { TaskToCreate } from '../types/TaskToCreate.tsx';
 import {
@@ -331,14 +332,27 @@ export function MentalThreadsPage() {
         }
     };
 
-    const handleCreateTask = async (task: TaskToCreate): Promise<Task> => {
+    /** Shows the task at once; `onShown` and `onSaved` report the ids it has before and after saving. */
+    const handleCreateTask = async (
+        task: TaskToCreate,
+        onShown: (optimisticId: string) => void,
+        onSaved: (optimisticId: string, taskId: string) => void,
+    ): Promise<void> => {
         if (!selectedThread) throw new Error('No mental thread is selected.');
-        const createdTask = await taskService.createTask({
-            ...task,
-            mentalThreadId: selectedThread.id,
-        });
-        addTaskToState(createdTask);
-        return createdTask;
+        const toCreate = { ...task, mentalThreadId: selectedThread.id };
+        const optimistic = createOptimisticTask(toCreate);
+        onShown(optimistic.taskId);
+        addTaskToState(optimistic);
+        try {
+            const created = await taskService.createTask(toCreate);
+            onSaved(optimistic.taskId, created.taskId);
+            removeTaskFromState(optimistic.taskId);
+            // The server's clock must not move the row among the others.
+            addTaskToState({ ...created, creationDateTime: optimistic.creationDateTime });
+        } catch (error) {
+            removeTaskFromState(optimistic.taskId);
+            throw error;
+        }
     };
 
     const handleToggleTask = async (task: Task) => {
