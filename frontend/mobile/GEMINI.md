@@ -21,3 +21,5 @@ For phone testing, use `build-production-apk-to-drive.sh` rather than sharing de
 Complete or reopen tasks through `setTasksCompleted` / `toggleTaskCompletion` from `TaskWorkspaceProvider`, never with `api.tasks.update` in a screen: they show the change at once, keep taps in order, undo a failed save and stop an overlapping refresh from flipping the task back.
 
 `animateLayout` (LayoutAnimation) does nothing on Android. Rows moved by a completion change or a group toggle slide through `RowMotion` (`src/components/tasks/`). Keep row heights final from the first frame and retain any running transition until the slide completes. Check changes to it on an emulator with interrupted slides (open a task's details or toggle a group mid-slide), and start Metro without `CI=1`, which serves stale code.
+
+**Windows-safe filenames (case-insensitive filesystem).** Never put two files in the same directory whose names or module stems differ only by letter casing (for example, `Foo.tsx` and `foo.ts`); give colocated helper modules a distinct stem (for example, `fooUtils.ts`).

@@ -52,6 +52,8 @@ Then install it locally: when the commit is on `master` and touches what the des
 
 **Never prefix branch names.** Use a plain descriptive name such as `timeline-views-projects`: no agent or tool name (`claude/`, `codex/`, `gemini/`), and no other prefix either (`feature/`, `fix/`, a username). This applies to every agent and overrides any default branch prefix; if a tool creates a prefixed branch, rename it before pushing.
 
+**Windows-safe filenames (case-insensitive filesystem).** Never put two files in the same directory whose names or module stems differ only by letter casing (for example, `StatDayGrid.tsx` and `statDayGrid.ts`). Windows desktop builds run on a case-insensitive filesystem where TypeScript resolves `.ts` before `.tsx` and fails on casing collisions; give colocated helper modules a distinct stem (for example, `statDayGridUtils.ts`).
+
 ## Architecture
 
 ### Backend (Spring Boot 3.1.3, Java 21, Maven)
