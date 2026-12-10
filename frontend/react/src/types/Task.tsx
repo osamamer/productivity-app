@@ -28,6 +28,8 @@ export interface Task   {
     linkedStatDefinitionId?: string | null;
     /** The week (its Sunday) a stat task was planned for, when it was planned as part of a week. */
     statScheduleWeekStart?: string | null;
+    /** How long a stat task placed by the week planner is meant to take, in minutes. */
+    plannedDurationMinutes?: number | null;
     seriesOccurrenceAt: string | null;
     skipped: boolean;
     statLinked?: boolean;

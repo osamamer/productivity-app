@@ -3,7 +3,7 @@ import {
     Alert, Box, Button, Checkbox, Chip, Collapse, DialogActions, DialogContent,
     DialogContentText, DialogTitle, Divider, FormControlLabel, FormGroup, List, ListItem,
     ListItemButton, ListItemText, Popover, Snackbar, IconButton, Fade, Skeleton, Stack,
-    Switch, Tabs, Tab, InputBase, TextField, ToggleButton, ToggleButtonGroup, Typography, Menu,
+    Switch, Tabs, Tab, InputBase, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography, Menu,
     LinearProgress,
     MenuItem, ListItemIcon,
 } from "@mui/material";
@@ -33,7 +33,7 @@ import { TaskGroup } from "../types/TaskGroup.ts";
 import { StatDefinition, StatEntry } from "../types/Stats.ts";
 import { DateStatCheckIn } from "./stats/DateStatCheckIn.tsx";
 import { statService } from "../services/api/statService.ts";
-import { addDays, addMonths, differenceInCalendarDays, format, isAfter, startOfDay, startOfMonth, subDays } from "date-fns";
+import { addDays, addMonths, differenceInCalendarDays, format, isAfter, startOfDay, startOfMonth, startOfWeek, subDays } from "date-fns";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
 import { DateTimePicker } from "@mui/x-date-pickers/DateTimePicker";
@@ -74,6 +74,7 @@ import type { ChangeScope } from './task/when/whenModel';
 import { TaskReminderPicker } from "./task/TaskReminderPicker";
 import { useEventSizeRemeasure } from './calendar/useEventSizeRemeasure';
 import { WeekPlanner } from './calendar/week-plan/WeekPlanner';
+import { CalendarHeader, type CalendarTimeframe } from './calendar/CalendarHeader';
 import { CalendarTaskForm } from './calendar/CalendarTaskForm';
 import { defaultTaskRecurrence, TaskRecurrenceDraft } from "../types/TaskRecurrence";
 import { TaskSeries } from "../types/TaskSeries";
@@ -404,7 +405,9 @@ export function MonthCalendar({
         start: startOfMonth(new Date()),
         end: addMonths(startOfMonth(new Date()), 1),
     });
-    const [isWeekView, setIsWeekView] = useState(false);
+    const [isWeekView, setIsWeekView] = useState(initialView === 'dayGridWeek');
+    const [calendarTitle, setCalendarTitle] = useState(() => format(initialDate ? new Date(`${initialDate}T12:00:00`) : new Date(), 'MMMM yyyy'));
+    const [todayInView, setTodayInView] = useState(true);
     const [dayCalendarEntries, setDayCalendarEntries] = useState<DayCalendarEntry[]>([]);
     const [statEntries, setStatEntries] = useState<StatEntry[]>([]);
     const [statRefreshKey, setStatRefreshKey] = useState(0);
@@ -1500,50 +1503,58 @@ export function MonthCalendar({
     const handleDatesSet = useCallback((arg: DatesSetArg) => {
         const nextIsWeekView = arg.view.type === 'dayGridWeek';
         setIsWeekView(previous => previous === nextIsWeekView ? previous : nextIsWeekView);
+        setCalendarTitle(previous => previous === arg.view.title ? previous : arg.view.title);
+        const today = startOfDay(new Date());
+        const containsToday = today >= arg.view.currentStart && today < arg.view.currentEnd;
+        setTodayInView(previous => previous === containsToday ? previous : containsToday);
         setCalendarRange(previous => previous.start.getTime() === arg.start.getTime()
             && previous.end.getTime() === arg.end.getTime()
             ? previous
             : { start: arg.start, end: arg.end });
     }, []);
 
-    const [planningWeek, setPlanningWeek] = useState<Date | null>(null);
+    const [planning, setPlanning] = useState(false);
+    // The planner follows the calendar's week, so it can only show once the calendar is in Week view.
+    const planningWeek = planning && isWeekView ? calendarRange.start : null;
     // Weeks already over cannot be planned; the server refuses them too.
-    const canPlanWeek = isWeekView && calendarRange.end > startOfDay(new Date());
+    const canPlanWeek = calendarRange.end > startOfDay(new Date());
     const closeWeekPlanner = useCallback(() => {
-        setPlanningWeek(null);
+        setPlanning(false);
         // FullCalendar was hidden while planning and has to measure itself again.
         requestAnimationFrame(() => calendarRef.current?.getApi().updateSize());
     }, []);
-    const saveWeekPlan = useCallback((weekStartDate: string, timesByStat: Record<string, string[]>) => {
+    const openWeekPlanner = useCallback(() => {
+        const api = calendarRef.current?.getApi();
+        if (!api) return;
+        if (api.view.type !== 'dayGridWeek') {
+            // From Month view, plan this week, or the month's first week when the month is still ahead.
+            const thisWeek = startOfWeek(new Date());
+            const monthWeek = startOfWeek(api.view.currentStart);
+            api.changeView('dayGridWeek', monthWeek > thisWeek ? monthWeek : thisWeek);
+        }
+        setPlanning(true);
+    }, []);
+    const changePlanningWeek = useCallback((weekStart: Date) => {
+        calendarRef.current?.getApi().gotoDate(weekStart);
+    }, []);
+    const saveWeekPlan = useCallback(async (weekStartDate: string, itemsByStat: Record<string, { at: string; durationMinutes: number }[]>) => {
+        await statService.replaceWeekPlan(weekStartDate, itemsByStat);
         closeWeekPlanner();
-        backgroundWork.run('Saving the week plan…', "Couldn't save the week plan", async () => {
-            await statService.replaceWeekPlan(weekStartDate, timesByStat);
-            await onRefreshTasks?.();
-        });
+        Promise.resolve(onRefreshTasks?.()).catch(error => console.error('Failed to refresh tasks after planning:', error));
     }, [closeWeekPlanner, onRefreshTasks]);
 
-    const dayViewButton = useMemo(() => onOpenDayView ? {
-        dayTimeline: {
-            text: 'Day',
-            hint: 'Day view',
-            click: () => {
-                const today = new Date();
-                const shownDate = today >= calendarRange.start && today < calendarRange.end
-                    ? today
-                    : calendarRef.current?.getApi().view.currentStart ?? today;
-                onOpenDayView(format(shownDate, 'yyyy-MM-dd'));
-            },
-        },
-    } : undefined, [calendarRange, onOpenDayView]);
-
-    const toolbarButtons = useMemo(() => ({
-        ...dayViewButton,
-        planWeek: {
-            text: 'Plan the week',
-            hint: 'Plan stats into this week',
-            click: () => setPlanningWeek(calendarRange.start),
-        },
-    }), [calendarRange.start, dayViewButton]);
+    const handleSelectTimeframe = useCallback((view: CalendarTimeframe) => {
+        if (view === 'day') {
+            if (!onOpenDayView) return;
+            const today = new Date();
+            const shownDate = today >= calendarRange.start && today < calendarRange.end
+                ? today
+                : calendarRef.current?.getApi().view.currentStart ?? today;
+            onOpenDayView(format(shownDate, 'yyyy-MM-dd'));
+            return;
+        }
+        calendarRef.current?.getApi().changeView(view === 'week' ? 'dayGridWeek' : 'dayGridMonth');
+    }, [calendarRange.end, calendarRange.start, onOpenDayView]);
 
     const handleMoreLinkDidMount = useCallback((arg: MoreLinkMountArg) => {
         const interceptMoreLinkClick = (mouseEvent: MouseEvent) => {
@@ -2570,11 +2581,6 @@ export function MonthCalendar({
                             justifyContent: 'center',
                             minWidth: '24px',
                         },
-                        '& .fc-toolbar-title': {
-                            fontSize: '1.5rem',
-                            fontWeight: 700,
-                            color: theme.palette.text.primary,
-                        },
                         '& .fc-col-header-cell': {
                             border: 'none',
                             background: 'transparent',
@@ -2701,143 +2707,71 @@ export function MonthCalendar({
                             marginLeft: 'auto',
                             paddingLeft: '4px',
                         },
-                        '& .fc-button': {
-                            border: 'none !important',
-                            background: `${theme.palette.primary.main}30 !important`,
-                            borderRadius: '8px !important',
-                            color: `${theme.palette.text.primary} !important`,
-                            textTransform: 'none',
-                            fontWeight: 600,
-                            '&:hover': {
-                                background: `${theme.palette.primary.main}50 !important`,
-                            },
-                            '&.fc-button-active': {
-                                background: `${theme.palette.primary.main} !important`,
-                            },
-                        },
-                        '& .fc-toolbar .fc-button-group': {
-                            alignItems: 'center',
-                            gap: '8px',
-                            '& > .fc-button': {
-                                marginLeft: '0 !important',
-                                border: `2px solid ${theme.palette.divider} !important`,
-                                borderRadius: '6px !important',
-                                backgroundColor: 'transparent !important',
-                                color: `${theme.palette.text.secondary} !important`,
-                                minWidth: '72px',
-                                padding: '0.42rem 0.9rem',
-                                transition: 'background-color 160ms ease, border-color 160ms ease, color 160ms ease',
-                                '&:hover': {
-                                    backgroundColor: `${theme.palette.primary.main}12 !important`,
-                                    borderColor: `${theme.palette.primary.main} !important`,
-                                    color: `${theme.palette.primary.main} !important`,
-                                },
-                                '&:focus': {
-                                    outline: 'none !important',
-                                    boxShadow: 'none !important',
-                                },
-                                '&:focus-visible': {
-                                    borderColor: `${theme.palette.primary.main} !important`,
-                                },
-                                '&.fc-button-active': {
-                                    backgroundColor: 'transparent !important',
-                                    borderColor: `${theme.palette.primary.main} !important`,
-                                    color: `${theme.palette.primary.main} !important`,
-                                    fontWeight: 800,
-                                },
-                            },
-                        },
-                        '& .fc-toolbar .fc-today-button': {
-                            border: `2px solid ${theme.palette.primary.main}80 !important`,
-                            borderRadius: '6px !important',
-                            background: 'transparent !important',
-                            color: `${theme.palette.primary.main} !important`,
-                            padding: '0.42rem 0.9rem',
-                            transition: 'background-color 160ms ease, border-color 160ms ease, color 160ms ease',
-                            '&:hover:not(:disabled)': {
-                                backgroundColor: `${theme.palette.primary.main}12 !important`,
-                                borderColor: `${theme.palette.primary.main} !important`,
-                            },
-                            '&:focus': {
-                                outline: 'none !important',
-                                boxShadow: 'none !important',
-                            },
-                            '&:focus-visible': {
-                                borderColor: `${theme.palette.primary.main} !important`,
-                            },
-                            '&:disabled': {
-                                background: 'transparent !important',
-                                borderColor: `${theme.palette.divider} !important`,
-                                color: `${theme.palette.text.disabled} !important`,
-                            },
-                        },
-                        '& .fc-prev-button, & .fc-next-button': {
-                            background: 'transparent !important',
-                            border: 'none !important',
-                            boxShadow: 'none !important',
-                            color: `${theme.palette.text.secondary} !important`,
-                            padding: '0.3rem !important',
-                            minWidth: 'auto !important',
-                        },
-                        '& .fc-prev-button:hover, & .fc-next-button:hover': {
-                            background: 'transparent !important',
-                            color: `${theme.palette.text.primary} !important`,
-                        },
-                        '& .fc-prev-button .fc-icon, & .fc-next-button .fc-icon': {
-                            fontSize: '1.2rem',
-                            fontWeight: 700,
-                        },
                         ...calendarEventFillStyles,
                         }}
                     >
                         {planningWeek && (
                             <WeekPlanner
+                                key={planningWeek.toISOString()}
                                 weekStart={planningWeek}
                                 items={calendarEvents}
                                 tasks={tasks}
                                 statDefinitions={availableStatDefinitions}
                                 onClose={closeWeekPlanner}
                                 onSave={saveWeekPlan}
+                                onChangeWeek={changePlanningWeek}
                             />
                         )}
-                        <Box sx={{ display: planningWeek ? 'none' : 'contents' }}>
-                        <FullCalendar
-                            ref={calendarRef}
-                            plugins={[dayGridPlugin, interactionPlugin]}
-                            initialView={initialView}
-                            initialDate={initialDate}
-                            customButtons={toolbarButtons}
-                            height="100%"
-                            fixedMirrorParent={document.body}
-                            events={calendarEvents}
-                            dayCellContent={renderDayCellContent}
-                            dayHeaderContent={renderDayHeaderContent}
-                            eventContent={renderEventContent}
-                            eventOrder="eventTypeOrder,start,title"
-                            eventDidMount={handleEventDidMount}
-                            eventWillUnmount={handleEventWillUnmount}
-                            eventClick={handleEventClick}
-                            eventDrop={handleEventDrop}
-                            droppable={true}
-                            drop={handleExpandedCalendarDrop}
-                            dateClick={handleDateClick}
-                            datesSet={handleDatesSet}
-                            dayCellDidMount={handleDayCellDidMount}
-                            dayCellWillUnmount={handleDayCellWillUnmount}
-                            dayMaxEvents={isWeekView ? false : 4}
-                            moreLinkDidMount={handleMoreLinkDidMount}
-                            moreLinkWillUnmount={handleMoreLinkWillUnmount}
-                            headerToolbar={{
-                                left: 'prev,next today',
-                                center: 'title',
-                                right: `${canPlanWeek ? 'planWeek ' : ''}${dayViewButton ? 'dayTimeline,dayGridWeek,dayGridMonth' : 'dayGridWeek,dayGridMonth'}`
-                            }}
-                            buttonText={{
-                                today: 'Today',
-                                month: 'Month',
-                                week: 'Week',
-                            }}
-                        />
+                        <Box sx={{ display: planningWeek ? 'none' : 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+                            <CalendarHeader
+                                title={calendarTitle}
+                                activeView={isWeekView ? 'week' : 'month'}
+                                todayDisabled={todayInView}
+                                previousLabel={isWeekView ? 'Previous week' : 'Previous month'}
+                                nextLabel={isWeekView ? 'Next week' : 'Next month'}
+                                onPrevious={() => calendarRef.current?.getApi().prev()}
+                                onNext={() => calendarRef.current?.getApi().next()}
+                                onToday={() => calendarRef.current?.getApi().today()}
+                                onSelectView={handleSelectTimeframe}
+                                showDayView={Boolean(onOpenDayView)}
+                                actions={canPlanWeek ? (
+                                    <Tooltip title="Plan stats into this week">
+                                        <Button size="small" variant="outlined" onClick={openWeekPlanner}>
+                                            Plan the week
+                                        </Button>
+                                    </Tooltip>
+                                ) : undefined}
+                                sx={{ mb: 1.5 }}
+                            />
+                            <Box sx={{ flex: 1, minHeight: 0 }}>
+                                <FullCalendar
+                                    ref={calendarRef}
+                                    plugins={[dayGridPlugin, interactionPlugin]}
+                                    initialView={initialView}
+                                    initialDate={initialDate}
+                                    headerToolbar={false}
+                                    height="100%"
+                                    fixedMirrorParent={document.body}
+                                    events={calendarEvents}
+                                    dayCellContent={renderDayCellContent}
+                                    dayHeaderContent={renderDayHeaderContent}
+                                    eventContent={renderEventContent}
+                                    eventOrder="eventTypeOrder,start,title"
+                                    eventDidMount={handleEventDidMount}
+                                    eventWillUnmount={handleEventWillUnmount}
+                                    eventClick={handleEventClick}
+                                    eventDrop={handleEventDrop}
+                                    droppable={true}
+                                    drop={handleExpandedCalendarDrop}
+                                    dateClick={handleDateClick}
+                                    datesSet={handleDatesSet}
+                                    dayCellDidMount={handleDayCellDidMount}
+                                    dayCellWillUnmount={handleDayCellWillUnmount}
+                                    dayMaxEvents={isWeekView ? false : 4}
+                                    moreLinkDidMount={handleMoreLinkDidMount}
+                                    moreLinkWillUnmount={handleMoreLinkWillUnmount}
+                                />
+                            </Box>
                         </Box>
                     </Box>
                         </Box>

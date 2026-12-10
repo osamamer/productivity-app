@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { makeTask } from '../../../test/fakeBackend';
 import type { StatDefinition } from '../../../types/Stats';
 import {
-    busyBlocks, changedTimesByStat, countChanges, editablePlan, fillFreeTime, fixedPlan, layoutLanes, plannableStats,
+    allDayEvents, busyBlocks, changedItemsByStat, countChanges, editablePlan, fillFreeTime, fixedPlan,
+    layoutLanes, overlapping, plannableStats, statColor,
 } from './weekPlan';
 
 const weekStart = new Date('2026-12-06T00:00:00');
@@ -27,60 +28,92 @@ describe('week plan', () => {
         expect(plannableStats(stats).map(item => item.id)).toEqual(['gym']);
     });
 
-    it('lets the week\'s upcoming planned tasks be changed, and keeps done, past and repeating ones fixed', () => {
+    it('lets the week\'s upcoming planned tasks be changed with their duration, and labels fixed reasons', () => {
         const tasks = [
-            makeTask({ name: 'Gym', linkedStatDefinitionId: 'gym', statScheduleWeekStart: '2026-12-06', scheduledPerformDateTime: '2026-12-10T18:00:00' }),
-            makeTask({ name: 'Gym', linkedStatDefinitionId: 'gym', statScheduleWeekStart: '2026-12-06', scheduledPerformDateTime: '2026-12-07T18:00:00' }),
-            makeTask({ name: 'Gym', linkedStatDefinitionId: 'gym', statScheduleWeekStart: '2026-12-06', scheduledPerformDateTime: '2026-12-11T18:00:00', completed: true }),
-            makeTask({ name: 'Gym', taskSeriesId: 'gym-series', scheduledPerformDateTime: '2026-12-12T09:00:00' }),
-            makeTask({ name: 'Gym', linkedStatDefinitionId: 'gym', statScheduleWeekStart: '2026-12-13', scheduledPerformDateTime: '2026-12-14T18:00:00' }),
+            makeTask({ taskId: 't1', name: 'Gym', linkedStatDefinitionId: 'gym', statScheduleWeekStart: '2026-12-06', scheduledPerformDateTime: '2026-12-10T18:00:00', plannedDurationMinutes: 90 }),
+            makeTask({ taskId: 't2', name: 'Gym', linkedStatDefinitionId: 'gym', statScheduleWeekStart: '2026-12-06', scheduledPerformDateTime: '2026-12-07T18:00:00' }),
+            makeTask({ taskId: 't3', name: 'Gym', linkedStatDefinitionId: 'gym', statScheduleWeekStart: '2026-12-06', scheduledPerformDateTime: '2026-12-11T18:00:00', completed: true }),
+            makeTask({ taskId: 't4', name: 'Gym', taskSeriesId: 'gym-series', scheduledPerformDateTime: '2026-12-12T09:00:00' }),
+            makeTask({ taskId: 't5', name: 'Gym', linkedStatDefinitionId: 'gym', statScheduleWeekStart: '2026-12-13', scheduledPerformDateTime: '2026-12-14T18:00:00' }),
         ];
 
-        expect(editablePlan(tasks, [gym], weekStart, now)).toEqual([{ statId: 'gym', at: '2026-12-10T18:00' }]);
-        expect(fixedPlan(tasks, [gym], weekStart, now).map(item => item.at).sort()).toEqual([
-            '2026-12-07T18:00', '2026-12-11T18:00', '2026-12-12T09:00',
+        expect(editablePlan(tasks, [gym], weekStart, now)).toEqual([
+            { id: 't1', statId: 'gym', at: '2026-12-10T18:00', duration: 90 },
+        ]);
+        expect(fixedPlan(tasks, [gym], weekStart, now).map(item => [item.at, item.reason]).sort()).toEqual([
+            ['2026-12-07T18:00', 'past'],
+            ['2026-12-11T18:00', 'done'],
+            ['2026-12-12T09:00', 'repeat'],
         ]);
     });
 
-    it('counts each placed or removed stat as a change and sends only the stats that changed', () => {
-        const original = [{ statId: 'gym', at: '2026-12-10T18:00' }, { statId: 'read', at: '2026-12-09T21:00' }];
-        const draft = [{ statId: 'gym', at: '2026-12-11T07:00' }, { statId: 'read', at: '2026-12-09T21:00' }];
+    it('counts a move or resize as one change and sends only the stats that changed', () => {
+        const original = [
+            { id: 'a', statId: 'gym', at: '2026-12-10T18:00', duration: 60 },
+            { id: 'b', statId: 'read', at: '2026-12-09T21:00', duration: 60 },
+        ];
+        const moved = [
+            { id: 'a', statId: 'gym', at: '2026-12-11T07:00', duration: 60 },
+            { id: 'b', statId: 'read', at: '2026-12-09T21:00', duration: 60 },
+        ];
+        const resized = [
+            { id: 'a', statId: 'gym', at: '2026-12-10T18:00', duration: 90 },
+            { id: 'b', statId: 'read', at: '2026-12-09T21:00', duration: 60 },
+        ];
 
-        expect(countChanges(original, draft)).toBe(2);
-        expect(changedTimesByStat(original, draft)).toEqual({ gym: ['2026-12-11T07:00'] });
-        expect(changedTimesByStat(original, [draft[1]])).toEqual({ gym: [] });
+        expect(countChanges(original, moved)).toBe(1);
+        expect(countChanges(original, resized)).toBe(1);
+        expect(changedItemsByStat(original, moved)).toEqual({ gym: [{ at: '2026-12-11T07:00', durationMinutes: 60 }] });
+        expect(changedItemsByStat(original, resized)).toEqual({ gym: [{ at: '2026-12-10T18:00', durationMinutes: 90 }] });
+        expect(changedItemsByStat(original, [moved[1]])).toEqual({ gym: [] });
     });
 
-    it('fills each remaining day once, in a free evening hour, skipping days already past', () => {
+    it('fills each remaining day once with the chosen duration, in a free evening slot', () => {
         const busy = busyBlocks([
             { id: 'dinner', title: 'Dinner', start: '2026-12-09T17:00:00', end: '2026-12-09T18:30:00' },
         ], weekStart, new Set());
-        const draft = [{ statId: 'gym', at: '2026-12-10T19:00' }];
+        const draft = [{ id: 'a', statId: 'gym', at: '2026-12-10T19:00', duration: 60 }];
+        let seq = 0;
 
-        const filled = fillFreeTime('gym', draft, [], busy, weekStart, now);
+        const filled = fillFreeTime('gym', 90, draft, [], busy, weekStart, now, () => `n-${++seq}`);
 
-        expect(filled.map(item => item.at)).toEqual([
-            '2026-12-10T19:00',
-            '2026-12-08T17:00',
-            '2026-12-09T18:30',
-            '2026-12-11T17:00',
-            '2026-12-12T17:00',
+        expect(filled.map(item => [item.at, item.duration])).toEqual([
+            ['2026-12-10T19:00', 60],
+            ['2026-12-08T17:00', 90],
+            ['2026-12-09T18:30', 90],
+            ['2026-12-11T17:00', 90],
+            ['2026-12-12T17:00', 90],
         ]);
     });
 
-    it('treats the week\'s timed events and tasks as busy, but not all-day ones or the stat tasks themselves', () => {
-        const blocks = busyBlocks([
+    it('extracts timed busy blocks and all-day calendar events separately', () => {
+        const items = [
             { id: 'standup', title: 'Standup', start: '2026-12-07T09:00:00', end: '2026-12-07T09:15:00' },
             { id: 'task', title: 'Call mum', start: '2026-12-07T12:00:00' },
-            { id: 'holiday', title: 'Holiday', start: '2026-12-08', allDay: true },
+            { id: 'holiday', title: 'Holiday', start: '2026-12-08', end: '2026-12-10', allDay: true, extendedProps: { eventType: 'calendarEvent' } },
+            { id: 'window-task', title: 'Someday', start: '2026-12-08', allDay: true, extendedProps: { eventType: 'task' } },
             { id: 'gym-task', title: 'Gym', start: '2026-12-08T18:00:00' },
             { id: 'later', title: 'Next week', start: '2026-12-14T09:00:00' },
-        ], weekStart, new Set(['gym-task']));
+        ];
+        const blocks = busyBlocks(items, weekStart, new Set(['gym-task']));
 
         expect(blocks.map(block => [block.title, block.end.getHours() * 60 + block.end.getMinutes()])).toEqual([
             ['Standup', 9 * 60 + 15],
             ['Call mum', 12 * 60 + 30],
         ]);
+        expect(allDayEvents(items, weekStart)).toEqual([
+            { id: 'holiday', title: 'Holiday', days: [2, 3] },
+        ]);
+    });
+
+    it('detects overlapping blocks and gives each stat a stable colour by id', () => {
+        const at = (hour: number, minutes = 0) => new Date(2026, 11, 7, hour, minutes);
+        const clashes = overlapping(at(9, 15), at(10, 15), [
+            { id: 'a', title: 'Dentist', start: at(9, 0), end: at(9, 30) },
+            { id: 'b', title: 'Lunch', start: at(12, 0), end: at(13, 0) },
+        ]);
+        expect(clashes).toEqual(['Dentist']);
+        expect(statColor('gym')).toBe(statColor('gym'));
     });
 
     it('puts overlapping blocks side by side and lets the rest take the full width', () => {

@@ -100,6 +100,11 @@ public class Task {
     @Column(name = "stat_schedule_week_start")
     private LocalDate statScheduleWeekStart;
 
+    // How long a stat task placed by the week planner is meant to take; empty for other tasks.
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    @Column(name = "planned_duration_minutes")
+    private Integer plannedDurationMinutes;
+
     @Column(name = "calendar_id", nullable = false)
     private String calendarId;
 

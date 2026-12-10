@@ -1,0 +1,12 @@
+databaseChangeLog:
+  - changeSet:
+      id: 111-task-planned-duration
+      author: osama
+      comment: How long a stat task placed by the week planner is meant to take
+      changes:
+        - addColumn:
+            tableName: task
+            columns:
+              - column:
+                  name: planned_duration_minutes
+                  type: integer

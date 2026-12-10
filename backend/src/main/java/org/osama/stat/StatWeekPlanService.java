@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -32,27 +32,45 @@ import java.util.Set;
 @Slf4j
 public class StatWeekPlanService {
     private static final int DEFAULT_IMPORTANCE = 3;
+    private static final int MIN_DURATION_MINUTES = 15;
+    private static final int MAX_DURATION_MINUTES = 12 * 60;
+
+    /** One planned stat: a local date-time (yyyy-MM-ddTHH:mm) and, optionally, how long it takes. */
+    public record PlannedTime(String at, Integer durationMinutes) {
+    }
 
     private final StatService statService;
     private final StatTaskLinkService statTaskLinkService;
     private final TaskService taskService;
     private final TaskRepository taskRepository;
 
+    /** Plans times only; durations already saved on tasks that stay are kept. */
     @Transactional
     public void replaceWeekPlan(LocalDate requestedWeekStart, String requestedTimeZone,
                                 Map<String, List<String>> timesByStat, String userId) {
+        Map<String, List<PlannedTime>> itemsByStat = new LinkedHashMap<>();
+        if (timesByStat != null) {
+            timesByStat.forEach((statId, times) -> itemsByStat.put(statId, times == null ? List.of()
+                    : times.stream().map(time -> new PlannedTime(time, null)).toList()));
+        }
+        replaceWeekPlanItems(requestedWeekStart, requestedTimeZone, itemsByStat, userId);
+    }
+
+    @Transactional
+    public void replaceWeekPlanItems(LocalDate requestedWeekStart, String requestedTimeZone,
+                                     Map<String, List<PlannedTime>> itemsByStat, String userId) {
         ZoneId timeZone = statService.resolveTaskTimeZone(requestedTimeZone);
         LocalDateTime now = LocalDateTime.now(timeZone);
         LocalDate weekStart = statService.resolveScheduleWeekStart(requestedWeekStart, now.toLocalDate());
-        if (timesByStat == null || timesByStat.isEmpty()) return;
-        timesByStat.forEach((statId, times) -> {
+        if (itemsByStat == null || itemsByStat.isEmpty()) return;
+        itemsByStat.forEach((statId, items) -> {
             StatDefinition definition = statService.requireBooleanTaskStat(statId, userId);
-            Set<LocalDateTime> wanted = parseTimes(times, weekStart);
+            Map<LocalDateTime, Integer> wanted = parseItems(items, weekStart);
             replaceStatWeek(definition, weekStart, wanted, timeZone, now, userId);
         });
     }
 
-    private void replaceStatWeek(StatDefinition definition, LocalDate weekStart, Set<LocalDateTime> wanted,
+    private void replaceStatWeek(StatDefinition definition, LocalDate weekStart, Map<LocalDateTime, Integer> wanted,
                                  ZoneId timeZone, LocalDateTime now, String userId) {
         List<Task> upcoming = taskRepository
                 .findAllByLinkedStatDefinitionIdAndStatScheduleWeekStartAndUserId(definition.getId(), weekStart, userId)
@@ -61,11 +79,19 @@ public class StatWeekPlanService {
                         && task.getScheduledPerformDateTime().isAfter(now)
                         && !task.isCompleted() && !task.isSkipped())
                 .toList();
-        Set<LocalDateTime> toCreate = new LinkedHashSet<>(wanted);
+        Set<LocalDateTime> toCreate = new LinkedHashSet<>(wanted.keySet());
         List<String> toDelete = new ArrayList<>();
         for (Task task : upcoming) {
             LocalDateTime at = task.getScheduledPerformDateTime().truncatedTo(ChronoUnit.MINUTES);
-            if (!toCreate.remove(at)) toDelete.add(task.getTaskId());
+            if (!toCreate.remove(at)) {
+                toDelete.add(task.getTaskId());
+                continue;
+            }
+            Integer duration = wanted.get(at);
+            if (duration != null && !duration.equals(task.getPlannedDurationMinutes())) {
+                task.setPlannedDurationMinutes(duration);
+                taskRepository.save(task);
+            }
         }
         for (LocalDateTime at : toCreate) {
             if (!at.isAfter(now)) throw new IllegalArgumentException("Plan stats only for times still to come.");
@@ -81,6 +107,7 @@ public class StatWeekPlanService {
             request.setImportance(importance);
             request.setTimeZone(timeZone.getId());
             Task task = taskService.createTask(request, userId);
+            task.setPlannedDurationMinutes(wanted.get(at));
             statTaskLinkService.linkCreatedWeeklyTaskToStat(task, definition, weekStart);
             statService.linkFocusTaskInternal(definition, taskName);
         }
@@ -88,19 +115,23 @@ public class StatWeekPlanService {
                 userId, definition.getId(), weekStart, toCreate.size(), toDelete.size());
     }
 
-    private Set<LocalDateTime> parseTimes(List<String> times, LocalDate weekStart) {
-        Set<LocalDateTime> parsed = new HashSet<>();
-        for (String value : times == null ? List.<String>of() : times) {
+    private Map<LocalDateTime, Integer> parseItems(List<PlannedTime> items, LocalDate weekStart) {
+        Map<LocalDateTime, Integer> parsed = new LinkedHashMap<>();
+        for (PlannedTime item : items == null ? List.<PlannedTime>of() : items) {
             LocalDateTime at;
             try {
-                at = LocalDateTime.parse(value).truncatedTo(ChronoUnit.MINUTES);
+                at = LocalDateTime.parse(item == null ? null : item.at()).truncatedTo(ChronoUnit.MINUTES);
             } catch (DateTimeException | NullPointerException exception) {
                 throw new IllegalArgumentException("Choose a valid time for each planned stat.", exception);
             }
             if (at.toLocalDate().isBefore(weekStart) || !at.toLocalDate().isBefore(weekStart.plusWeeks(1))) {
                 throw new IllegalArgumentException("Every planned stat must fall in the planned week.");
             }
-            parsed.add(at);
+            Integer duration = item.durationMinutes();
+            if (duration != null && (duration < MIN_DURATION_MINUTES || duration > MAX_DURATION_MINUTES)) {
+                throw new IllegalArgumentException("A planned stat must last between 15 minutes and 12 hours.");
+            }
+            parsed.put(at, duration);
         }
         return parsed;
     }

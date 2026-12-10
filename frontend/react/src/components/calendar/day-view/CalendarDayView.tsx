@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Alert, Box, Button, ButtonGroup, Card, Dialog, DialogContent, DialogTitle, Divider, IconButton, Skeleton, Stack, Tooltip, Typography } from '@mui/material';
-import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
-import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
+import { Alert, Box, Button, Card, Dialog, DialogContent, DialogTitle, Divider, Skeleton, Stack, Tooltip, Typography } from '@mui/material';
 import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
+import { CalendarHeader } from '../CalendarHeader';
 import { addDays, format, isToday, parseISO } from 'date-fns';
 import { Link as RouterLink } from 'react-router-dom';
 import { useDayOverview } from '../../../hooks/useDayOverview';
@@ -82,17 +81,21 @@ export function CalendarDayView({ date, onChangeDate, onShowGrid, onCreateEvent,
     return (
         <Stack sx={{ flex: 1, minHeight: 0, gap: 1.5, textAlign: 'left' }}>
             {/* On phones the floating menu button sits over the top-left corner. */}
-            <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap sx={{ pl: { xs: 6, sm: 0 } }}>
-                <IconButton aria-label="Previous day" onClick={() => onChangeDate(shiftDate(date, -1))}><ChevronLeftRoundedIcon /></IconButton>
-                <IconButton aria-label="Next day" onClick={() => onChangeDate(shiftDate(date, 1))}><ChevronRightRoundedIcon /></IconButton>
-                <Button size="small" variant="outlined" disabled={isToday(day)} onClick={() => onChangeDate(format(new Date(), 'yyyy-MM-dd'))}>Today</Button>
-                <Typography variant="h5" fontWeight={700} sx={{ flex: 1, minWidth: 200, ml: 1 }}>{format(day, 'EEEE, MMMM d')}</Typography>
-                <ButtonGroup size="small" aria-label="Calendar view">
-                    <Button variant="contained" aria-pressed="true">Day</Button>
-                    <Button onClick={() => onShowGrid('dayGridWeek')}>Week</Button>
-                    <Button onClick={() => onShowGrid('dayGridMonth')}>Month</Button>
-                </ButtonGroup>
-            </Stack>
+            <CalendarHeader
+                title={format(day, 'EEEE, MMMM d')}
+                activeView="day"
+                todayDisabled={isToday(day)}
+                previousLabel="Previous day"
+                nextLabel="Next day"
+                onPrevious={() => onChangeDate(shiftDate(date, -1))}
+                onNext={() => onChangeDate(shiftDate(date, 1))}
+                onToday={() => onChangeDate(format(new Date(), 'yyyy-MM-dd'))}
+                onSelectView={view => {
+                    if (view === 'week') onShowGrid('dayGridWeek');
+                    else if (view === 'month') onShowGrid('dayGridMonth');
+                }}
+                sx={{ pl: { xs: 6, sm: 0 } }}
+            />
 
             {error && <Alert severity={overview ? 'warning' : 'error'}>{overview ? 'Could not refresh this day; showing what was loaded before.' : error}</Alert>}
 

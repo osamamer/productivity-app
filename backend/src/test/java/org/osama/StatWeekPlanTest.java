@@ -112,6 +112,33 @@ class StatWeekPlanTest {
     }
 
     @Test
+    void plannedTasksRememberHowLongTheyTakeAndKeptTasksTakeANewDuration() {
+        StatDefinition gym = statService.createDefinition("Gym", null, StatType.BOOLEAN, null, null, TEST_USER_ID);
+        weekPlanService.replaceWeekPlanItems(nextWeek, ZONE, Map.of(gym.getId(), List.of(
+                new StatWeekPlanService.PlannedTime(at(1, 7), 90))), TEST_USER_ID);
+        Task planned = taskRepository.findAllByLinkedStatDefinitionIdAndUserId(gym.getId(), TEST_USER_ID).get(0);
+        assertThat(planned.getPlannedDurationMinutes()).isEqualTo(90);
+
+        weekPlanService.replaceWeekPlanItems(nextWeek, ZONE, Map.of(gym.getId(), List.of(
+                new StatWeekPlanService.PlannedTime(at(1, 7), 30))), TEST_USER_ID);
+
+        List<Task> tasks = taskRepository.findAllByLinkedStatDefinitionIdAndUserId(gym.getId(), TEST_USER_ID);
+        assertThat(tasks).singleElement().satisfies(task -> {
+            assertThat(task.getTaskId()).isEqualTo(planned.getTaskId());
+            assertThat(task.getPlannedDurationMinutes()).isEqualTo(30);
+        });
+    }
+
+    @Test
+    void durationsOutsideFifteenMinutesToTwelveHoursAreRefused() {
+        StatDefinition gym = statService.createDefinition("Gym", null, StatType.BOOLEAN, null, null, TEST_USER_ID);
+
+        assertThatThrownBy(() -> weekPlanService.replaceWeekPlanItems(nextWeek, ZONE, Map.of(gym.getId(), List.of(
+                new StatWeekPlanService.PlannedTime(at(1, 7), 5))), TEST_USER_ID))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void onlyTrueOrFalseStatsCanBePlanned() {
         StatDefinition sleep = statService.createDefinition("Sleep", null, StatType.DURATION, null, null, TEST_USER_ID);
 

@@ -27,6 +27,11 @@ public class StatWeekPlanController {
             @RequestBody WeekPlanRequest request,
             @RequestHeader(value = "X-Secret-Stats-Access", required = false) String accessToken) {
         String userId = currentUserService.getCurrentUserId();
+        if (request.getItemsByStat() != null) {
+            request.getItemsByStat().keySet().forEach(id -> secretStatsAccessService.requireDefinitionAccess(id, userId, accessToken));
+            statWeekPlanService.replaceWeekPlanItems(request.getWeekStartDate(), request.getTimeZone(), request.getItemsByStat(), userId);
+            return ResponseEntity.noContent().build();
+        }
         Map<String, List<String>> timesByStat = request.getTimesByStat() == null ? Map.of() : request.getTimesByStat();
         timesByStat.keySet().forEach(id -> secretStatsAccessService.requireDefinitionAccess(id, userId, accessToken));
         statWeekPlanService.replaceWeekPlan(request.getWeekStartDate(), request.getTimeZone(), timesByStat, userId);
@@ -39,5 +44,7 @@ public class StatWeekPlanController {
         String timeZone;
         // Local date-times (yyyy-MM-ddTHH:mm) per stat; a stat listed with no times has its week cleared.
         Map<String, List<String>> timesByStat;
+        // Preferred over timesByStat: each stat's planned times with how long each one takes.
+        Map<String, List<StatWeekPlanService.PlannedTime>> itemsByStat;
     }
 }

@@ -649,14 +649,14 @@ export const statService = {
         return response.json();
     },
 
-    /** Saves a week planned in the calendar: each listed stat's tasks that week move to exactly these local times. */
-    async replaceWeekPlan(weekStartDate: string, timesByStat: Record<string, string[]>): Promise<void> {
+    /** Saves a week planned in the calendar: each listed stat's tasks that week move to exactly these local times and durations. */
+    async replaceWeekPlan(weekStartDate: string, itemsByStat: Record<string, { at: string; durationMinutes: number }[]>): Promise<void> {
         const response = await apiFetch(`${STATS_URL}/week-plan`, {
             method: 'PUT',
             body: JSON.stringify({
                 weekStartDate,
                 timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-                timesByStat,
+                itemsByStat,
             }),
             headers: { 'Content-Type': 'application/json; charset=UTF-8', ...getStatAuthHeaders() },
         });

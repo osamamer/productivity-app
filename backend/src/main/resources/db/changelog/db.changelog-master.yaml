@@ -349,3 +349,5 @@ databaseChangeLog:
       file: db/changelog/changes/109-auto-delete-leftover-daily-tasks.yaml
   - include:
       file: db/changelog/changes/110-event-occurrence-reminders.yaml
+  - include:
+      file: db/changelog/changes/111-task-planned-duration.yaml
