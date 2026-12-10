@@ -66,6 +66,11 @@ public class User {
     @Column(name = "default_task_time", nullable = false)
     private LocalTime defaultTaskTime = DEFAULT_TASK_TIME;
 
+    /** Missed occurrences of daily repeating tasks are removed once their day is over. */
+    @Builder.Default
+    @Column(name = "auto_delete_leftover_daily_tasks", nullable = false)
+    private Boolean autoDeleteLeftoverDailyTasks = false;
+
     @Builder.Default
     @Column(name = "home_day_end_hour", nullable = false)
     private Integer homeDayEndHour = 0;

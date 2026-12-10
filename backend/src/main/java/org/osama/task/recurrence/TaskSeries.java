@@ -15,6 +15,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.osama.user.User;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -97,6 +98,18 @@ public class TaskSeries {
 
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
+
+    /** Whether the series falls on every day, however the rule says it. */
+    public boolean repeatsDaily() {
+        if (recurrenceFrequency == TaskRecurrenceFrequency.DAILY) return true;
+        if (recurrenceFrequency != TaskRecurrenceFrequency.CUSTOM
+                || recurrenceInterval == null || recurrenceInterval != 1) {
+            return false;
+        }
+        return recurrenceUnit == TaskRecurrenceUnit.DAYS
+                || recurrenceUnit == TaskRecurrenceUnit.WEEKS
+                && TaskRecurrenceDays.decode(recurrenceDaysOfWeek).size() == DayOfWeek.values().length;
+    }
 
     @PrePersist
     void onCreate() {

@@ -23,4 +23,6 @@ public interface UserRepository extends JpaRepository<User, String> {
 
     List<User> findAllByActiveTrue();
 
+    List<User> findAllByActiveTrueAndAutoDeleteLeftoverDailyTasksTrue();
+
 }

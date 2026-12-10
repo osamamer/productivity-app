@@ -202,6 +202,9 @@ public class UserService {
         if (updates.excludeTodayCompletedTasks() != null) user.setExcludeTodayCompletedTasks(updates.excludeTodayCompletedTasks());
         if (updates.homeDayEndHour() != null) user.setHomeDayEndHour(updates.homeDayEndHour());
         if (updates.defaultTaskTime() != null) user.setDefaultTaskTime(updates.defaultTaskTime().withSecond(0).withNano(0));
+        if (updates.autoDeleteLeftoverDailyTasks() != null) {
+            user.setAutoDeleteLeftoverDailyTasks(updates.autoDeleteLeftoverDailyTasks());
+        }
         if (updates.showClosedMentalThreads() != null) user.setShowClosedMentalThreads(updates.showClosedMentalThreads());
         if (updates.soundEffectsEnabled() != null) user.setSoundEffectsEnabled(updates.soundEffectsEnabled());
         if (updates.whiteNoiseEnabled() != null) user.setWhiteNoiseEnabled(updates.whiteNoiseEnabled());

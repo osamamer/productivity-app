@@ -104,6 +104,7 @@ import { sectionCardSx, sectionHeadingSx } from '../components/settings/settings
 import { EveningSection } from '../components/settings/EveningSection';
 import { NudgesSection } from '../components/settings/NudgesSection';
 import { DefaultTaskTimeSetting } from '../components/settings/DefaultTaskTimeSetting';
+import { LeftoverDailyTasksSetting } from '../components/settings/LeftoverDailyTasksSetting';
 import { CheckupSettingsSection } from '../components/settings/CheckupSettingsSection';
 import { BrowserNotificationsSection } from '../components/settings/BrowserNotificationsSection';
 
@@ -712,6 +713,8 @@ export function SettingsPage() {
                                     </Box>
 
                                     <DefaultTaskTimeSetting disabled={userPreferencesLoading} onError={setUserPreferenceError} />
+
+                                    <LeftoverDailyTasksSetting disabled={userPreferencesLoading} onError={setUserPreferenceError} />
 
                                     {hideCompletedTasks && (
                                         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, mt: 2 }}>

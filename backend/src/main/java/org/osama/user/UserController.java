@@ -3,6 +3,7 @@ package org.osama.user;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.osama.task.recurrence.LeftoverDailyTaskCleanup;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -20,6 +21,7 @@ public class UserController {
 
     private final CurrentUserService currentUserService;
     private final UserService userService;
+    private final LeftoverDailyTaskCleanup leftoverDailyTaskCleanup;
 
     @PostMapping
     public ResponseEntity<UserResponse> createUser(@RequestBody CreateUserRequest request) {
@@ -102,6 +104,9 @@ public class UserController {
                 currentUserService.getCurrentUserId(),
                 request.toUpdates()
         );
+        if (Boolean.TRUE.equals(request.autoDeleteLeftoverDailyTasks())) {
+            leftoverDailyTaskCleanup.clean(updatedUser.getId());
+        }
         return UserPreferencesResponse.from(updatedUser);
     }
 
@@ -196,7 +201,8 @@ public class UserController {
             String meditationSound,
             Integer homeDayEndHour,
             @JsonFormat(pattern = "HH:mm")
-            LocalTime defaultTaskTime
+            LocalTime defaultTaskTime,
+            Boolean autoDeleteLeftoverDailyTasks
     ) {
         UserPreferenceUpdates toUpdates() {
             return new UserPreferenceUpdates(autoStartPomodoroSessions,
@@ -208,7 +214,7 @@ public class UserController {
                     pomodoroTimeAdjustmentMinutes,
                     themeMode, accentColor,
                     meditationDurationMinutes, meditationIntervalBells, meditationSound, homeDayEndHour,
-                    defaultTaskTime);
+                    defaultTaskTime, autoDeleteLeftoverDailyTasks);
         }
     }
 
@@ -242,7 +248,8 @@ public class UserController {
             String meditationSound,
             int homeDayEndHour,
             @JsonFormat(pattern = "HH:mm")
-            LocalTime defaultTaskTime
+            LocalTime defaultTaskTime,
+            boolean autoDeleteLeftoverDailyTasks
     ) {
         static UserPreferencesResponse from(User user) {
             return new UserPreferencesResponse(
@@ -274,7 +281,8 @@ public class UserController {
                     user.getMeditationSound(),
                     user.getHomeDayEndHour() == null ? 0 : user.getHomeDayEndHour(),
                     user.getDefaultTaskTime() == null ? User.DEFAULT_TASK_TIME : user.getDefaultTaskTime()
-            );
+            ,
+                    Boolean.TRUE.equals(user.getAutoDeleteLeftoverDailyTasks()));
         }
     }
 }

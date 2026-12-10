@@ -14,6 +14,8 @@ import java.util.Optional;
 public interface TaskSeriesRepository extends JpaRepository<TaskSeries, String> {
     List<TaskSeries> findAllByActiveTrue();
 
+    List<TaskSeries> findAllByUserId(String userId);
+
     Optional<TaskSeries> findBySeriesIdAndUserId(String seriesId, String userId);
 
     List<TaskSeries> findAllBySeriesIdInAndUserId(Collection<String> seriesIds, String userId);

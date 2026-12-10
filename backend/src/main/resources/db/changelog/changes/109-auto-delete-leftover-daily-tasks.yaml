@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 109-auto-delete-leftover-daily-tasks
+      author: osama
+      comment: Whether missed days of daily repeating tasks are removed once their day is over
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE app_user
+              ADD COLUMN auto_delete_leftover_daily_tasks BOOLEAN NOT NULL DEFAULT FALSE;
+      rollback:
+        - dropColumn:
+            tableName: app_user
+            columnName: auto_delete_leftover_daily_tasks

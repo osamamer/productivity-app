@@ -343,6 +343,7 @@ export interface UserPreferences {
   homeDayEndHour: number;
   /** `HH:mm` a task gets when it is given a day but no time */
   defaultTaskTime?: string;
+  autoDeleteLeftoverDailyTasks?: boolean;
   includeUnloggedNumericDaysAsZero: boolean;
   checkupNotificationsEnabled: boolean;
   repeatCheckupNotificationsEnabled: boolean;

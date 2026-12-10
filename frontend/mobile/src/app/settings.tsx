@@ -103,7 +103,8 @@ export default function SettingsScreen() {
   const checkupScheduleVisible = resource.data !== null && resource.data.checkupNotificationsEnabled !== false;
 
   async function updatePreference(
-    key: 'includeUnloggedNumericDaysAsZero' | 'checkupNotificationsEnabled' | 'repeatCheckupNotificationsEnabled',
+    key: 'includeUnloggedNumericDaysAsZero' | 'checkupNotificationsEnabled' | 'repeatCheckupNotificationsEnabled'
+      | 'autoDeleteLeftoverDailyTasks',
     value: boolean,
   ) {
     if (!resource.data) return;
@@ -225,6 +226,8 @@ export default function SettingsScreen() {
             <SettingRow label="Hide today’s completed tasks in Home page" detail="Also hide completed tasks scheduled for today from the Home page." value={hideTodayCompletedTasks} onChange={value => saveCompletedTaskSetting(setHideTodayCompletedTasks(value))} />
           </>
         )}
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <SettingRow label="Delete missed daily tasks" detail="Once a day is over, remove its unfinished daily repeating tasks, older leftovers included." value={resource.data?.autoDeleteLeftoverDailyTasks ?? false} disabled={!resource.data} onChange={value => void updatePreference('autoDeleteLeftoverDailyTasks', value)} />
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <SettingRow label="Show closed threads" detail="Keep closed threads visible in the mental threads list." value={showClosedMentalThreads} onChange={setShowClosedMentalThreads} />
       </Card>

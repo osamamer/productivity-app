@@ -259,6 +259,18 @@ public class StatTaskLinkService {
         return List.copyOf(previousEntries.values());
     }
 
+    /** Records No for the stats a missed task is linked to, leaving days already logged as they are. */
+    @Transactional
+    public void recordMissedTask(Task task, String userId) {
+        LocalDate date = taskDate(task);
+        if (date == null) return;
+        boolean unlogged = linkedBooleanDefinitions(task, userId).values().stream()
+                .noneMatch(definition -> entryRepository
+                        .findByStatDefinitionIdAndUserIdAndDate(definition.getId(), userId, date)
+                        .isPresent());
+        if (unlogged) synchronizeTaskDeletion(List.of(task), userId);
+    }
+
     @Transactional
     public void restoreTaskDeletionEntries(List<TaskDeletionReceipt.StatEntryState> states, String userId) {
         if (states == null || states.isEmpty()) return;
