@@ -17,6 +17,8 @@ export type Rope = {
     phase: number;
     /** 1 for the lightest string; heavier ones are moved less by the breeze and the pointer. */
     heaviness: number;
+    /** Puffs of air that have hit it, which picks where the next one lands. */
+    puffs: number;
 };
 
 export const ROPE_POINTS = 16;
@@ -30,7 +32,7 @@ export function createRope(anchorX: number, anchorY: number, length: number, pha
         const y = anchorY + (length * i) / (ROPE_POINTS - 1);
         return { x: anchorX, y, px: anchorX, py: y };
     });
-    return { anchorX, anchorY, points, length, targetLength: length, phase, heaviness };
+    return { anchorX, anchorY, points, length, targetLength: length, phase, heaviness, puffs: 0 };
 }
 
 /** Sideways breeze at time `t` seconds: slow, uneven, never the same twice in a short while. */
@@ -94,21 +96,39 @@ export function stepRope(rope: Rope, dt: number, forces: StepForces): void {
 }
 
 /**
- * Lets the string lag behind when the page around it moves sideways by `dx` (the side drawer opening,
- * for one). Every free point keeps part of its place on screen, the same amount all the way down, so
- * the top is pulled along first and the bend runs down the string, as when the pointer brushes it.
- * The further the free end already trails, the less a move in the same direction adds, so a long
- * move ends in a sway of about `MAX_SWAY` instead of a whip; nothing is clamped, so the swing carries on.
+ * The air the page stirs when it moves under the strings (the side drawer opening, for one): what is
+ * still moving from earlier steps, fading within about a second, plus this step's move `dx`.
  */
-export function shiftAnchor(rope: Rope, dx: number): void {
-    const trail = rope.points[rope.points.length - 1].x - rope.anchorX;
-    const growing = Math.sign(trail) === -Math.sign(dx);
-    const room = growing ? Math.max(0, 1 - Math.abs(trail) / MAX_SWAY) : 1;
-    const shift = dx * INERTIA * room * room;
-    for (let i = 1; i < rope.points.length; i++) {
-        rope.points[i].x -= shift;
-        rope.points[i].px -= shift;
+export function stirAir(air: number, dx: number, dt: number): number {
+    const next = air * Math.exp(-dt / AIR_FADE) + dx;
+    return Math.abs(next) < 0.05 ? 0 : next;
+}
+
+/** How far a step's puff pushes a string: mostly the page's move this step, a little more from air still moving. */
+export function puffStrength(dx: number, air: number): number {
+    return dx * PUFF_PER_PX + air * AIR_PUSH;
+}
+
+/**
+ * A puff of air pushes a short stretch of the string, somewhere on its lower part, the way the
+ * pointer brushes it; one after another they make it ripple instead of leaning like a stick.
+ */
+export function puffRope(rope: Rope, strength: number): void {
+    if (Math.abs(strength) < 0.01) return;
+    const n = rope.points.length;
+    const top = rope.points[0].y;
+    const spot = top + (rope.points[n - 1].y - top) * (PUFF_HIGHEST + (1 - PUFF_HIGHEST) * scatter(++rope.puffs, rope.phase));
+    const push = strength / Math.sqrt(rope.heaviness);
+    for (let i = 1; i < n; i++) {
+        const distance = Math.abs(rope.points[i].y - spot);
+        if (distance < PUFF_RADIUS) rope.points[i].x += push * (1 - distance / PUFF_RADIUS);
     }
+}
+
+/** A repeatable number in [0, 1) for the `count`th puff on a rope. */
+function scatter(count: number, phase: number): number {
+    const value = Math.sin(count * 12.9898 + phase * 78.233) * 43758.5453;
+    return value - Math.floor(value);
 }
 
 /** Gives a rope a small sideways swing, as when the page it hangs in first appears. */
@@ -118,9 +138,12 @@ export function nudgeRope(rope: Rope, strength: number): void {
     }
 }
 
-const MAX_SWAY = 36;
-// The share of its place on screen a string keeps when the page moves under it.
-const INERTIA = 0.5;
+const AIR_FADE = 0.3;
+const PUFF_PER_PX = 0.02;
+const AIR_PUSH = 0.003;
+const PUFF_RADIUS = 22;
+// Puffs land on the lower 60% of a string; near the pin they would barely move it.
+const PUFF_HIGHEST = 0.4;
 
 function push(point: RopePoint, pointer: NonNullable<StepForces['pointer']>, dt: number) {
     const distance = Math.hypot(point.x - pointer.x, point.y - pointer.y);

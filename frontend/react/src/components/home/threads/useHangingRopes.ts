@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { createRope, nudgeRope, ropePath, shiftAnchor, stepRope, type Rope } from './ropeSimulation';
+import { createRope, nudgeRope, puffRope, puffStrength, ropePath, stepRope, stirAir, type Rope } from './ropeSimulation';
 
 export type RopeSpec = { id: string; x: number; length: number; phase: number; heaviness: number };
 
@@ -22,7 +22,7 @@ const ARRIVAL_SWING = 1.6;
  * Runs the strings and draws them straight into their elements every frame; nothing goes through React
  * state, which would re-render Home sixty times a second. `reeled` pulls every string up to `stub`.
  * The pointer pushes strings only while it is over `area`. When `area` moves on screen (the side
- * drawer opening or closing shifts the page) the strings swing with the move. Frames stop while the
+ * drawer opening or closing shifts the page) the air it stirs puffs at the strings. Frames stop while the
  * window is hidden.
  */
 export function useHangingRopes(specs: RopeSpec[], reeled: boolean, stub: number, still: boolean, area: React.RefObject<HTMLElement | null>) {
@@ -39,6 +39,9 @@ export function useHangingRopes(specs: RopeSpec[], reeled: boolean, stub: number
         let time = 0;
         let pointer: { x: number; y: number; vx: number; vy: number; at: number } | null = null;
         let lastLeft: number | null = null;
+        let air = 0;
+        // Page movement not yet handed to the strings; a frame may run no simulation step.
+        let unblown = 0;
 
         const onPointerMove = (event: PointerEvent) => {
             const box = area.current?.getBoundingClientRect();
@@ -64,12 +67,13 @@ export function useHangingRopes(specs: RopeSpec[], reeled: boolean, stub: number
             const box = area.current?.getBoundingClientRect();
             const moved = box && lastLeft !== null && !calm ? box.left - lastLeft : 0;
             if (box) lastLeft = box.left;
-            if (moved) {
-                for (const rope of ropes.current.values()) shiftAnchor(rope, moved);
-            }
+            unblown += moved;
             while (carry >= STEP) {
                 carry -= STEP;
                 time += STEP;
+                air = stirAir(air, unblown, STEP);
+                const puff = puffStrength(unblown, air);
+                unblown = 0;
                 for (const spec of current) {
                     let rope = ropes.current.get(spec.id);
                     if (!rope) {
@@ -81,6 +85,7 @@ export function useHangingRopes(specs: RopeSpec[], reeled: boolean, stub: number
                     rope.anchorX = spec.x;
                     rope.heaviness = spec.heaviness;
                     rope.targetLength = up ? stubLength : spec.length;
+                    puffRope(rope, puff);
                     stepRope(rope, STEP, { time, wind: calm ? 0 : WIND, pointer: push });
                 }
             }

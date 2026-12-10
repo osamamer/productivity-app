@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRope, nudgeRope, ropePath, shiftAnchor, stepRope } from './ropeSimulation';
+import { createRope, nudgeRope, puffRope, puffStrength, ropePath, stepRope, stirAir, type Rope } from './ropeSimulation';
 
 const run = (rope: ReturnType<typeof createRope>, seconds: number, wind = 0) => {
     for (let t = 0; t < seconds; t += 1 / 60) stepRope(rope, 1 / 60, { time: t, wind });
@@ -40,48 +40,58 @@ describe('a hanging string', () => {
         expect(Math.abs(end(heavy).x - 50)).toBeLessThan(Math.abs(end(light).x - 50));
     });
 
-    it('lags behind and swings when the page it hangs in moves, then settles', () => {
-        const rope = createRope(50, 0, 120, 0);
-        shiftAnchor(rope, 30);
-        run(rope, 0.1);
-        expect(end(rope).x).toBeLessThan(45);
-        run(rope, 6);
+    // A page sliding 200px to the right over about a quarter of a second, as the side drawer opens.
+    const drawerMoves = Array.from({ length: 17 }, (_, frame) => 200 * (Math.min(1, (frame + 1) / 17) - Math.min(1, frame / 17)));
+
+    const blowWithDrawer = (rope: Rope, frames: number) => {
+        let air = 0;
+        let furthest = 0;
+        let firstMoved: number | null = null;
+        for (let frame = 0; frame < frames; frame++) {
+            const dx = drawerMoves[frame] ?? 0;
+            air = stirAir(air, dx, 1 / 60);
+            puffRope(rope, puffStrength(dx, air));
+            stepRope(rope, 1 / 60, { time: frame / 60, wind: 0 });
+            const offset = end(rope).x - rope.anchorX;
+            furthest = Math.max(furthest, Math.abs(offset));
+            if (firstMoved === null && Math.abs(offset) > 5) firstMoved = frame;
+        }
+        return { furthest, firstMoved: firstMoved ?? Infinity, air };
+    };
+
+    it('is puffed the way the page moves, at once, then settles', () => {
+        const rope = createRope(50, 0, 170, 0);
+        const { firstMoved, air } = blowWithDrawer(rope, 20);
+        expect(end(rope).x).toBeGreaterThan(55);
+        expect(firstMoved).toBeLessThan(20);
+        const settled = blowWithDrawer(rope, 360);
+        expect(air).not.toBe(0);
+        expect(settled.air).toBe(0);
         expect(end(rope).x).toBeCloseTo(50, 0);
     });
 
-    it('never swings far, however far the page moves', () => {
-        const rope = createRope(50, 0, 120, 0);
-        let furthest = 0;
-        for (let frame = 0; frame < 240; frame++) {
-            if (frame < 14) shiftAnchor(rope, 20);
-            stepRope(rope, 1 / 60, { time: 0, wind: 0 });
-            furthest = Math.max(furthest, Math.abs(end(rope).x - 50));
+    it('swings a lot less than the page moves, heavier strings less still', () => {
+        const light = blowWithDrawer(createRope(50, 0, 170, 0, 1), 240).furthest;
+        const heavy = blowWithDrawer(createRope(50, 0, 190, 0, 3.6), 240).furthest;
+        expect(light).toBeLessThan(60);
+        expect(light).toBeGreaterThan(25);
+        expect(heavy).toBeLessThan(light);
+    });
+
+    it('ripples like a string in the puffs instead of leaning like a stick', () => {
+        const rope = createRope(50, 0, 170, 0);
+        const middle = Math.floor(rope.points.length / 2);
+        let air = 0;
+        let bend = 0;
+        for (let frame = 0; frame < 60; frame++) {
+            const dx = drawerMoves[frame] ?? 0;
+            air = stirAir(air, dx, 1 / 60);
+            puffRope(rope, puffStrength(dx, air));
+            stepRope(rope, 1 / 60, { time: frame / 60, wind: 0 });
+            const straightLine = 50 + (end(rope).x - 50) * (middle / (rope.points.length - 1));
+            bend = Math.max(bend, Math.abs(rope.points[middle].x - straightLine));
         }
-        expect(furthest).toBeLessThan(40);
-        expect(furthest).toBeGreaterThan(10);
-    });
-
-    it('swings less for a small move of the page than for a long one', () => {
-        const swing = (frames: number) => {
-            const rope = createRope(50, 0, 120, 0);
-            let furthest = 0;
-            for (let frame = 0; frame < 240; frame++) {
-                if (frame < frames) shiftAnchor(rope, 10);
-                stepRope(rope, 1 / 60, { time: 0, wind: 0 });
-                furthest = Math.max(furthest, Math.abs(end(rope).x - 50));
-            }
-            return furthest;
-        };
-        expect(swing(2)).toBeLessThan(swing(20) / 2);
-    });
-
-    it('bends like a string when the page moves, the top following first', () => {
-        const rope = createRope(50, 0, 120, 0);
-        shiftAnchor(rope, 20);
-        run(rope, 0.05);
-        const middle = rope.points[Math.floor(rope.points.length / 2)];
-        const straightLine = 50 + (end(rope).x - 50) * (Math.floor(rope.points.length / 2) / (rope.points.length - 1));
-        expect(Math.abs(middle.x - straightLine)).toBeGreaterThan(2);
+        expect(bend).toBeGreaterThan(3);
     });
 
     it('swings a little when it first appears', () => {
