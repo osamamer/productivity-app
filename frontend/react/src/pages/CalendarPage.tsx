@@ -333,7 +333,7 @@ export function CalendarPage() {
         const previousRequest = eventReminderRequestQueues.current.get(queueKey) ?? Promise.resolve();
         const request = previousRequest
             .catch(() => undefined)
-            .then(() => eventService.updateImportedEventReminder(eventId, minutesBefore, scope))
+            .then(() => eventService.updateEventReminder(eventId, minutesBefore, scope))
             .then(updatedEvents => {
                 updatedEvents.forEach(updated => {
                     confirmedEventReminderValues.current.set(updated.id, updated.reminderMinutesBefore);

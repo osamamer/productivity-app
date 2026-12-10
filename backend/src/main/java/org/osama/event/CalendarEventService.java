@@ -33,6 +33,8 @@ public class CalendarEventService {
 
     private final CalendarEventRepository eventRepository;
     private final CalendarEventCancellationRepository cancellationRepository;
+    private final CalendarEventOccurrenceReminderRepository occurrenceReminderRepository;
+    private final RepeatingEventReminderPlanner reminderPlanner;
     private final ReminderRepository reminderRepository;
     private final CalendarEventReminderService eventReminderService;
     private final UserRepository userRepository;
@@ -49,7 +51,11 @@ public class CalendarEventService {
                                 CalendarService calendarService,
                                 CalendarEventIcsExporter icsExporter,
                                 ActivityService activityService,
-                                TaskRepository taskRepository) {
+                                TaskRepository taskRepository,
+                                CalendarEventOccurrenceReminderRepository occurrenceReminderRepository,
+                                RepeatingEventReminderPlanner reminderPlanner) {
+        this.reminderPlanner = reminderPlanner;
+        this.occurrenceReminderRepository = occurrenceReminderRepository;
         this.eventRepository = eventRepository;
         this.cancellationRepository = cancellationRepository;
         this.reminderRepository = reminderRepository;
@@ -78,9 +84,15 @@ public class CalendarEventService {
                 : cancellationRepository.findAllByEventIdInOrderByOccurrenceKeyAsc(localEventIds).stream()
                         .collect(Collectors.groupingBy(CalendarEventCancellation::getEventId));
 
+        Map<String, List<CalendarEventOccurrenceReminder>> occurrenceReminders = localEventIds.isEmpty()
+                ? Map.of()
+                : occurrenceReminderRepository.findAllByEventIdIn(localEventIds).stream()
+                        .collect(Collectors.groupingBy(CalendarEventOccurrenceReminder::getEventId));
+
         return events.stream()
                 .map(event -> toResponse(event, reminderMinutes.get(event.getId()),
-                        overrides.getOrDefault(event.getId(), List.of())))
+                        overrides.getOrDefault(event.getId(), List.of()),
+                        occurrenceReminders.getOrDefault(event.getId(), List.of())))
                 .toList();
     }
 
@@ -122,8 +134,12 @@ public class CalendarEventService {
         if (request.isTaskIdPresent()) {
             event.setTaskId(resolveTaskId(request.getTaskId(), userId));
         }
+        RepeatingEventReminderPlanner.SeriesStart before = event.getRecurrenceFrequency() == RecurrenceFrequency.NONE
+                ? null
+                : reminderPlanner.seriesStart(event);
         applyRequest(event, request);
         CalendarEvent saved = eventRepository.save(event);
+        carryOccurrenceReminders(saved, before);
         Integer reminderMinutes = reminderMinutesForEvent(request, saved);
         eventReminderService.replaceReminder(saved, reminderMinutes, event.getUser());
         log.info("Calendar event updated: userId={} eventId={} allDay={} status={} reminderMinutesBefore={}",
@@ -138,16 +154,29 @@ public class CalendarEventService {
         ensureLocalEvent(event);
         cancellationRepository.deleteAllByEventId(eventId);
         cancellationRepository.flush();
+        occurrenceReminderRepository.deleteAllByEventId(eventId);
         reminderRepository.findByEventId(eventId).ifPresent(reminderRepository::delete);
         reminderRepository.flush();
         eventRepository.delete(event);
         log.info("Calendar event deleted: userId={} eventId={}", userId, eventId);
     }
 
+    /**
+     * Sets the reminder of an imported event, or of a repeating local one: `SERIES` for every date,
+     * otherwise only for the date named by `occurrenceKey`.
+     */
     @Transactional
-    public List<CalendarEventResponse> updateImportedEventReminder(
-            String eventId, Integer minutesBefore, CalendarEventReminderScope scope, String userId
+    public List<CalendarEventResponse> updateEventReminder(
+            String eventId, Integer minutesBefore, CalendarEventReminderScope scope, String occurrenceKey,
+            String userId
     ) {
+        CalendarEvent local = eventRepository.findByIdAndUserId(eventId, userId)
+                .filter(candidate -> candidate.getSourceId() == null)
+                .orElse(null);
+        if (local != null) {
+            setRepeatingEventReminder(local, minutesBefore, scope, occurrenceKey);
+            return List.of(toResponse(local));
+        }
         CalendarEvent event = eventRepository.findByIdAndUserId(eventId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Calendar event not found: " + eventId));
         List<CalendarEvent> affectedEvents = eventReminderService
@@ -156,6 +185,56 @@ public class CalendarEventService {
                 userId, eventId, scope == null ? CalendarEventReminderScope.EVENT : scope,
                 minutesBefore, affectedEvents.size());
         return affectedEvents.stream().map(this::toResponse).toList();
+    }
+
+    /** Dates are keyed by their start, so per-date reminders follow a series that moved. */
+    private void carryOccurrenceReminders(CalendarEvent event, RepeatingEventReminderPlanner.SeriesStart before) {
+        if (event.getRecurrenceFrequency() == RecurrenceFrequency.NONE) {
+            occurrenceReminderRepository.deleteAllByEventId(event.getId());
+            return;
+        }
+        if (before == null || before.equals(reminderPlanner.seriesStart(event))) return;
+        List<CalendarEventOccurrenceReminder> old = occurrenceReminderRepository.findAllByEventId(event.getId());
+        if (old.isEmpty()) return;
+        List<CalendarEventOccurrenceReminder> moved = old.stream().map(reminder -> {
+            CalendarEventOccurrenceReminder copy = newOccurrenceReminder(
+                    event, reminderPlanner.movedKey(event, before, reminder.getOccurrenceKey()));
+            copy.setMinutesBefore(reminder.getMinutesBefore());
+            return copy;
+        }).toList();
+        // The old keys go first: a moved date may take the key another one had.
+        occurrenceReminderRepository.deleteAll(old);
+        occurrenceReminderRepository.flush();
+        occurrenceReminderRepository.saveAll(moved);
+    }
+
+    private void setRepeatingEventReminder(CalendarEvent event, Integer minutesBefore,
+                                           CalendarEventReminderScope scope, String requestedOccurrenceKey) {
+        ensureRepeatingEvent(event);
+        validateReminderMinutes(minutesBefore);
+        if (scope == CalendarEventReminderScope.SERIES) {
+            occurrenceReminderRepository.deleteAllByEventId(event.getId());
+            occurrenceReminderRepository.flush();
+            eventReminderService.replaceReminder(event, minutesBefore, event.getUser());
+        } else {
+            String occurrenceKey = reminderPlanner.dateKey(event, normalizeOccurrenceKey(requestedOccurrenceKey));
+            CalendarEventOccurrenceReminder override = occurrenceReminderRepository
+                    .findByEventIdAndOccurrenceKey(event.getId(), occurrenceKey)
+                    .orElseGet(() -> newOccurrenceReminder(event, occurrenceKey));
+            override.setMinutesBefore(minutesBefore);
+            occurrenceReminderRepository.saveAndFlush(override);
+            eventReminderService.rescheduleRepeating(event, event.getUser());
+        }
+        log.info("Calendar event reminder updated: userId={} eventId={} scope={} occurrenceKey={} minutesBefore={}",
+                event.getUserId(), event.getId(), scope, requestedOccurrenceKey, minutesBefore);
+    }
+
+    private CalendarEventOccurrenceReminder newOccurrenceReminder(CalendarEvent event, String occurrenceKey) {
+        CalendarEventOccurrenceReminder created = new CalendarEventOccurrenceReminder();
+        created.setId(UUID.randomUUID().toString());
+        created.setEventId(event.getId());
+        created.setOccurrenceKey(occurrenceKey);
+        return created;
     }
 
     @Transactional
@@ -489,10 +568,14 @@ public class CalendarEventService {
         if (!request.isReminderMinutesBeforePresent()) {
             minutes = DEFAULT_REMINDER_MINUTES;
         }
+        validateReminderMinutes(minutes);
+        return minutes;
+    }
+
+    private void validateReminderMinutes(Integer minutes) {
         if (minutes != null && (minutes < 0 || minutes > MAX_REMINDER_MINUTES)) {
             throw new IllegalArgumentException("Reminder must be between the event start and eight weeks before it.");
         }
-        return minutes;
     }
 
     private Integer reminderMinutesForEvent(CalendarEventRequest request, CalendarEvent event) {
@@ -504,7 +587,10 @@ public class CalendarEventService {
         List<CalendarEventCancellation> occurrenceOverrides = event.getSourceId() == null
                 ? cancellationRepository.findAllByEventIdOrderByOccurrenceKeyAsc(event.getId())
                 : List.of();
-        return toResponse(event, reminderMinutes, occurrenceOverrides);
+        List<CalendarEventOccurrenceReminder> occurrenceReminders = event.getSourceId() == null
+                ? occurrenceReminderRepository.findAllByEventId(event.getId())
+                : List.of();
+        return toResponse(event, reminderMinutes, occurrenceOverrides, occurrenceReminders);
     }
 
     private String resolveTaskId(String taskId, String userId) {
@@ -514,14 +600,20 @@ public class CalendarEventService {
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found: " + taskId));
     }
 
-    private CalendarEventResponse toResponse(CalendarEvent event, Integer reminderMinutes,
-                                             List<CalendarEventCancellation> occurrenceOverrides) {
+    private CalendarEventResponse toResponse(CalendarEvent event, Integer storedReminderMinutes,
+                                             List<CalendarEventCancellation> occurrenceOverrides,
+                                             List<CalendarEventOccurrenceReminder> occurrenceReminders) {
+        // A repeating event's pending reminder may be one date's own, so the series one comes from the event.
+        Integer reminderMinutes = event.getSourceId() == null
+                && event.getRecurrenceFrequency() != RecurrenceFrequency.NONE
+                ? event.getReminderMinutesBefore()
+                : storedReminderMinutes;
         if (event.getSourceId() != null) {
             return new CalendarEventResponse(event.getId(), event.getTitle(), event.getDescription(),
                     event.isAllDay(), event.getStartDate(), event.getEndDate(), event.getStartTime(),
                     event.getEndTime(), event.getTimeZone(), event.getStatus(), event.getRecurrenceFrequency(),
                     null, null, null, List.of(), List.of(), List.of(), reminderMinutes,
-                    event.getCreatedAt(), event.getUpdatedAt(), event.getCalendarId(), event.getSourceId(), event.getActivityId(), event.getTaskId());
+                    event.getCreatedAt(), event.getUpdatedAt(), event.getCalendarId(), event.getSourceId(), event.getActivityId(), event.getTaskId(), List.of());
         }
         return new CalendarEventResponse(event.getId(), event.getTitle(), event.getDescription(),
                 event.isAllDay(), event.getStartDate(), event.getEndDate(), event.getStartTime(),
@@ -540,6 +632,10 @@ public class CalendarEventService {
                                 override.getOverrideStartTime(), override.getOverrideEndTime()))
                         .toList(),
                 reminderMinutes,
-                event.getCreatedAt(), event.getUpdatedAt(), event.getCalendarId(), event.getSourceId(), event.getActivityId(), event.getTaskId());
+                event.getCreatedAt(), event.getUpdatedAt(), event.getCalendarId(), event.getSourceId(), event.getActivityId(), event.getTaskId(),
+                occurrenceReminders.stream()
+                        .map(reminder -> new CalendarEventOccurrenceReminderResponse(
+                                reminder.getOccurrenceKey(), reminder.getMinutesBefore()))
+                        .toList());
     }
 }

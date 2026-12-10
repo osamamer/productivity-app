@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Box, Button, Stack, Typography } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
+import { ReminderScopeButtons } from '../ReminderScopeButtons';
 import { TaskReminderPicker } from '../task/TaskReminderPicker';
 import type { Task } from '../../types/Task';
 
@@ -49,21 +50,7 @@ export function HomeTaskReminderEditor({ task, onSave, onSaveSeries }: {
                     Delete reminder
                 </Button>
             )}
-            {pending && (
-                <Stack spacing={0.75} sx={{ mt: 1.25 }}>
-                    <Typography variant="caption" color="text.secondary">
-                        {pending.value == null ? 'Delete the reminder for' : 'Change the reminder for'}
-                    </Typography>
-                    <Stack direction="row" spacing={1}>
-                        <Button size="small" variant="outlined" fullWidth onClick={() => confirm(false)}>
-                            This occurrence
-                        </Button>
-                        <Button size="small" variant="contained" fullWidth onClick={() => confirm(true)}>
-                            All occurrences
-                        </Button>
-                    </Stack>
-                </Stack>
-            )}
+            {pending && <ReminderScopeButtons deleting={pending.value == null} onChoose={confirm} />}
         </Box>
     );
 }

@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.osama.mentalstate.MentalStateCheckInRepository;
 import org.osama.event.CalendarEventCancellationRepository;
+import org.osama.event.CalendarEventOccurrenceReminderRepository;
+import org.osama.event.RepeatingEventReminderPlanner;
 import org.osama.user.User;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.mockito.ArgumentCaptor;
@@ -36,6 +38,9 @@ class NotificationServiceRepeatTest {
     private CalendarEventCancellationRepository cancellationRepository;
 
     @Mock
+    private CalendarEventOccurrenceReminderRepository occurrenceReminderRepository;
+
+    @Mock
     private MentalStateCheckInRepository checkInRepository;
 
     @Mock
@@ -50,7 +55,9 @@ class NotificationServiceRepeatTest {
     @BeforeEach
     void setUp() {
         notificationService = new NotificationService(
-                reminderRepository, cancellationRepository, checkInRepository, messagingTemplate,
+                reminderRepository,
+                new RepeatingEventReminderPlanner(cancellationRepository, occurrenceReminderRepository),
+                checkInRepository, messagingTemplate,
                 expoPushNotificationService);
         user = User.builder()
                 .id(USER_ID)

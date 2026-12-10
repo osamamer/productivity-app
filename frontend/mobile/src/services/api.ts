@@ -321,8 +321,12 @@ export const api = {
     all: () => apiRequest<CalendarEvent[]>('/api/v1/events'),
     create: (input: CalendarEventInput) =>
       json<CalendarEvent>('/api/v1/events', 'POST', input),
-    update: (id: string, input: CalendarEventInput) =>
-      json<CalendarEvent>(`/api/v1/events/${id}`, 'PUT', input),
+    update: async (id: string, { reminderChange, ...input }: CalendarEventInput) => {
+      const updated = await json<CalendarEvent>(`/api/v1/events/${id}`, 'PUT', input);
+      if (!reminderChange) return updated;
+      const [reminded] = await json<CalendarEvent[]>(`/api/v1/events/${id}/reminder`, 'PUT', reminderChange);
+      return reminded;
+    },
     remove: (id: string) => apiRequest<void>(`/api/v1/events/${id}`, { method: 'DELETE' }),
     cancelOccurrence: (id: string, occurrenceKey: string) =>
       json<CalendarEvent>(`/api/v1/events/${id}/occurrences/cancel`, 'POST', { occurrenceKey }),

@@ -132,7 +132,8 @@ export const eventService = {
         return created;
     },
 
-    async updateEvent(eventId: string, event: CalendarEventInput): Promise<CalendarEvent> {
+    async updateEvent(eventId: string, input: CalendarEventInput): Promise<CalendarEvent> {
+        const { reminderChange, ...event } = input;
         const response = await apiFetch(`${EVENT_URL}/${eventId}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
@@ -141,18 +142,23 @@ export const eventService = {
         if (!response.ok) throw await parseError(response, 'Failed to update event');
         const updated = await response.json() as CalendarEvent;
         replaceCachedEvents([updated]);
-        return updated;
+        if (!reminderChange) return updated;
+        const { minutesBefore, scope, occurrenceKey } = reminderChange;
+        const [reminded] = await eventService.updateEventReminder(eventId, minutesBefore, scope, occurrenceKey);
+        return reminded;
     },
 
-    async updateImportedEventReminder(
+    /** For an imported event, or a repeating one: `EVENT` changes the date named by `occurrenceKey`. */
+    async updateEventReminder(
         eventId: string,
         minutesBefore: number | null,
         scope: CalendarEventReminderScope,
+        occurrenceKey?: string,
     ): Promise<CalendarEvent[]> {
         const response = await apiFetch(`${EVENT_URL}/${eventId}/reminder`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-            body: JSON.stringify({ minutesBefore, scope }),
+            body: JSON.stringify({ minutesBefore, scope, occurrenceKey }),
         });
         if (!response.ok) throw await parseError(response, 'Failed to update event reminder');
         const updated = await response.json() as CalendarEvent[];

@@ -35,6 +35,8 @@ export type CalendarEvent = {
     cancelledOccurrenceKeys: string[];
     occurrenceOverrides: CalendarEventOccurrenceOverride[];
     reminderMinutesBefore: number | null;
+    /** Single dates of a repeating event whose reminder differs; read it with `reminderForDate`. */
+    occurrenceReminders?: { occurrenceKey: string; minutesBefore: number | null }[];
     createdAt: string;
     updatedAt: string;
     sourceId?: string | null;
@@ -71,6 +73,12 @@ export type CalendarEventInput = {
     /** Only for a custom rule counted in weeks; Sunday first. */
     recurrenceDaysOfWeek?: Weekday[] | null;
     reminderMinutesBefore: number | null;
+    /** A new reminder for one date of a repeating event, or for all of them; saved after the event. */
+    reminderChange?: {
+        scope: CalendarEventReminderScope;
+        occurrenceKey: string;
+        minutesBefore: number | null;
+    };
 };
 
 export type CalendarEventOccurrenceMoveInput = Pick<

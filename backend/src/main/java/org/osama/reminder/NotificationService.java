@@ -2,10 +2,8 @@ package org.osama.reminder;
 
 import lombok.extern.slf4j.Slf4j;
 import org.osama.event.CalendarEvent;
-import org.osama.event.CalendarEventCancellationRepository;
+import org.osama.event.RepeatingEventReminderPlanner;
 import org.osama.event.RecurrenceFrequency;
-import org.osama.recurrence.RecurrenceDays;
-import org.osama.recurrence.WeekdayRecurrence;
 import org.osama.exceptions.ResourceNotFoundException;
 import org.osama.mentalstate.MentalStateCheckInRepository;
 import org.osama.pomodoro.PomodoroTransition;
@@ -24,7 +22,6 @@ import java.time.Duration;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
@@ -51,7 +48,7 @@ public class NotificationService {
     public static final String CHECKUP_TARGET_URL = "/mental-state";
 
     private final ReminderRepository reminderRepository;
-    private final CalendarEventCancellationRepository cancellationRepository;
+    private final RepeatingEventReminderPlanner eventReminderPlanner;
     private final MentalStateCheckInRepository checkInRepository;
     private final SimpMessagingTemplate messagingTemplate;
     private final ExpoPushNotificationService expoPushNotificationService;
@@ -59,13 +56,13 @@ public class NotificationService {
 
     @Autowired
     public NotificationService(ReminderRepository reminderRepository,
-                               CalendarEventCancellationRepository cancellationRepository,
+                               RepeatingEventReminderPlanner eventReminderPlanner,
                                MentalStateCheckInRepository checkInRepository,
                                SimpMessagingTemplate messagingTemplate,
                                ExpoPushNotificationService expoPushNotificationService,
                                WebPushNotificationService webPushNotificationService) {
         this.reminderRepository = reminderRepository;
-        this.cancellationRepository = cancellationRepository;
+        this.eventReminderPlanner = eventReminderPlanner;
         this.checkInRepository = checkInRepository;
         this.messagingTemplate = messagingTemplate;
         this.expoPushNotificationService = expoPushNotificationService;
@@ -73,11 +70,11 @@ public class NotificationService {
     }
 
     public NotificationService(ReminderRepository reminderRepository,
-                               CalendarEventCancellationRepository cancellationRepository,
+                               RepeatingEventReminderPlanner eventReminderPlanner,
                                MentalStateCheckInRepository checkInRepository,
                                SimpMessagingTemplate messagingTemplate,
                                ExpoPushNotificationService expoPushNotificationService) {
-        this(reminderRepository, cancellationRepository, checkInRepository,
+        this(reminderRepository, eventReminderPlanner, checkInRepository,
                 messagingTemplate, expoPushNotificationService, null);
     }
 
@@ -221,57 +218,43 @@ public class NotificationService {
             return false;
         }
 
-        ZoneId zone = ZoneId.of(event.getTimeZone());
         Instant currentOccurrenceStart = reminder.getEventOccurrenceStart();
         if (currentOccurrenceStart == null) {
             currentOccurrenceStart = event.isAllDay()
-                    ? event.getStartDate().atStartOfDay(zone).toInstant()
+                    ? event.getStartDate().atStartOfDay(ZoneId.of(event.getTimeZone())).toInstant()
                     : event.getStartTime();
         }
-
-        ZonedDateTime nextOccurrence = currentOccurrenceStart.atZone(zone);
-        Instant nextOccurrenceStart;
-        Instant effectiveNextOccurrenceStart;
-        Instant nextReminderAt;
-        do {
-            nextOccurrence = nextOccurrence(event, nextOccurrence, zone);
-            nextOccurrenceStart = nextOccurrence.toInstant();
-            if (event.getRecurrenceEndDate() != null
-                    && nextOccurrence.toLocalDate().isAfter(event.getRecurrenceEndDate())) {
-                return false;
-            }
-            effectiveNextOccurrenceStart = effectiveEventOccurrenceStart(event, nextOccurrenceStart);
-            nextReminderAt = effectiveNextOccurrenceStart.minusSeconds(reminder.getMinutesBefore() * 60L);
-        } while (!effectiveNextOccurrenceStart.isAfter(now)
-                || !nextReminderAt.isAfter(now)
-                || isCancelledEventOccurrence(event, nextOccurrenceStart));
+        var planned = eventReminderPlanner
+                .after(event, currentOccurrenceStart, reminder.getMinutesBefore(), now)
+                .orElse(null);
+        if (planned == null) return false;
 
         String userId = reminder.getUser().getId();
         Reminder nextReminder = new Reminder();
         nextReminder.setReminderId(UUID.randomUUID().toString());
         nextReminder.setUser(reminder.getUser());
         nextReminder.setEvent(event);
-        nextReminder.setEventOccurrenceStart(nextOccurrenceStart);
-        nextReminder.setDateTime(nextReminderAt);
+        nextReminder.setEventOccurrenceStart(planned.start());
+        nextReminder.setDateTime(planned.remindAt());
         nextReminder.setRepeat(0);
         nextReminder.setNotificationType(reminder.getNotificationType());
         nextReminder.setTitle(reminder.getTitle());
         nextReminder.setBody(reminder.getBody());
         nextReminder.setTargetUrl(reminder.getTargetUrl());
-        nextReminder.setMinutesBefore(reminder.getMinutesBefore());
+        nextReminder.setMinutesBefore(planned.minutesBefore());
 
         reminderRepository.delete(reminder);
         reminderRepository.flush();
         reminderRepository.save(nextReminder);
         log.info("Recurring calendar reminder advanced: userId={} eventId={} nextReminderId={} occurrenceStart={}",
-                userId, event.getId(), nextReminder.getReminderId(), nextOccurrenceStart);
+                userId, event.getId(), nextReminder.getReminderId(), planned.start());
         return true;
     }
 
     private boolean isCancelledEventReminder(Reminder reminder) {
         CalendarEvent event = reminder.getEvent();
         return event != null && (event.getStatus() == org.osama.event.CalendarEventStatus.CANCELLED
-                || isCancelledEventOccurrence(event, reminder.getEventOccurrenceStart()));
+                || eventReminderPlanner.isCancelled(event, reminder.getEventOccurrenceStart()));
     }
 
     private boolean shouldSkipCalendarEventReminder(Reminder reminder, Instant now) {
@@ -287,7 +270,7 @@ public class NotificationService {
                     ? event.getStartDate().atStartOfDay(zone).toInstant()
                     : event.getStartTime();
         }
-        Instant effectiveStart = effectiveEventOccurrenceStart(event, occurrenceStart);
+        Instant effectiveStart = eventReminderPlanner.effectiveStart(event, occurrenceStart);
         return !effectiveStart.isAfter(now)
                 || reminder.getDateTime().isBefore(now.minus(CALENDAR_REMINDER_DELIVERY_GRACE));
     }
@@ -311,80 +294,6 @@ public class NotificationService {
                     reminder.getUserId(), task.getTaskId(), taskTimeZone, exception);
             return true;
         }
-    }
-
-    private boolean isCancelledEventOccurrence(CalendarEvent event, Instant occurrenceStart) {
-        if (occurrenceStart == null || event.getRecurrenceFrequency() == null
-                || event.getRecurrenceFrequency() == RecurrenceFrequency.NONE) {
-            return false;
-        }
-        String occurrenceKey = eventOccurrenceKey(event, occurrenceStart);
-        return cancellationRepository.findByEventIdAndOccurrenceKey(event.getId(), occurrenceKey)
-                .map(override -> override.isDeleted()
-                        || override.getOccurrenceStatus() == org.osama.event.CalendarEventStatus.CANCELLED)
-                .orElse(false);
-    }
-
-    private Instant effectiveEventOccurrenceStart(CalendarEvent event, Instant occurrenceStart) {
-        String occurrenceKey = eventOccurrenceKey(event, occurrenceStart);
-        return cancellationRepository.findByEventIdAndOccurrenceKey(event.getId(), occurrenceKey)
-                .map(override -> {
-                    if (event.isAllDay() && override.getOverrideStartDate() != null) {
-                        return override.getOverrideStartDate()
-                                .atStartOfDay(ZoneId.of(event.getTimeZone())).toInstant();
-                    }
-                    if (!event.isAllDay() && override.getOverrideStartTime() != null) {
-                        return override.getOverrideStartTime();
-                    }
-                    return occurrenceStart;
-                })
-                .orElse(occurrenceStart);
-    }
-
-    private String eventOccurrenceKey(CalendarEvent event, Instant occurrenceStart) {
-        if (occurrenceStart == null) return null;
-        return event.isAllDay()
-                ? "date:" + occurrenceStart.atZone(ZoneId.of(event.getTimeZone())).toLocalDate()
-                : "instant:" + occurrenceStart;
-    }
-
-    private ZonedDateTime nextOccurrence(CalendarEvent event, ZonedDateTime current, ZoneId zone) {
-        return switch (event.getRecurrenceFrequency()) {
-            case DAILY -> current.plusDays(1);
-            case WEEKLY -> current.plusWeeks(1);
-            case MONTHLY -> {
-                LocalDate anchorDate = event.isAllDay()
-                        ? event.getStartDate()
-                        : event.getStartTime().atZone(zone).toLocalDate();
-                YearMonth nextMonth = YearMonth.from(current).plusMonths(1);
-                LocalDate nextDate = nextMonth.atDay(Math.min(anchorDate.getDayOfMonth(), nextMonth.lengthOfMonth()));
-                yield ZonedDateTime.of(nextDate, current.toLocalTime(), zone);
-            }
-            case CUSTOM -> switch (event.getRecurrenceUnit()) {
-                case DAYS -> current.plusDays(event.getRecurrenceInterval());
-                case WEEKS -> nextWeeklyOccurrence(event, current, zone);
-                case MONTHS -> {
-                    LocalDate anchorDate = event.isAllDay()
-                            ? event.getStartDate()
-                            : event.getStartTime().atZone(zone).toLocalDate();
-                    YearMonth nextMonth = YearMonth.from(current).plusMonths(event.getRecurrenceInterval());
-                    LocalDate nextDate = nextMonth.atDay(Math.min(anchorDate.getDayOfMonth(), nextMonth.lengthOfMonth()));
-                    yield ZonedDateTime.of(nextDate, current.toLocalTime(), zone);
-                }
-            };
-            case NONE -> throw new IllegalStateException("A non-recurring event has no next occurrence.");
-        };
-    }
-
-    private ZonedDateTime nextWeeklyOccurrence(CalendarEvent event, ZonedDateTime current, ZoneId zone) {
-        List<java.time.DayOfWeek> days = RecurrenceDays.decode(event.getRecurrenceDaysOfWeek());
-        if (days.isEmpty()) return current.plusWeeks(event.getRecurrenceInterval());
-        LocalDate anchorDate = event.isAllDay()
-                ? event.getStartDate()
-                : event.getStartTime().atZone(zone).toLocalDate();
-        LocalDate nextDate = WeekdayRecurrence.next(anchorDate, current.toLocalDate(), days,
-                event.getRecurrenceInterval());
-        return ZonedDateTime.of(nextDate, current.toLocalTime(), zone);
     }
 
     public void createPomodoroNotification(ScheduledJob job, String taskName, PomodoroTransition transition) {

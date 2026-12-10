@@ -9,8 +9,11 @@ import { useAppTheme } from '@/providers/ThemeProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { api } from '@/services/api';
 import type { Calendar, CalendarEvent, CalendarEventInput, CalendarEventStatus } from '@/types/models';
+import { reminderForDate } from '../../../../shared/eventReminder';
+import type { ChangeScope } from '../../../../shared/whenDraft';
 import { fieldsFromRepeatRule, repeatRuleFromFields, type RepeatRule } from '../../../../shared/repeatRule';
 import { RepeatEditor } from '@/components/tasks/when/RepeatEditor';
+import { ScopeChoice } from '@/components/tasks/when/TaskWhenField';
 import { AppButton } from '../ui/AppButton';
 import { CalendarDatePicker } from '../ui/CalendarDatePicker';
 import { AppInput } from '../ui/AppInput';
@@ -161,7 +164,8 @@ function eventTimeInDeviceZone(value: string | null, timeZone: string | undefine
   return hour && minute ? `${hour}:${minute}` : fallback;
 }
 
-function eventDefaults(event: CalendarEvent | null | undefined, initialDate?: string, selectedOccurrenceStatus?: CalendarEventStatus) {
+function eventDefaults(event: CalendarEvent | null | undefined, initialDate?: string, selectedOccurrenceStatus?: CalendarEventStatus, occurrenceKey?: string) {
+  const savedReminder = event ? reminderForDate(event, occurrenceKey) : null;
   const date = event
     ? event.allDay ? event.startDate ?? localDate() : eventDateInTimeZone(event.startTime, event.timeZone)
     : initialDate && isCalendarDate(initialDate) ? initialDate : localDate();
@@ -178,11 +182,12 @@ function eventDefaults(event: CalendarEvent | null | undefined, initialDate?: st
     endTime: eventTimeInDeviceZone(event?.endTime ?? null, event?.timeZone, '18:00'),
     repeat: repeatRuleFromFields(event),
     status: selectedOccurrenceStatus ?? event?.status ?? 'CONFIRMED' as CalendarEventStatus,
+    savedReminder,
     reminder: event
-      ? event.reminderMinutesBefore === null
+      ? savedReminder === null
         ? 'none'
-        : REMINDER_OPTIONS.some(option => Number(option.value) === event.reminderMinutesBefore)
-          ? String(event.reminderMinutesBefore)
+        : REMINDER_OPTIONS.some(option => Number(option.value) === savedReminder)
+          ? String(savedReminder)
           : 'custom'
       : '1440',
   };
@@ -270,7 +275,7 @@ export function EventComposerSheet({
   onUpdateOccurrenceStatus?: (status: CalendarEventStatus) => Promise<void>;
 }) {
   const { user } = useAuth();
-  const defaults = eventDefaults(event, initialDate, occurrenceStatus);
+  const defaults = eventDefaults(event, initialDate, occurrenceStatus, occurrenceKey);
   const [title, setTitle] = useState(defaults.title);
   const [date, setDate] = useState(defaults.date);
   const [endDate, setEndDate] = useState(defaults.endDate);
@@ -286,13 +291,14 @@ export function EventComposerSheet({
     defaults.date,
     defaults.startTime,
     defaults.allDay === 'yes',
-    event?.reminderMinutesBefore != null
-      && !REMINDER_OPTIONS.some(option => Number(option.value) === event.reminderMinutesBefore)
-      ? event.reminderMinutesBefore
+    defaults.savedReminder != null
+      && !REMINDER_OPTIONS.some(option => Number(option.value) === defaults.savedReminder)
+      ? defaults.savedReminder
       : 60,
   );
   const [customReminderValue, setCustomReminderValue] = useState(initialCustomReminderTime);
   const [customReminderOpen, setCustomReminderOpen] = useState(false);
+  const [reminderScope, setReminderScope] = useState<ChangeScope>('occurrence');
   const [customReminderDraft, setCustomReminderDraft] = useState(initialCustomReminderTime);
   const [calendarId, setCalendarId] = useState(event?.calendarId ?? initialCalendarId ?? '');
   const [saving, setSaving] = useState(false);
@@ -308,6 +314,8 @@ export function EventComposerSheet({
     && (event.recurrenceFrequency ?? 'NONE') !== 'NONE'
     && occurrenceKey
   );
+  const reminderEdited = reminder !== defaults.reminder
+    || (reminder === 'custom' && customReminderValue.getTime() !== initialCustomReminderTime().getTime());
 
   useEffect(() => {
     if (!visible || event) return;
@@ -332,6 +340,7 @@ export function EventComposerSheet({
     setStatus(next.status);
     setReminder(next.reminder);
     setCustomReminderOpen(false);
+    setReminderScope('occurrence');
     const nextCustomReminderTime = reminderTimeForEvent(next.date, next.startTime, next.allDay === 'yes', 60);
     setCustomReminderValue(nextCustomReminderTime);
     setCustomReminderDraft(nextCustomReminderTime);
@@ -416,6 +425,8 @@ export function EventComposerSheet({
 
     setSaving(true);
     setError(null);
+    // The event keeps the series reminder; a change for a repeating one is saved on its own.
+    const repeating = isRepeatingOccurrence && recurrence !== 'NONE';
     const input: CalendarEventInput = {
       title: title.trim(),
       description: event?.description ?? '',
@@ -430,7 +441,14 @@ export function EventComposerSheet({
         : statusOverride ?? status,
       ...recurrenceFields,
       recurrenceDaysOfWeek: recurrenceFields.recurrenceDaysOfWeek ?? [],
-      reminderMinutesBefore,
+      reminderMinutesBefore: repeating ? event!.reminderMinutesBefore : reminderMinutesBefore,
+      ...(repeating && reminderEdited && {
+        reminderChange: {
+          scope: reminderScope === 'all' ? 'SERIES' as const : 'EVENT' as const,
+          occurrenceKey: occurrenceKey!,
+          minutesBefore: reminderMinutesBefore,
+        },
+      }),
       calendarId,
     };
 
@@ -571,6 +589,9 @@ export function EventComposerSheet({
         <AppText variant="caption" color="muted">
           {`Custom · ${formatShortDate(customReminderValue.toISOString())} at ${formatTime(customReminderValue.toISOString())}`}
         </AppText>
+      )}
+      {isRepeatingOccurrence && recurrence !== 'NONE' && reminderEdited && (
+        <ScopeChoice label="Apply the new reminder to" value={reminderScope} onChange={setReminderScope} />
       )}
       <AppPopup
         visible={customReminderOpen}

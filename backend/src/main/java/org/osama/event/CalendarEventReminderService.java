@@ -29,20 +29,29 @@ public class CalendarEventReminderService {
     private final CalendarEventRepository events;
     private final CalendarSourceRepository sources;
     private final IcsCalendarParser parser;
+    private final RepeatingEventReminderPlanner planner;
 
     public CalendarEventReminderService(ReminderRepository reminders,
                                         CalendarEventReminderPreferenceRepository preferences,
                                         CalendarEventRepository events,
                                         CalendarSourceRepository sources,
-                                        IcsCalendarParser parser) {
+                                        IcsCalendarParser parser,
+                                        RepeatingEventReminderPlanner planner) {
         this.reminders = reminders;
         this.preferences = preferences;
         this.events = events;
         this.sources = sources;
         this.parser = parser;
+        this.planner = planner;
     }
 
     public void replaceReminder(CalendarEvent event, Integer minutesBefore, User user) {
+        event.setReminderMinutesBefore(minutesBefore);
+        boolean recurring = event.getRecurrenceFrequency() != RecurrenceFrequency.NONE;
+        if (recurring && planner.hasOccurrenceReminders(event)) {
+            rescheduleRepeating(event, user);
+            return;
+        }
         var existing = reminders.findByEventId(event.getId());
         existing.ifPresent(reminders::delete);
         if (minutesBefore == null) return;
@@ -52,13 +61,22 @@ public class CalendarEventReminderService {
         Instant now = Instant.now();
         Instant reminderAt = eventStart.minusSeconds(minutesBefore.longValue() * 60);
         boolean reminderWindowMissed = !eventStart.isAfter(now) || !reminderAt.isAfter(now);
-        boolean recurring = event.getRecurrenceFrequency() != RecurrenceFrequency.NONE;
         if (!recurring && reminderWindowMissed) return;
 
         reminders.save(newReminder(event, minutesBefore, user, eventStart,
                 recurring && reminderWindowMissed
                         ? now.minusSeconds(MISSED_REMINDER_MARKER_AGE_SECONDS)
                         : reminderAt));
+    }
+
+    /** Replaces a repeating event's reminder with the one due next. */
+    public void rescheduleRepeating(CalendarEvent event, User user) {
+        reminders.findByEventId(event.getId()).ifPresent(existing -> {
+            reminders.delete(existing);
+            reminders.flush();
+        });
+        planner.first(event, Instant.now()).ifPresent(planned -> reminders.save(newReminder(
+                event, planned.minutesBefore(), user, planned.start(), planned.remindAt())));
     }
 
     public List<CalendarEvent> setImportedEventReminder(CalendarEvent event, Integer minutesBefore,

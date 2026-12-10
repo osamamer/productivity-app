@@ -13,6 +13,9 @@ import { Calendar, calendarColorHex } from '../../types/Calendar';
 import { readEventTimePreferences, saveEventTimePreferences } from '../../services/utils/inputPreferences';
 import { AppDateField, AppTimeField } from '../input/AppPickerFields';
 import { useKeyboardDelete } from '../../hooks/useKeyboardDelete';
+import { ScopeChoice } from '../task/when/ScopeChoice';
+import type { ChangeScope } from '../task/when/whenModel';
+import { reminderForDate } from '../../../../shared/eventReminder.ts';
 import { TaskReminderPicker } from '../task/TaskReminderPicker';
 import { RepeatEditor } from '../task/when/RepeatEditor';
 import { fieldsFromRepeatRule, repeatRuleFromFields, type RepeatRule } from '../../../../shared/repeatRule.ts';
@@ -150,7 +153,9 @@ export function CalendarEventForm({
     const [repeat, setRepeat] = useState<RepeatRule>(() => repeatRuleFromFields(event));
     const recurrenceFields = fieldsFromRepeatRule(repeat);
     const recurrenceFrequency = recurrenceFields.recurrenceFrequency;
-    const [reminderMinutes, setReminderMinutes] = useState<number | null>(event?.reminderMinutesBefore ?? 1440);
+    const savedReminder = event ? reminderForDate(event, occurrenceKey) : 1440;
+    const [reminderMinutes, setReminderMinutes] = useState<number | null>(savedReminder);
+    const [reminderScope, setReminderScope] = useState<ChangeScope>('occurrence');
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -168,6 +173,9 @@ export function CalendarEventForm({
         && (event.recurrenceFrequency ?? 'NONE') !== 'NONE'
         && occurrenceKey
     );
+
+    const asksReminderScope = isRepeatingOccurrence && recurrenceFrequency !== 'NONE'
+        && reminderMinutes !== savedReminder;
 
     const handleStartTimeChange = (nextStartTime: string) => {
         autoSaveDirtyRef.current = true;
@@ -230,7 +238,17 @@ export function CalendarEventForm({
             status: isRepeatingOccurrence ? event!.status : status,
             ...recurrenceFields,
             recurrenceDaysOfWeek: recurrenceFields.recurrenceDaysOfWeek ?? [],
-            reminderMinutesBefore: reminderMinutes,
+            // The event keeps the series reminder; a change for a repeating one is saved on its own below.
+            ...(isRepeatingOccurrence && recurrenceFrequency !== 'NONE'
+                ? { reminderMinutesBefore: event!.reminderMinutesBefore }
+                : { reminderMinutesBefore: reminderMinutes }),
+            ...(asksReminderScope && {
+                reminderChange: {
+                    scope: reminderScope === 'all' ? 'SERIES' as const : 'EVENT' as const,
+                    occurrenceKey: occurrenceKey!,
+                    minutesBefore: reminderMinutes,
+                },
+            }),
         };
     };
 
@@ -485,6 +503,9 @@ export function CalendarEventForm({
                     if (autoSaveOnBlur) window.setTimeout(() => void submit(), 0);
                 }}
             />
+            {asksReminderScope && (
+                <ScopeChoice label="Apply the new reminder to" value={reminderScope} onChange={setReminderScope} />
+            )}
 
             {error && <Alert severity="error">{error}</Alert>}
             <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent={onDelete ? 'space-between' : 'flex-end'} spacing={1}>

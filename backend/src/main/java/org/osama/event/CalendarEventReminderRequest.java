@@ -1,4 +1,6 @@
 package org.osama.event;
 
-public record CalendarEventReminderRequest(Integer minutesBefore, CalendarEventReminderScope scope) {
+/** `occurrenceKey` names the date a repeating local event's `EVENT`-scoped change is for. */
+public record CalendarEventReminderRequest(Integer minutesBefore, CalendarEventReminderScope scope,
+                                           String occurrenceKey) {
 }

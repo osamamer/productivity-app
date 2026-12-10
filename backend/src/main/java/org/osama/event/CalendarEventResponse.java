@@ -29,6 +29,7 @@ public record CalendarEventResponse(
         String calendarId,
         String sourceId,
         String activityId,
-        String taskId
+        String taskId,
+        List<CalendarEventOccurrenceReminderResponse> occurrenceReminders
 ) {
 }

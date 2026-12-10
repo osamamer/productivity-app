@@ -259,7 +259,7 @@ function WhenSummary({ value, canRepeat, scale, grow = false }: { value: WhenDra
   );
 }
 
-function ScopeChoice({ label, value, onChange }: { label: string; value: ChangeScope; onChange: (value: ChangeScope) => void }) {
+export function ScopeChoice({ label, value, onChange }: { label: string; value: ChangeScope; onChange: (value: ChangeScope) => void }) {
   return (
     <View style={styles.scope}>
       <AppText variant="caption" color="muted">{label}</AppText>

@@ -47,6 +47,7 @@ public class BackupService {
         collect(data, "DayTemplateTask", "e.template.user.id = :userId", userId);
         collect(data, "DayTemplateEvent", "e.template.user.id = :userId", userId);
         collect(data, "CalendarEventCancellation", "e.event.user.id = :userId", userId);
+        collect(data, "CalendarEventOccurrenceReminder", "e.eventId in (select c.id from CalendarEvent c where c.user.id = :userId)", userId);
         collect(data, "CalendarEventReminderPreference", "e.sourceId in (select s.id from CalendarSource s where s.userId = :userId)", userId);
         collect(data, "TaskSession", "e.associatedTaskId in (select t.taskId from Task t where t.user.id = :userId)", userId);
         return new Snapshot(1, Instant.now(), data);

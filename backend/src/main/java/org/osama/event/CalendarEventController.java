@@ -50,12 +50,13 @@ public class CalendarEventController {
     }
 
     @PutMapping("/{eventId}/reminder")
-    public List<CalendarEventResponse> updateImportedEventReminder(
+    public List<CalendarEventResponse> updateEventReminder(
             @PathVariable String eventId,
             @RequestBody CalendarEventReminderRequest request
     ) {
-        return eventService.updateImportedEventReminder(
-                eventId, request.minutesBefore(), request.scope(), currentUserService.getCurrentUserId());
+        return eventService.updateEventReminder(
+                eventId, request.minutesBefore(), request.scope(), request.occurrenceKey(),
+                currentUserService.getCurrentUserId());
     }
 
     @DeleteMapping("/{eventId}")

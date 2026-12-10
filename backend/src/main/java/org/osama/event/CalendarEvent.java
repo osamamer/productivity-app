@@ -78,6 +78,10 @@ public class CalendarEvent {
     @Column(name = "recurrence_frequency", nullable = false, length = 20)
     private RecurrenceFrequency recurrenceFrequency = RecurrenceFrequency.NONE;
 
+    /** The series reminder of a local event; single dates may override it. */
+    @Column(name = "reminder_minutes_before")
+    private Integer reminderMinutesBefore;
+
     @Column(name = "recurrence_end_date")
     private LocalDate recurrenceEndDate;
 

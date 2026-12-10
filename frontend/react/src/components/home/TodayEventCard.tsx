@@ -21,6 +21,8 @@ import {
 import AccessTimeRoundedIcon from '@mui/icons-material/AccessTimeRounded';
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import NotificationsNoneOutlinedIcon from '@mui/icons-material/NotificationsNoneOutlined';
+import { ReminderScopeButtons } from '../ReminderScopeButtons';
+import { reminderForDate } from '../../../../shared/eventReminder.ts';
 import { TaskReminderPicker } from '../task/TaskReminderPicker';
 import { AppTimeField } from '../input/AppPickerFields';
 import { eventService } from '../../services/api';
@@ -102,9 +104,10 @@ export function TodayEventCard({
     const reminderRequestIdRef = useRef(0);
     const displayStatus = statusOverride ?? item.status;
     const displayedItem = timeOverride ? { ...item, ...timeOverride } : item;
-    const reminderValue = reminderOverride !== undefined
-        ? reminderOverride
-        : item.event.reminderMinutesBefore;
+    const savedReminder = reminderForDate(item.event, item.occurrenceKey);
+    const reminderValue = reminderOverride !== undefined ? reminderOverride : savedReminder;
+    const repeats = item.event.recurrenceFrequency !== 'NONE' && !item.event.sourceId;
+    const [pendingReminder, setPendingReminder] = useState<{ value: number | null } | null>(null);
     const eventTitle = item.event.title || 'Untitled event';
     const displayedCalendarId = calendarOverride ?? item.event.calendarId;
 
@@ -117,8 +120,8 @@ export function TodayEventCard({
     }, [item.status, statusOverride]);
 
     useEffect(() => {
-        if (reminderOverride === item.event.reminderMinutesBefore) setReminderOverride(undefined);
-    }, [item.event.reminderMinutesBefore, reminderOverride]);
+        if (reminderOverride === savedReminder) setReminderOverride(undefined);
+    }, [savedReminder, reminderOverride]);
 
     useEffect(() => {
         if (!editingName && !savingName) setLocalName(item.event.title ?? '');
@@ -313,17 +316,31 @@ export function TodayEventCard({
             });
     };
 
-    const updateReminder = async (minutes: number | null) => {
+    const chooseReminder = (minutes: number | null) => {
+        if (!repeats) void updateReminder(minutes);
+        else setPendingReminder(minutes === reminderValue ? null : { value: minutes });
+    };
+
+    const updateReminder = async (minutes: number | null, wholeSeries?: boolean) => {
+        setPendingReminder(null);
         setContextMenuPosition(null);
         setReminderEditorPosition(null);
-        if (minutes === reminderValue) return;
+        if (minutes === reminderValue && !wholeSeries) return;
         const requestId = reminderRequestIdRef.current + 1;
         reminderRequestIdRef.current = requestId;
         setReminderOverride(minutes);
         try {
             const updated = await eventService.updateEvent(item.event.id, {
                 ...eventInput(item.event),
-                reminderMinutesBefore: minutes,
+                ...(wholeSeries === undefined
+                    ? { reminderMinutesBefore: minutes }
+                    : {
+                        reminderChange: {
+                            scope: wholeSeries ? 'SERIES' : 'EVENT',
+                            occurrenceKey: item.occurrenceKey,
+                            minutesBefore: minutes,
+                        },
+                    }),
             });
             if (reminderRequestIdRef.current === requestId) onEventUpdated(updated);
         } catch (error) {
@@ -839,7 +856,7 @@ export function TodayEventCard({
 
             <Popover
                 open={Boolean(reminderEditorPosition)}
-                onClose={() => setReminderEditorPosition(null)}
+                onClose={() => { setReminderEditorPosition(null); setPendingReminder(null); }}
                 anchorReference="anchorPosition"
                 anchorPosition={reminderEditorPosition ?? undefined}
                 transformOrigin={{ vertical: 'top', horizontal: 'left' }}
@@ -859,12 +876,18 @@ export function TodayEventCard({
                         {reminderValue == null ? 'Set reminder' : 'Edit reminder'}
                     </Typography>
                     <TaskReminderPicker
-                        value={reminderValue}
+                        value={pendingReminder ? pendingReminder.value : reminderValue}
                         targetLabel="event"
                         scheduledAt={item.start?.toISOString()}
                         disabled={!item.start}
-                        onChange={minutes => void updateReminder(minutes)}
+                        onChange={chooseReminder}
                     />
+                    {pendingReminder && (
+                        <ReminderScopeButtons
+                            deleting={pendingReminder.value == null}
+                            onChoose={wholeSeries => void updateReminder(pendingReminder.value, wholeSeries)}
+                        />
+                    )}
                 </Box>
             </Popover>
 

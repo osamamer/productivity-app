@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.time.LocalDate;
 
@@ -380,6 +381,87 @@ class CalendarEventServiceTest {
         request.setRecurrenceEndDate(LocalDate.of(2027, 1, 9));
 
         assertThrows(IllegalArgumentException.class, () -> eventService.createEvent(request, USER_ID));
+    }
+
+    @Test
+    void oneDateOfARepeatingEventCanHaveItsOwnReminder() {
+        Instant start = Instant.now().plusSeconds(3 * 86_400L).truncatedTo(ChronoUnit.SECONDS);
+        CalendarEventResponse event = createDailyEvent(start);
+        String secondDate = "instant:" + start.plusSeconds(86_400);
+
+        CalendarEventResponse updated = eventService.updateEventReminder(
+                event.id(), 15, CalendarEventReminderScope.EVENT, secondDate, USER_ID).get(0);
+
+        assertEquals(1440, updated.reminderMinutesBefore(), "the series keeps its reminder");
+        assertEquals(List.of(new CalendarEventOccurrenceReminderResponse(secondDate, 15)),
+                updated.occurrenceReminders());
+        assertEquals(start.minusSeconds(86_400), reminderRepository.findByEventId(event.id()).orElseThrow()
+                .getDateTime(), "the first date is still due first");
+    }
+
+    @Test
+    void aDateGivenItsOwnReminderIsRemindedEvenWhenTheSeriesHasNone() {
+        Instant start = Instant.now().plusSeconds(3 * 86_400L).truncatedTo(ChronoUnit.SECONDS);
+        CalendarEventResponse event = createDailyEvent(start);
+        eventService.updateEventReminder(event.id(), null, CalendarEventReminderScope.SERIES, null, USER_ID);
+        Instant thirdStart = start.plusSeconds(2 * 86_400);
+
+        eventService.updateEventReminder(
+                event.id(), 60, CalendarEventReminderScope.EVENT, "instant:" + thirdStart, USER_ID);
+
+        Reminder reminder = reminderRepository.findByEventId(event.id()).orElseThrow();
+        assertEquals(thirdStart, reminder.getEventOccurrenceStart());
+        assertEquals(thirdStart.minusSeconds(3600), reminder.getDateTime());
+    }
+
+    @Test
+    void settingTheReminderForAllDatesReplacesTheOnesGivenToSingleDates() {
+        Instant start = Instant.now().plusSeconds(3 * 86_400L).truncatedTo(ChronoUnit.SECONDS);
+        CalendarEventResponse event = createDailyEvent(start);
+        eventService.updateEventReminder(
+                event.id(), 15, CalendarEventReminderScope.EVENT, "instant:" + start, USER_ID);
+
+        CalendarEventResponse updated = eventService.updateEventReminder(
+                event.id(), 60, CalendarEventReminderScope.SERIES, null, USER_ID).get(0);
+
+        assertEquals(60, updated.reminderMinutesBefore());
+        assertEquals(List.of(), updated.occurrenceReminders());
+        assertEquals(start.minusSeconds(3600), reminderRepository.findByEventId(event.id()).orElseThrow()
+                .getDateTime());
+    }
+
+    @Test
+    void aDatesOwnReminderFollowsTheSeriesWhenItMoves() {
+        Instant start = Instant.now().plusSeconds(3 * 86_400L).truncatedTo(ChronoUnit.SECONDS);
+        CalendarEventResponse event = createDailyEvent(start);
+        eventService.updateEventReminder(
+                event.id(), 15, CalendarEventReminderScope.EVENT, "instant:" + start.plusSeconds(86_400), USER_ID);
+        CalendarEventRequest later = timedRequest(start.plusSeconds(3600), start.plusSeconds(7200));
+        later.setRecurrenceFrequency(RecurrenceFrequency.DAILY);
+        later.setReminderMinutesBefore(1440);
+
+        CalendarEventResponse moved = eventService.updateEvent(event.id(), later, USER_ID);
+
+        assertEquals(List.of(new CalendarEventOccurrenceReminderResponse(
+                "instant:" + start.plusSeconds(86_400 + 3600), 15)), moved.occurrenceReminders());
+    }
+
+    @Test
+    void aReminderCannotBeSetForADateTheEventDoesNotHave() {
+        Instant start = Instant.now().plusSeconds(3 * 86_400L).truncatedTo(ChronoUnit.SECONDS);
+        String eventId = createDailyEvent(start).id();
+
+        for (String key : List.of("instant:" + start.plusSeconds(43_200), "date:2027-01-10",
+                "instant:+1000000000-01-01T00:00:00Z")) {
+            assertThrows(IllegalArgumentException.class, () -> eventService.updateEventReminder(
+                    eventId, 15, CalendarEventReminderScope.EVENT, key, USER_ID), key);
+        }
+    }
+
+    private CalendarEventResponse createDailyEvent(Instant start) {
+        CalendarEventRequest request = timedRequest(start, start.plusSeconds(3600));
+        request.setRecurrenceFrequency(RecurrenceFrequency.DAILY);
+        return eventService.createEvent(request, USER_ID);
     }
 
     private CalendarEventRequest timedRequest(Instant start, Instant end) {

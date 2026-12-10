@@ -298,6 +298,7 @@ export interface CalendarEvent {
   cancelledOccurrenceKeys?: string[];
   occurrenceOverrides?: CalendarEventOccurrenceOverride[];
   reminderMinutesBefore: number | null;
+  occurrenceReminders?: { occurrenceKey: string; minutesBefore: number | null }[];
   createdAt: string;
   updatedAt: string;
   sourceId?: string | null;
@@ -310,7 +311,10 @@ export interface CalendarEventFutureDeletionResponse {
   event: CalendarEvent | null;
 }
 
-export type CalendarEventInput = Omit<CalendarEvent, 'id' | 'createdAt' | 'updatedAt'>;
+export type CalendarEventInput = Omit<CalendarEvent, 'id' | 'createdAt' | 'updatedAt' | 'occurrenceReminders'> & {
+  /** A new reminder for one date of a repeating event, or for all of them; saved after the event. */
+  reminderChange?: { scope: 'EVENT' | 'SERIES'; occurrenceKey: string; minutesBefore: number | null };
+};
 
 export interface MeditationSession {
   id: string;
