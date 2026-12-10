@@ -42,6 +42,13 @@ class EventOccurrenceReminderMigrationTest {
                 assertThat(result.next()).isTrue();
                 assertThat(result.getObject(1)).isNull();
             }
+
+            // Databases that already ran the original migration keep their previous checksum.
+            statement.execute("UPDATE DATABASECHANGELOG SET MD5SUM = '9:00000000000000000000000000000000' "
+                    + "WHERE ID = '110-event-occurrence-reminders'");
+            new Liquibase("db/changelog/changes/110-event-occurrence-reminders.yaml",
+                    new ClassLoaderResourceAccessor(), database)
+                    .update(new Contexts(), new LabelExpression());
         }
     }
 }

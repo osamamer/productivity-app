@@ -24,6 +24,7 @@ source "${env_file}"
 set +a
 
 : "${POSTGRES_USER:?POSTGRES_USER must be set in ${env_file}}"
+: "${POSTGRES_DB:?POSTGRES_DB must be set in ${env_file}}"
 : "${KEYCLOAK_DB:?KEYCLOAK_DB must be set in ${env_file}}"
 : "${MONITORING_DB_PASSWORD:?MONITORING_DB_PASSWORD must be set in ${env_file}}"
 
@@ -261,8 +262,45 @@ verify_keycloak_issuer() {
   echo "Keycloak issuer matches the backend configuration."
 }
 
+# A backend container killed mid-migration (for example, by a healthcheck timeout or rollback)
+# leaves Liquibase's databasechangeloglock row locked, blocking every subsequent deploy.
+# Because this function runs only after stopping the sole backend container, any remaining lock
+# is guaranteed to be stale.
+clear_stale_liquibase_lock() {
+  local lock_table_exists locked_info
+
+  lock_table_exists=$("${compose[@]}" exec -T postgres psql \
+    --username "${POSTGRES_USER}" \
+    --dbname "${POSTGRES_DB}" \
+    --tuples-only \
+    --no-align \
+    --set=ON_ERROR_STOP=1 \
+    --command "select to_regclass('public.databasechangeloglock') is not null;" | tr -d '[:space:]') || return 1
+
+  if [[ "${lock_table_exists}" != "t" ]]; then
+    return 0
+  fi
+
+  locked_info=$("${compose[@]}" exec -T postgres psql \
+    --username "${POSTGRES_USER}" \
+    --dbname "${POSTGRES_DB}" \
+    --tuples-only \
+    --no-align \
+    --set=ON_ERROR_STOP=1 \
+    --command "select coalesce(lockedby, 'unknown') || ' since ' || coalesce(lockgranted::text, 'unknown') from public.databasechangeloglock where locked = true limit 1;") || return 1
+
+  if [[ -n "${locked_info}" ]]; then
+    echo "Clearing stale Liquibase changelog lock (${locked_info})..."
+    "${compose[@]}" exec -T postgres psql \
+      --username "${POSTGRES_USER}" \
+      --dbname "${POSTGRES_DB}" \
+      --set=ON_ERROR_STOP=1 \
+      --command "update public.databasechangeloglock set locked = false, lockgranted = null, lockedby = null where locked = true;" >/dev/null || return 1
+  fi
+}
+
 wait_for_backend() {
-  local deadline=$((SECONDS + 180))
+  local deadline=$((SECONDS + 300))
   local container_id health
 
   while (( SECONDS < deadline )); do
@@ -386,6 +424,8 @@ rollout() {
   verify_keycloak_issuer || return 1
 
   echo "Starting backend ${IMAGE_TAG}..."
+  "${compose[@]}" stop backend || return 1
+  clear_stale_liquibase_lock || return 1
   "${compose[@]}" up -d --no-build backend || return 1
   wait_for_backend || return 1
 

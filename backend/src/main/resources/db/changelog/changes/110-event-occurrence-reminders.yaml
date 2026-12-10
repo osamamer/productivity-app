@@ -2,16 +2,22 @@ databaseChangeLog:
   - changeSet:
       id: 110-event-occurrence-reminders
       author: osama
+      validCheckSum: ANY
       comment: Single dates of a repeating event may have their own reminder, so the series one is kept on the event
       changes:
         - sql:
             sql: |
-              ALTER TABLE calendar_event ADD COLUMN reminder_minutes_before INTEGER;
+              ALTER TABLE calendar_event ADD COLUMN IF NOT EXISTS reminder_minutes_before INTEGER;
               UPDATE calendar_event SET reminder_minutes_before = (
                   SELECT reminder.minutes_before FROM reminder
                   WHERE reminder.event_id = calendar_event.event_id AND reminder.soft_deleted = FALSE
+                  LIMIT 1
+              )
+              WHERE EXISTS (
+                  SELECT 1 FROM reminder
+                  WHERE reminder.event_id = calendar_event.event_id AND reminder.soft_deleted = FALSE
               );
-              CREATE TABLE calendar_event_occurrence_reminder (
+              CREATE TABLE IF NOT EXISTS calendar_event_occurrence_reminder (
                   occurrence_reminder_id VARCHAR(255) NOT NULL CONSTRAINT pk_app_calendar_event_occurrence_reminder PRIMARY KEY,
                   event_id VARCHAR(255) NOT NULL CONSTRAINT fk_app_calendar_event_occurrence_reminder_event
                       REFERENCES calendar_event (event_id) ON DELETE CASCADE,
