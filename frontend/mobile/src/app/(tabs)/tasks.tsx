@@ -15,13 +15,11 @@ import { GroupChevron, GroupConnector } from '@/components/tasks/GroupChevron';
 import { Collapsible, GroupCollapseContext, useTaskGroupCollapse } from '@/components/ui/Collapsible';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppText } from '@/components/ui/AppText';
-import { ChoiceChips } from '@/components/ui/ChoiceChips';
 import { Screen } from '@/components/ui/Screen';
 import { SilentPressable } from '@/components/ui/SilentPressable';
 import { EmptyView, ErrorView, LoadingView } from '@/components/ui/StateView';
 import { reportError } from '@/lib/errors';
 import { compareMostRecentFirst, compareNearestFirst } from '@/lib/taskSchedulingOrder';
-import { animateLayout } from '@/lib/motion';
 import { useAppPopup } from '@/providers/PopupProvider';
 import { usePreferences } from '@/providers/PreferencesProvider';
 import { useTaskWorkspace } from '@/providers/TaskWorkspaceProvider';
@@ -36,8 +34,6 @@ import {
   type TaskSectionName,
 } from '@/lib/taskPagePreferences';
 import type { Task, TaskGroup } from '@/types/models';
-
-type Filter = 'today' | 'upcoming' | 'all';
 
 type TaskListItem =
   | { kind: 'task'; task: Task }
@@ -73,6 +69,8 @@ function buildTaskListItems(tasks: Task[], groups: TaskGroup[]): TaskListItem[] 
   }, []);
 }
 
+const SECTIONS: TaskSectionName[] = ['today', 'comingUp', 'leftovers', 'undated'];
+
 export default function TasksScreen() {
   const { colors } = useAppTheme();
   const { user } = useAuth();
@@ -104,7 +102,6 @@ export default function TasksScreen() {
     moveTasksToDate,
   } = useTaskWorkspace();
   const { showCompletedTasks } = usePreferences();
-  const [filter, setFilter] = useState<Filter>('today');
   const [expandedSections, setExpandedSections] = useState<TaskSectionExpansionState>(DEFAULT_TASK_SECTION_EXPANSION);
   const [composerOpen, setComposerOpen] = useState(false);
   const [groupComposerOpen, setGroupComposerOpen] = useState(false);
@@ -135,12 +132,6 @@ export default function TasksScreen() {
     });
   }, [user?.id]);
 
-  function changeFilter(nextFilter: Filter) {
-    if (nextFilter === filter) return;
-    animateLayout();
-    setFilter(nextFilter);
-  }
-
   const sectionTasks = useMemo(() => {
     const visible = (tasks: Task[]) => tasks.filter(task => !task.parentId
       && (showCompletedTasks || !task.completed || heldCompletions.has(task.taskId)));
@@ -152,13 +143,7 @@ export default function TasksScreen() {
     } satisfies Record<TaskSectionName, Task[]>;
   }, [futureTasks, heldCompletions, pastTasks, showCompletedTasks, todayTasks, undatedTasks]);
 
-  const sectionsToRender: TaskSectionName[] = filter === 'today'
-    ? ['today']
-    : filter === 'upcoming'
-      ? ['comingUp']
-      : ['today', 'comingUp', 'leftovers', 'undated'];
-  const hasRenderableTasks = sectionsToRender.some(section => sectionTasks[section].length > 0)
-    || (sectionsToRender.includes('comingUp') && hasMoreFutureTasks);
+  const hasRenderableTasks = SECTIONS.some(section => sectionTasks[section].length > 0) || hasMoreFutureTasks;
   const selectedTaskIdSet = useMemo(() => new Set(selectedTaskIds), [selectedTaskIds]);
   const selectedGroupIdSet = useMemo(() => new Set(selectedGroupIds), [selectedGroupIds]);
   const selectedGroupTaskIdSet = useMemo(
@@ -423,18 +408,13 @@ export default function TasksScreen() {
       )}
       refreshing={loading}
       onRefresh={() => void refresh()}>
-      <ChoiceChips value={filter} onChange={changeFilter} options={[
-        { value: 'today', label: 'Today' },
-        { value: 'upcoming', label: 'Upcoming' },
-        { value: 'all', label: 'All' },
-      ]} />
       {loading && !ready && <LoadingView label="Loading tasks…" />}
       {error && !allTasks.length && <ErrorView message={error} retry={() => void refresh()} />}
       {ready && !loading && !error && !hasRenderableTasks && (
         <EmptyView title="No tasks here" message="Use Add when a clear next action comes to mind." />
       )}
       <View style={styles.sections}>
-        {sectionsToRender.map(section => {
+        {SECTIONS.map(section => {
           const tasks = sectionTasks[section];
           const hasMore = section === 'comingUp' ? hasMoreFutureTasks : section === 'leftovers' ? hasMorePastTasks : false;
           if (tasks.length === 0 && (section === 'leftovers' || !hasMore)) return null;
@@ -453,7 +433,6 @@ export default function TasksScreen() {
               completedCount={tasks.filter(task => task.completed).length}
               expanded={expandedSections[section]}
               onToggle={() => toggleSection(section)}
-              collapsible={filter === 'all'}
               emptyMessage={section === 'comingUp' ? 'No upcoming tasks' : 'No older tasks'}
               showMore={hasMore ? {
                 label: section === 'comingUp' ? `Show next ${TASK_PAGE_BATCH_SIZE} upcoming tasks` : `Show next ${TASK_PAGE_BATCH_SIZE} older tasks`,
