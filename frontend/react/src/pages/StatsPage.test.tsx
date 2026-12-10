@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -61,5 +61,34 @@ describe('Stats page privacy', () => {
 
         expect(await screen.findByText('Secret protection removed from “Mood”.', {}, LOADED)).toBeInTheDocument();
         expect(screen.queryByTitle('Secret statistic')).not.toBeInTheDocument();
+    });
+});
+
+describe('Stats page groups', () => {
+    it('takes a stat out of its group when it is dropped on the strip under the list', async () => {
+        const user = userEvent.setup();
+        let saved: string[] | undefined;
+        const group = { groupId: 'health', name: 'Health', displayOrder: 0, statDefinitionIds: ['mood'] };
+        const groupHandlers = [
+            http.get(`${API}/api/v1/stats/groups`, () => HttpResponse.json([group])),
+            http.put(`${API}/api/v1/stats/groups/health/definitions`, async ({ request }) => {
+                saved = (await request.json() as { statDefinitionIds: string[] }).statDefinitionIds;
+                return HttpResponse.json({ ...group, statDefinitionIds: saved });
+            }),
+        ];
+        await renderPage(async () => {
+            const { StatsPage } = await import('./StatsPage');
+            return <StatsPage />;
+        }, { path: '/stats', handlers: [...groupHandlers, ...statsHandlers(false)] });
+        const dataTransfer = { setData: () => {} };
+
+        await user.click(await screen.findByText('Health', {}, LOADED));
+        await vi.waitFor(() => expect(document.querySelector('[data-stat-id="mood"]')).not.toBeNull(), LOADED);
+        fireEvent.dragStart(document.querySelector('[data-stat-id="mood"]')!, { dataTransfer });
+        const strip = await screen.findByText('Drop here to take it out of its group');
+        fireEvent.drop(strip, { dataTransfer });
+
+        await vi.waitFor(() => expect(saved).toEqual([]), LOADED);
+        expect(screen.getByText('No stats in this group yet')).toBeInTheDocument();
     });
 });

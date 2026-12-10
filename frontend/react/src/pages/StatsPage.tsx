@@ -1440,6 +1440,33 @@ export function StatsPage() {
         }
     };
 
+    const removeFromGroup = async (definitionId: string) => {
+        const previous = groupsRef.current;
+        const source = previous.find(group => group.statDefinitionIds.includes(definitionId));
+        if (!source) return;
+
+        const remainingIds = source.statDefinitionIds.filter(id => id !== definitionId);
+        setGroups(previous.map(group => group.groupId === source.groupId
+            ? { ...group, statDefinitionIds: remainingIds }
+            : group));
+        setGroupError(null);
+        const mutationVersion = ++groupMutationVersionRef.current;
+
+        try {
+            const persisted = await statGroupService.replaceDefinitions(source.groupId, remainingIds);
+            if (mutationVersion === groupMutationVersionRef.current) {
+                setGroups(current => current.map(group =>
+                    group.groupId === persisted.groupId ? persisted : group,
+                ));
+            }
+        } catch (e) {
+            console.error('Failed to take stat out of its group:', e);
+            if (mutationVersion === groupMutationVersionRef.current) setGroups(previous);
+            setGroupError('Could not take this statistic out of its group.');
+            showErrorSnackbar('Could not take this statistic out of its group.');
+        }
+    };
+
     const handleGroupDrop = async (targetGroupId: string, dropPosition?: GroupDropPosition) => {
         if (!draggedGroupId || draggedGroupId === targetGroupId) return;
 
@@ -1482,10 +1509,13 @@ export function StatsPage() {
 
     const handleDefinitionDrop = async (targetId: string, dropPosition: GroupDropPosition) => {
         if (!draggedId || draggedId === targetId) return;
-        if ((statGroupIdByDefinitionId.get(draggedId) ?? null)
-            !== (statGroupIdByDefinitionId.get(targetId) ?? null)) {
-            finishDefinitionDragging();
-            return;
+        const targetGroupId = statGroupIdByDefinitionId.get(targetId);
+        if (statGroupIdByDefinitionId.get(draggedId) !== targetGroupId) {
+            if (targetGroupId !== undefined) {
+                finishDefinitionDragging();
+                return;
+            }
+            void removeFromGroup(draggedId);
         }
 
         const previous = definitionsRef.current;
@@ -1535,10 +1565,11 @@ export function StatsPage() {
         const isSelected = selectedStatIdSet.has(def.id);
         const isPending = pendingStatCreationsRef.current.has(def.id);
         const rowDraggable = !isPending;
+        // A row takes stats from its own group; one on its own also takes them out of theirs.
         const canReorderAtRow = draggedId !== null
             && draggedId !== def.id
-            && (statGroupIdByDefinitionId.get(draggedId) ?? null)
-                === (statGroupIdByDefinitionId.get(def.id) ?? null);
+            && (!statGroupIdByDefinitionId.has(def.id)
+                || statGroupIdByDefinitionId.get(draggedId) === statGroupIdByDefinitionId.get(def.id));
         const dropIndicatorPosition = canReorderAtRow && dragTargetDefinition?.id === def.id
             ? dragTargetDefinition.position
             : null;
@@ -2222,6 +2253,37 @@ export function StatsPage() {
                                 );
                             })}
                             {ungroupedDefinitions.map(definition => renderDefinitionRow(definition))}
+                            {draggedId !== null && statGroupIdByDefinitionId.has(draggedId) && (
+                                <Box
+                                    onDragOver={event => {
+                                        event.preventDefault();
+                                        event.dataTransfer.dropEffect = 'move';
+                                        setDragTargetDefinition(null);
+                                        setDragTargetGroupId(null);
+                                    }}
+                                    onDrop={event => {
+                                        event.preventDefault();
+                                        void removeFromGroup(draggedId);
+                                        finishDefinitionDragging();
+                                    }}
+                                    sx={{
+                                        position: 'sticky',
+                                        bottom: 0,
+                                        zIndex: 2,
+                                        flexShrink: 0,
+                                        m: 1,
+                                        py: 1.5,
+                                        textAlign: 'center',
+                                        border: `2px dashed ${theme.palette.primary.main}`,
+                                        borderRadius: 2,
+                                        bgcolor: 'background.paper',
+                                    }}
+                                >
+                                    <Typography variant="body2" color="text.secondary">
+                                        Drop here to take it out of its group
+                                    </Typography>
+                                </Box>
+                            )}
                         </Box>
 
                         {/* Right panel — selected stat chart */}
