@@ -340,15 +340,15 @@ export function MentalThreadsPage() {
     ): Promise<void> => {
         if (!selectedThread) throw new Error('No mental thread is selected.');
         const toCreate = { ...task, mentalThreadId: selectedThread.id };
-        const optimistic = createOptimisticTask(toCreate);
+        // Sorts it last until the server says when it was made; the device clock may be hours off its.
+        const optimistic = { ...createOptimisticTask(toCreate), creationDateTime: '9999-12-31T00:00:00' };
         onShown(optimistic.taskId);
         addTaskToState(optimistic);
         try {
             const created = await taskService.createTask(toCreate);
             onSaved(optimistic.taskId, created.taskId);
             removeTaskFromState(optimistic.taskId);
-            // The server's clock must not move the row among the others.
-            addTaskToState({ ...created, creationDateTime: optimistic.creationDateTime });
+            addTaskToState(created);
         } catch (error) {
             removeTaskFromState(optimistic.taskId);
             throw error;

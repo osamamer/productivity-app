@@ -31,7 +31,7 @@ export function LeftoverDailyTasksSetting({ disabled, onError }: { disabled: boo
             <Box sx={{ textAlign: 'left' }}>
                 <Typography variant="body1" sx={{ fontWeight: 500 }}>{LABEL}</Typography>
                 <Typography variant="body2" color="text.secondary">
-                    Once a day is over, remove its unfinished daily repeating tasks, older leftovers included.
+                    Once a day is over, remove its unfinished daily repeating tasks, older leftovers included. A linked stat records No for a day with nothing logged.
                 </Typography>
             </Box>
             <Switch

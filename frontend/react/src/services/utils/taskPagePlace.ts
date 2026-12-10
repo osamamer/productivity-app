@@ -2,6 +2,9 @@
 export type TaskPagePlace = {
     taskId: string | null;
     scrollTop: number;
+    /** How many upcoming and leftover tasks "show more" had brought up. */
+    upcomingLimit?: number;
+    leftoverLimit?: number;
 };
 
 const KEY = 'claritard:task-page-place';

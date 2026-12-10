@@ -227,7 +227,7 @@ export default function SettingsScreen() {
           </>
         )}
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
-        <SettingRow label="Delete missed daily tasks" detail="Once a day is over, remove its unfinished daily repeating tasks, older leftovers included." value={resource.data?.autoDeleteLeftoverDailyTasks ?? false} disabled={!resource.data} onChange={value => void updatePreference('autoDeleteLeftoverDailyTasks', value)} />
+        <SettingRow label="Delete missed daily tasks" detail="Once a day is over, remove its unfinished daily repeating tasks, older leftovers included. A linked stat records No for a day with nothing logged." value={resource.data?.autoDeleteLeftoverDailyTasks ?? false} disabled={!resource.data} onChange={value => void updatePreference('autoDeleteLeftoverDailyTasks', value)} />
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <SettingRow label="Show closed threads" detail="Keep closed threads visible in the mental threads list." value={showClosedMentalThreads} onChange={setShowClosedMentalThreads} />
       </Card>

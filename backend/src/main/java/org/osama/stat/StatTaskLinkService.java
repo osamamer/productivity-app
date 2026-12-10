@@ -264,11 +264,27 @@ public class StatTaskLinkService {
     public void recordMissedTask(Task task, String userId) {
         LocalDate date = taskDate(task);
         if (date == null) return;
-        boolean unlogged = linkedBooleanDefinitions(task, userId).values().stream()
-                .noneMatch(definition -> entryRepository
+        List<StatDefinition> unlogged = linkedBooleanDefinitions(task, userId).values().stream()
+                .filter(definition -> entryRepository
                         .findByStatDefinitionIdAndUserIdAndDate(definition.getId(), userId, date)
-                        .isPresent());
-        if (unlogged) synchronizeTaskDeletion(List.of(task), userId);
+                        .isEmpty())
+                .toList();
+        if (unlogged.isEmpty()) return;
+
+        User user = userRepository.findUserById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
+        unlogged.forEach(definition -> {
+            entryRepository.save(StatEntry.builder()
+                    .id(java.util.UUID.randomUUID().toString())
+                    .statDefinition(definition)
+                    .date(date)
+                    .user(user)
+                    .value(0.0)
+                    .status(StatEntryStatus.RECORDED)
+                    .build());
+            log.info("Missed task recorded as No: userId={} statDefinitionId={} date={}",
+                    userId, definition.getId(), date);
+        });
     }
 
     @Transactional

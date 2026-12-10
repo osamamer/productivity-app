@@ -53,6 +53,7 @@ import {
 } from '../services/utils/taskPagePreferences';
 import { subscribeToAppRefresh } from '../services/utils/appRefresh';
 import { useTaskPagePlace } from '../hooks/useTaskPagePlace';
+import { readTaskPagePlace, saveTaskPagePlace } from '../services/utils/taskPagePlace';
 import { formatLocalDateTime } from '../services/utils/taskDate';
 import {
     deleteTasksForScope,
@@ -151,8 +152,11 @@ export function TaskPage() {
     const comingUpRef = useRef<HTMLDivElement>(null);
     const leftoversRef = useRef<HTMLDivElement>(null);
     const undatedRef = useRef<HTMLDivElement>(null);
-    const [upcomingTaskLimit, setUpcomingTaskLimit] = useState(TASK_PAGE_BATCH_SIZE);
-    const [leftoverTaskLimit, setLeftoverTaskLimit] = useState(TASK_PAGE_BATCH_SIZE);
+    const [upcomingTaskLimit, setUpcomingTaskLimit] = useState(() => readTaskPagePlace().upcomingLimit ?? TASK_PAGE_BATCH_SIZE);
+    const [leftoverTaskLimit, setLeftoverTaskLimit] = useState(() => readTaskPagePlace().leftoverLimit ?? TASK_PAGE_BATCH_SIZE);
+    useEffect(() => {
+        saveTaskPagePlace({ upcomingLimit: upcomingTaskLimit, leftoverLimit: leftoverTaskLimit });
+    }, [upcomingTaskLimit, leftoverTaskLimit]);
     const pageRef = useRef<HTMLDivElement>(null);
     const [hasMoreUpcomingTasks, setHasMoreUpcomingTasks] = useState(taskPageHasMoreFutureTasks);
     const [hasMoreLeftoverTasks, setHasMoreLeftoverTasks] = useState(taskPageHasMorePastTasks);
@@ -202,9 +206,12 @@ export function TaskPage() {
 
     useEffect(() => {
         if (initializedTaskLoadVersionRef.current === taskLoadVersion) return;
+        // The first run is a visit, which keeps the remembered limits.
+        if (initializedTaskLoadVersionRef.current !== null) {
+            setUpcomingTaskLimit(TASK_PAGE_BATCH_SIZE);
+            setLeftoverTaskLimit(TASK_PAGE_BATCH_SIZE);
+        }
         initializedTaskLoadVersionRef.current = taskLoadVersion;
-        setUpcomingTaskLimit(TASK_PAGE_BATCH_SIZE);
-        setLeftoverTaskLimit(TASK_PAGE_BATCH_SIZE);
         setHasMoreUpcomingTasks(taskPageHasMoreFutureTasks);
         setHasMoreLeftoverTasks(taskPageHasMorePastTasks);
     }, [taskLoadVersion, taskPageHasMoreFutureTasks, taskPageHasMorePastTasks]);

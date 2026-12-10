@@ -1,5 +1,7 @@
 package org.osama.task.recurrence;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.extern.slf4j.Slf4j;
 import org.osama.stat.StatTaskLinkService;
 import org.osama.task.Task;
@@ -33,13 +35,16 @@ public class LeftoverDailyTaskCleanup {
     private final TaskService taskService;
     private final StatTaskLinkService statTaskLinkService;
     private final TransactionTemplate transaction;
+    private final EntityManager entityManager;
 
     public LeftoverDailyTaskCleanup(UserRepository userRepository,
                                     TaskSeriesRepository seriesRepository,
                                     TaskRepository taskRepository,
                                     TaskService taskService,
                                     StatTaskLinkService statTaskLinkService,
-                                    PlatformTransactionManager transactionManager) {
+                                    PlatformTransactionManager transactionManager,
+                                    EntityManager entityManager) {
+        this.entityManager = entityManager;
         this.userRepository = userRepository;
         this.seriesRepository = seriesRepository;
         this.taskRepository = taskRepository;
@@ -76,11 +81,19 @@ public class LeftoverDailyTaskCleanup {
                     LocalDate today = LocalDateTime.now(ZoneId.of(series.getTimeZone()))
                             .minusHours(user.getHomeDayEndHour())
                             .toLocalDate();
-                    leftovers(series, user.getId(), today).forEach(task -> {
+                    // Two cleanups of one series take turns, and each sees what the other removed.
+                    seriesRepository.lockBySeriesIdAndUserId(series.getSeriesId(), user.getId());
+                    leftovers(series, user.getId(), today).stream().filter(this::stillUnfinished).forEach(task -> {
                         statTaskLinkService.recordMissedTask(task, user.getId());
                         taskService.deleteTaskOccurrence(task.getTaskId(), user.getId(), false);
                     });
                 });
+    }
+
+    /** Locks the row, so a task ticked just now is kept. */
+    private boolean stillUnfinished(Task task) {
+        entityManager.refresh(task, LockModeType.PESSIMISTIC_WRITE);
+        return !task.isCompleted();
     }
 
     private List<Task> leftovers(TaskSeries series, String userId, LocalDate today) {

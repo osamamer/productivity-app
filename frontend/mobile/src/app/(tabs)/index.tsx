@@ -353,7 +353,8 @@ export default function TodayScreen() {
   const resource = useAsyncData<TodayData>(async () => ({ day: await api.day.today() }), `day:${localDate()}`);
   const eventsResource = useAsyncData<CalendarEvent[]>(() => api.events.all(), 'events');
   const calendarsResource = useAsyncData<Calendar[]>(() => api.calendars.all(), 'calendars');
-  const snapshotResource = useAsyncData<TodaySnapshot>(loadTodaySnapshot);
+  // Keyed, so coming back shows the last state at once instead of holding Home for it.
+  const snapshotResource = useAsyncData<TodaySnapshot>(loadTodaySnapshot, `mental-state:snapshot:${localDate()}`, true);
   const { reload: reloadSnapshot, revalidate: revalidateSnapshot } = snapshotResource;
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const {

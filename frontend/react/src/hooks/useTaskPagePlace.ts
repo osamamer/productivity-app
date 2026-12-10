@@ -1,4 +1,4 @@
-import { RefObject, useEffect, useLayoutEffect, useState } from 'react';
+import { RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { readTaskPagePlace, saveTaskPagePlace } from '../services/utils/taskPagePlace';
 
 function scrollParent(element: HTMLElement | null): HTMLElement | null {
@@ -29,8 +29,12 @@ export function useTaskPagePlace({ root, ready, taskId, restoreTask }: {
         setRestored(true);
     }, [ready, restoreTask, restored, root]);
 
+    // A remembered task that is not on screen must not be forgotten just by visiting.
+    const highlighted = useRef(false);
     useEffect(() => {
-        if (restored) saveTaskPagePlace({ taskId });
+        if (!restored || (!taskId && !highlighted.current)) return;
+        highlighted.current = true;
+        saveTaskPagePlace({ taskId });
     }, [restored, taskId]);
 
     useLayoutEffect(() => {
