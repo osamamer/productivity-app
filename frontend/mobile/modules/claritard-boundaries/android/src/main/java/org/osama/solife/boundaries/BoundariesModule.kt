@@ -18,6 +18,7 @@ import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.ByteArrayOutputStream
+import org.json.JSONArray
 
 private const val MIN_PASSWORD_LENGTH = 8
 private const val ICON_SIZE_PX = 96
@@ -110,14 +111,38 @@ class BoundariesModule : Module() {
         /** Today's usage per app as JSON: {pkg: {usedMs, opens, sessionUsedMs, sessionActive}}. */
         AsyncFunction("getUsageToday") { UsageTracker.todayJson(context) }
 
+        // ---- Step aside (banks that distrust any enabled accessibility service) ----
+
+        /** JSON array of package names Boundaries steps aside for; see StepAsideController. */
+        AsyncFunction("getStepAsidePackages") {
+            val arr = JSONArray()
+            BoundariesPrefs.getStepAsidePackages(context).sorted().forEach(arr::put)
+            arr.toString()
+        }
+
+        /** Replaces the step-aside list. Loosening checks happen in the UI, like setRules. */
+        AsyncFunction("setStepAsidePackages") { json: String ->
+            val arr = JSONArray(json)
+            val packages = (0 until arr.length()).map { arr.getString(it) }
+            BoundariesPrefs.setStepAsidePackages(context, packages)
+            true
+        }
+
         // ---- Enforcement state ----
 
         AsyncFunction("getEnforcementState") {
+            // Opening this screen while stepped aside re-checks the focus, so a stuck state
+            // (missed alarm, Shizuku restart) heals itself instead of needing user action.
+            if (BoundariesPrefs.getStepAsideState(context) != BoundariesPrefs.STEP_ASIDE_NONE) {
+                StepAsideController.poll(context)
+            }
             val until = BoundariesPrefs.getPausedUntil(context)
             mapOf(
                 "active" to BoundariesPrefs.isEnforcementActive(context),
                 "indefinitelyDisabled" to BoundariesPrefs.isIndefinitelyDisabled(context),
                 "pausedUntil" to if (until > System.currentTimeMillis()) until.toDouble() else 0.0,
+                "steppedAside" to BoundariesPrefs.isSteppedAside(context),
+                "steppedAsidePkg" to BoundariesPrefs.getStepAsidePkg(context),
             )
         }
 

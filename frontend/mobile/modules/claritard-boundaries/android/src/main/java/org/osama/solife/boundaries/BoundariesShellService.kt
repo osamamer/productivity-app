@@ -67,6 +67,44 @@ class BoundariesShellService : IBoundariesShellService.Stub() {
         }
     }
 
+    /**
+     * The step-aside mirror of [enableAccessibilityService]: removes only our component from
+     * `enabled_accessibility_services`, leaving every other service (TalkBack and the like) and
+     * the `accessibility_enabled` master switch untouched.
+     */
+    override fun disableAccessibilityService(flattenedComponent: String): Boolean {
+        return try {
+            val current = runForOutput("settings", "get", "secure", "enabled_accessibility_services")
+                .takeUnless { it.isEmpty() || it == "null" } ?: ""
+            val kept = current.split(':').filter { it.isNotBlank() && !it.equals(flattenedComponent, ignoreCase = true) }
+            val updated = if (kept.isEmpty()) "null" else kept.joinToString(":")
+            Runtime.getRuntime()
+                .exec(arrayOf("settings", "put", "secure", "enabled_accessibility_services", updated))
+                .waitFor()
+            runForOutput("settings", "get", "secure", "enabled_accessibility_services")
+                .split(':')
+                .none { it.equals(flattenedComponent, ignoreCase = true) }
+        } catch (e: Exception) {
+            Log.w("BoundariesShell", "Could not disable accessibility service", e)
+            false
+        }
+    }
+
+    /** Package of the focused window; "" when unknown. See [FocusedPackageParser]. */
+    override fun getFocusedPackage(): String {
+        return try {
+            val windowLine = runForOutput("sh", "-c", "dumpsys window | grep mCurrentFocus")
+            FocusedPackageParser.parseWindow(windowLine)
+                ?: FocusedPackageParser.parseActivity(
+                    runForOutput("sh", "-c", "dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity'"),
+                )
+                ?: ""
+        } catch (e: Exception) {
+            Log.w("BoundariesShell", "Could not read the focused package", e)
+            ""
+        }
+    }
+
     private fun runForOutput(vararg cmd: String): String {
         val process = Runtime.getRuntime().exec(cmd)
         val out = process.inputStream.bufferedReader().readText().trim()

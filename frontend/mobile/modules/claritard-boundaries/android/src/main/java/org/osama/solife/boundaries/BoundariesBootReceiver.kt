@@ -15,6 +15,7 @@ class BoundariesBootReceiver : BroadcastReceiver() {
         if (pausedUntil > System.currentTimeMillis()) {
             BoundaryResumeAlarm.scheduleResume(context, pausedUntil)
         }
+        StepAsideController.onBoot(context)
         SessionExpiryScheduler.scheduleNext(
             context,
             UsageTracker.nextTimedSessionExpiry(context, System.currentTimeMillis(), BoundariesPrefs.getRules(context)),
