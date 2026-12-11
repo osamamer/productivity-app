@@ -14,7 +14,7 @@ import { Screen } from '@/components/ui/Screen';
 import { SilentPressable } from '@/components/ui/SilentPressable';
 import { useAppPopup } from '@/providers/PopupProvider';
 import { useAppTheme } from '@/providers/ThemeProvider';
-import { rememberInstalledApps } from '@/lib/boundaryAppsCache';
+import { installedApp, rememberInstalledApps } from '@/lib/boundaryAppsCache';
 import type { AppRule, AppUsage } from '@/lib/boundaryRules';
 import { boundaryStatusRows } from '@/lib/boundaryStatus';
 import { Boundaries, type EnforcementState, type InstalledApp } from '@/services/boundaries';
@@ -26,6 +26,7 @@ interface Status {
   enforcement: EnforcementState;
   rules: AppRule[];
   usage: Record<string, AppUsage>;
+  stepAsideCount: number;
   accessibility: boolean;
   deviceAdmin: boolean;
   shizukuRunning: boolean;
@@ -40,10 +41,11 @@ function formatCountdown(ms: number): string {
 
 async function loadStatus(): Promise<Status | null> {
   if (!Boundaries) return null;
-  const [enforcement, rules, usage, accessibility, deviceAdmin, shizukuRunning, shizukuGranted, mediaControl] = await Promise.all([
+  const [enforcement, rules, usage, stepAsideJson, accessibility, deviceAdmin, shizukuRunning, shizukuGranted, mediaControl] = await Promise.all([
     Boundaries.getEnforcementState(),
     Boundaries.getRules(),
     Boundaries.getUsageToday(),
+    Boundaries.getStepAsidePackages(),
     Boundaries.isAccessibilityServiceEnabled(),
     Boundaries.isDeviceAdminActive(),
     Boundaries.isShizukuRunning(),
@@ -54,6 +56,7 @@ async function loadStatus(): Promise<Status | null> {
     enforcement,
     rules: JSON.parse(rules) as AppRule[],
     usage: JSON.parse(usage) as Record<string, AppUsage>,
+    stepAsideCount: (JSON.parse(stepAsideJson) as string[]).length,
     accessibility, deviceAdmin, shizukuRunning, shizukuGranted, mediaControl,
   };
 }
@@ -112,13 +115,18 @@ export default function BoundariesHome() {
   }
 
   const enforcement = status?.enforcement;
+  const stepAsideLabel = enforcement?.steppedAsidePkg
+    ? (installedApp(enforcement.steppedAsidePkg)?.appName ?? enforcement.steppedAsidePkg)
+    : '';
   const statusLabel = !enforcement
     ? 'Checking…'
-    : enforcement.indefinitelyDisabled
-      ? 'Off until you turn them back on'
-      : enforcement.pausedUntil > now
-        ? `Paused — back on in ${formatCountdown(enforcement.pausedUntil - now)}`
-        : 'On';
+    : enforcement.steppedAside
+      ? `Paused while ${stepAsideLabel || 'a step-aside app'} is open`
+      : enforcement.indefinitelyDisabled
+        ? 'Off until you turn them back on'
+        : enforcement.pausedUntil > now
+          ? `Paused — back on in ${formatCountdown(enforcement.pausedUntil - now)}`
+          : 'On';
 
   const turnOn = async () => {
     await Boundaries?.enable();
@@ -194,6 +202,12 @@ export default function BoundariesHome() {
         onPress={() => router.push('/boundaries/apps')}
       />
       <SettingRow
+        icon="eye-off-outline"
+        title="Step aside for these apps"
+        subtitle={`Accessibility service turns off while they're open · ${status?.stepAsideCount ?? 0} apps`}
+        onPress={() => router.push('/boundaries/step-aside')}
+      />
+      <SettingRow
         icon="key-outline"
         title="Change passwords"
         subtitle={editable ? undefined : 'Unlock first'}
@@ -205,12 +219,14 @@ export default function BoundariesHome() {
         icon="accessibility-outline"
         title="Accessibility service"
         tone={status?.accessibility ? 'good' : 'attention'}
-        subtitle={status?.accessibility
-          ? 'On'
-          : status?.shizukuGranted
-            ? 'Off — if Settings says it is restricted, use Shizuku'
-            : 'Off — if Settings blocks it, allow Shizuku below to turn it on from here'}
-        trailing={status && !status.accessibility ? (
+        subtitle={enforcement?.steppedAside
+          ? `Off while ${stepAsideLabel || 'a step-aside app'} is open — back on automatically`
+          : status?.accessibility
+            ? 'On'
+            : status?.shizukuGranted
+              ? 'Off — if Settings says it is restricted, use Shizuku'
+              : 'Off — if Settings blocks it, allow Shizuku below to turn it on from here'}
+        trailing={status && !status.accessibility && !enforcement?.steppedAside ? (
           <View style={styles.buttons}>
             {status.shizukuGranted && (
               <AppButton compact label="Via Shizuku" loading={enablingViaShizuku} onPress={() => void enableViaShizuku()} />

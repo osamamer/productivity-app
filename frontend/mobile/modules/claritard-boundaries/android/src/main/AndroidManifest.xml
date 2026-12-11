@@ -61,6 +61,18 @@
             android:name="org.osama.solife.boundaries.SessionExpiryReceiver"
             android:exported="false" />
 
+        <!-- Re-checks the focus while the accessibility service is stepped aside (off), so
+             boundaries come back once the step-aside app is left. System broadcasts reach
+             non-exported receivers, so no one else can poke this. -->
+        <receiver
+            android:name="org.osama.solife.boundaries.StepAsideReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.USER_PRESENT" />
+            </intent-filter>
+        </receiver>
+
         <!-- Required by Shizuku: lets the separate Shizuku app deliver its privileged binder
              to this app once the user grants permission. -->
         <provider

@@ -85,6 +85,9 @@ class BoundariesAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val eventPkg = event.packageName?.toString()
+        // A step-aside app (a bank) is never blocked, and while it is in front the service
+        // turns itself off entirely - ignore its events from the first one on.
+        if (StepAsideController.shouldStepAsideFor(applicationContext, eventPkg)) return
         if (!BoundariesPrefs.isEnforcementActive(applicationContext)) {
             currentFg = null
             delayOverlay.forget()
@@ -121,6 +124,14 @@ class BoundariesAccessibilityService : AccessibilityService() {
         lastTickAt = now
         val ctx = applicationContext
         if (!BoundariesPrefs.isEnforcementActive(ctx)) {
+            currentFg = null
+            delayOverlay.forget()
+            BoundaryCountdownNotification.clear(ctx)
+            return
+        }
+        if (BoundariesPrefs.isSteppedAside(ctx)) {
+            // The step-aside disable was confirmed and the unbind is imminent; stop enforcing now
+            // so nothing is kicked or counted in the gap before the system unbinds the service.
             currentFg = null
             delayOverlay.forget()
             BoundaryCountdownNotification.clear(ctx)
@@ -187,6 +198,7 @@ class BoundariesAccessibilityService : AccessibilityService() {
         if (delayOverlay.pkg != null && delayOverlay.pkg != newFg) delayOverlay.hide()
         val pkg = newFg ?: return
         if (pkg == ctx.packageName) return
+        if (StepAsideController.shouldStepAsideFor(ctx, pkg)) return
         val rule = BoundariesPrefs.getRules(ctx)[pkg] ?: return
 
         val cancelledAt = recentCancels[pkg]
