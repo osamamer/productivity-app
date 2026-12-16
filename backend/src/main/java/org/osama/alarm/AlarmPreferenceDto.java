@@ -13,6 +13,8 @@ public record AlarmPreferenceDto(
         List<DayOfWeek> wakeDays,
         boolean bedtimeEnabled,
         List<DayOfWeek> bedtimeDays,
-        String timeZone
+        String timeZone,
+        AlarmOptions wakeOptions,
+        AlarmOptions bedtimeOptions
 ) {
 }

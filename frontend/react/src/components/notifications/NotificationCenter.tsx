@@ -1,3 +1,4 @@
+import { alarms } from '../../services/api/alarms';
 import { useDesktopAlarms } from '../alarms/useDesktopAlarms';
 import { Alert, Button, Snackbar } from '@mui/material';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -69,7 +70,11 @@ export function NotificationCenter() {
     useAppRefresh(() => void closeExpiredSystemNotifications());
 
     // In the desktop app a clicked notification opens its page here instead of via the service worker.
-    useEffect(() => desktopBridge?.onNotificationClick(targetUrl => navigate(targetUrl)), [navigate]);
+    useEffect(() => desktopBridge?.onNotificationClick((targetUrl, id) => {
+        if (id) void alarms('opened/' + encodeURIComponent(id), {}, 'POST')
+            .catch(error => console.warn('Failed to record reminder click', error));
+        navigate(targetUrl);
+    }), [navigate]);
 
     const deliver = useCallback(async (notification: ApplicationNotification) => {
         if (inFlight.current.has(notification.notificationId)) return;
@@ -83,7 +88,7 @@ export function NotificationCenter() {
                     const systemNotificationShown = await showSystemNotification(notification.title, {
                         body,
                         tag: `productivity-${notification.notificationId}`,
-                        data: { targetUrl: notification.targetUrl },
+                        data: { targetUrl: notification.targetUrl, notificationId: notification.notificationId },
                         expiresAt: notification.expiresAt,
                     });
                     if (systemNotificationShown) {
@@ -124,6 +129,7 @@ export function NotificationCenter() {
         if (openedPushAcknowledgement.current === notificationId) return;
         openedPushAcknowledgement.current = notificationId;
         try {
+            await alarms('opened/' + encodeURIComponent(notificationId), {}, 'POST');
             await notificationService.acknowledge(notificationId);
             const url = new URL(window.location.href);
             if (url.searchParams.get('_notificationId') === notificationId) {
@@ -200,6 +206,8 @@ export function NotificationCenter() {
         return current.slice(1);
     });
     const openFallback = () => {
+        if (currentFallback) void alarms('opened/' + encodeURIComponent(currentFallback.notificationId), {}, 'POST')
+            .catch(error => console.warn('Failed to record reminder click', error));
         if (currentFallback?.targetUrl) navigate(currentFallback.targetUrl);
         closeFallback();
     };

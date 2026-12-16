@@ -1,4 +1,4 @@
-import { useDeviceAlarms } from '@/services/deviceAlarms';
+import { refreshDeviceAlarms, useDeviceAlarms } from '@/services/deviceAlarms';
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
@@ -227,6 +227,10 @@ export function NotificationProvider({ children }: PropsWithChildren) {
     const openNotification = (response: Notifications.NotificationResponse) => {
       const data = response.notification.request.content.data as NotificationData | null | undefined;
       if (data?.notificationId) {
+        if (data.type === 'CALENDAR_EVENT' || data.type === 'TASK_REMINDER') {
+          void api.alarms.opened(data.notificationId).then(refreshDeviceAlarms)
+            .catch(cause => console.error('Could not cancel reminder escalation', cause));
+        }
         void acknowledgeNotification(data.notificationId).catch(cause => {
           console.error(`Could not acknowledge opened notification ${data.notificationId}:`, errorObject(cause));
         });

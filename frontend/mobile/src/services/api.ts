@@ -118,6 +118,7 @@ function taskPeriodPath(period: 'PAST' | 'FUTURE', limit?: number, offset = 0, c
 export const api = {
   alarms: {
     upcoming: () => apiRequest<{ alarms: unknown[] }>('/api/v1/alarms/upcoming?days=7'),
+    opened: (id: string) => json<void>(`/api/v1/alarms/opened/${encodeURIComponent(id)}`, 'POST'),
     dismiss: (key: string) => json<void>('/api/v1/alarms/handled', 'POST', { key, action: 'DISMISSED' }),
   },
   calendars: {

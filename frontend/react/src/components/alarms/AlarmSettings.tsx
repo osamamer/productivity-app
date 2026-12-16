@@ -1,30 +1,9 @@
+import { Options } from './Options';
+import { EveningAlarms, UpcomingAlarms } from './EveningAlarms';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel,
     MenuItem, Stack, TextField, Typography } from '@mui/material';
-import { alarms, AlarmPreferences, AlarmSetting, RingOptions } from '../../services/api/alarms';
-
-function Options({ value, change }: { value: RingOptions; change: (options: RingOptions) => void }) {
-    const fields = [
-        ['volume', 'Volume (%)', 0, 100], ['riseSeconds', 'Fade in (seconds)', 0, 300],
-        ['snoozeMinutes', 'Snooze (minutes)', 1, 60], ['maxSnoozes', 'Maximum snoozes', 0, 10],
-    ] as const;
-    return <>
-        <TextField select label="Sound" value={value.sound}
-            onChange={e => change({ ...value, sound: e.target.value as RingOptions['sound'] })}>
-            {['Chime', 'Beacon', 'Pulse', 'Dawn'].map(name =>
-                <MenuItem key={name} value={name.toUpperCase()}>{name}</MenuItem>)}
-        </TextField>
-        <Stack direction="row" useFlexGap flexWrap="wrap" gap={2}>
-            {fields.map(([key, label, min, max]) => <TextField key={key} required type="number" label={label}
-                sx={{ flex: '1 1 160px' }} slotProps={{ htmlInput: { min, max } }} value={value[key] ?? ''}
-                onChange={e => change({ ...value, [key]: e.target.value === '' ? null : Number(e.target.value) })} />)}
-        </Stack>
-        <FormControlLabel label="Vibrate on Android" control={<Checkbox checked={value.vibrate}
-            onChange={(_, vibrate) => change({ ...value, vibrate })} />} />
-        <FormControlLabel label="Type a phrase to dismiss" control={<Checkbox checked={value.challenge === 'PHRASE'}
-            onChange={(_, checked) => change({ ...value, challenge: checked ? 'PHRASE' : 'NONE' })} />} />
-    </>;
-}
+import { alarms, AlarmPreferences, AlarmSetting } from '../../services/api/alarms';
 
 interface Props { target?: string; repeating?: boolean; occurrenceKey?: string }
 
@@ -78,6 +57,9 @@ function Editor({ target, repeating, occurrenceKey, close }: Props & { close: ()
                     {error && <Alert severity="error">{error}</Alert>}
                     {!prefs && !error && <Typography>Loading settings…</Typography>}
                     {prefs && !target && <>
+                        <EveningAlarms prefs={prefs} change={setPrefs} />
+                        <UpcomingAlarms />
+                        <Typography variant="subtitle1">Default alarm options</Typography>
                         <Options value={prefs.defaults} change={defaults => setPrefs({ ...prefs, defaults })} />
                         <TextField label="Default escalation delay (minutes)" type="number" required
                             slotProps={{ htmlInput: { min: 1, max: 240 } }} value={prefs.escalateAfterMinutes || ''}

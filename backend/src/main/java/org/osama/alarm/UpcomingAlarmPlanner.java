@@ -206,7 +206,8 @@ public class UpcomingAlarmPlanner {
                             window.now(), window.until())
                     .forEach(ring -> alarms.add(new UpcomingAlarm("wake:" + ring.date(), ring.at(),
                             UpcomingAlarmSource.WAKE_UP, "Good morning", "Time to get up", "/",
-                            null, null, window.defaults())));
+                            null, null, preference.getWakeOptions() == null ? window.defaults()
+                                : preference.getWakeOptions().merge(window.defaults()))));
         }
         if (!preference.isBedtimeEnabled()) return;
         EveningPreference evening = eveningPreferences.findById(userId).filter(EveningPreference::isEnabled).orElse(null);
@@ -219,7 +220,8 @@ public class UpcomingAlarmPlanner {
                         .map(entry -> entry.getAnswer() != EveningAnswer.OUT).orElse(true))
                 .forEach(ring -> alarms.add(new UpcomingAlarm("bedtime:" + ring.date(), ring.at(),
                         UpcomingAlarmSource.BEDTIME, "Bedtime", "Time to wind down for the night", "/",
-                        null, null, window.defaults())));
+                        null, null, preference.getBedtimeOptions() == null ? window.defaults()
+                                : preference.getBedtimeOptions().merge(window.defaults()))));
     }
 
     private static ZoneId zone(String id) {

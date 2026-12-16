@@ -60,7 +60,14 @@ export async function apiFetch(input: RequestInfo | URL, init: RequestInit = {})
         if (keycloak.token) headers.set('Authorization', `Bearer ${keycloak.token}`);
         init = { ...init, headers };
     }
-    if (method !== 'GET') return fetch(input, init);
+    if (method !== 'GET') {
+        const response = await fetch(input, init);
+        if (response.ok && typeof window !== 'undefined' && window.claritardDesktop?.syncAlarms
+            && /\/api\/v1\/(tasks|events|calendar-events|evenings|task-series)([/?]|$)/.test(request?.url ?? String(input))) {
+            window.dispatchEvent(new Event('alarms-changed'));
+        }
+        return response;
+    }
 
     const callerSignal = init.signal ?? request?.signal;
     const controller = new AbortController();

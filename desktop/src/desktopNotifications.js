@@ -35,7 +35,7 @@ class DesktopNotifications {
         };
         notification.on('click', () => {
             forget();
-            this.onClick(targetUrl);
+            this.onClick(targetUrl, tag?.startsWith('productivity-') ? tag.slice('productivity-'.length) : undefined);
         });
         notification.on('close', forget);
         notification.on('failed', (_event, error) => {

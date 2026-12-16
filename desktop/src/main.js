@@ -61,10 +61,10 @@ const startHidden = process.argv.includes(HIDDEN_SWITCH);
 
 const notifications = new DesktopNotifications({
     icon: iconPath,
-    onClick: targetUrl => {
+    onClick: (targetUrl, notificationId) => {
         if (!appWindow) return;
         showMainWindow();
-        if (targetUrl) appWindow.content.webContents.send('desktop:notification-click', { targetUrl });
+        if (targetUrl) appWindow.content.webContents.send('desktop:notification-click', { targetUrl, notificationId });
     },
 });
 

@@ -15,7 +15,7 @@ if (bridge) {
         openModeChooser: () => ipcRenderer.send('desktop:open-mode-chooser'),
         showNotification: notification => ipcRenderer.invoke('desktop:show-notification', notification),
         onNotificationClick: callback => {
-            const listener = (_event, click) => callback(click.targetUrl);
+            const listener = (_event, click) => callback(click.targetUrl, click.notificationId);
             ipcRenderer.on('desktop:notification-click', listener);
             return () => ipcRenderer.removeListener('desktop:notification-click', listener);
         },

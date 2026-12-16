@@ -236,7 +236,7 @@ export interface DesktopBridge {
     // Resolves false when the desktop has no notification service.
     showNotification: (notification: DesktopNotification) => Promise<boolean>;
     // Returns a function that removes the listener.
-    onNotificationClick: (callback: (targetUrl: string) => void) => () => void;
+    onNotificationClick: (callback: (targetUrl: string, notificationId?: string) => void) => () => void;
     // Absent in desktop builds that predate app timeouts.
     timeouts?: DesktopTimeouts;
     // Absent in desktop builds that predate screen time.

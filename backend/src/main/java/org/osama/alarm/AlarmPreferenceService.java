@@ -62,6 +62,8 @@ public class AlarmPreferenceService {
         if (request.timeZone() != null && !request.timeZone().isBlank()) {
             preference.setTimeZone(zoneOrUtc(request.timeZone()).getId());
         }
+        preference.setWakeOptions(request.wakeOptions() == null ? null : request.wakeOptions().validated());
+        preference.setBedtimeOptions(request.bedtimeOptions() == null ? null : request.bedtimeOptions().validated());
         repository.save(preference);
         log.info("Alarm settings saved: userId={} wakeEnabled={} bedtimeEnabled={}",
                 userId, preference.isWakeEnabled(), preference.isBedtimeEnabled());
@@ -73,7 +75,7 @@ public class AlarmPreferenceService {
         return new AlarmPreferenceDto(preference.options(), preference.getEscalateAfterMinutes(),
                 preference.isWakeEnabled(), wake, List.copyOf(RecurrenceDays.decode(preference.getWakeDays())),
                 preference.isBedtimeEnabled(), List.copyOf(RecurrenceDays.decode(preference.getBedtimeDays())),
-                preference.getTimeZone());
+                preference.getTimeZone(), preference.getWakeOptions(), preference.getBedtimeOptions());
     }
 
     static ZoneId zoneOrUtc(String id) {

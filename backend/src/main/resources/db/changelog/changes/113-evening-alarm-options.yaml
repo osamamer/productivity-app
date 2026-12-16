@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - changeSet:
+      id: 113-evening-alarm-options
+      author: claritard
+      changes:
+        - addColumn:
+            tableName: alarm_preference
+            columns:
+              - column: { name: wake_options, type: varchar(1000) }
+              - column: { name: bedtime_options, type: varchar(1000) }

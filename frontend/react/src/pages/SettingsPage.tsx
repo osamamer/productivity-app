@@ -790,7 +790,6 @@ export function SettingsPage() {
                                     </Box>
                                 </Box>
 
-                                {/* Electron has no browser push service, so remote push cannot reach the desktop app. */}
                                 <AlarmSettings />
                                 {!isDesktopApp && <BrowserNotificationsSection />}
                                 <CheckupSettingsSection />

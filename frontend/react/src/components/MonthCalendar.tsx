@@ -1,3 +1,4 @@
+import { AlarmSettings } from './alarms/AlarmSettings';
 import { CompactPopover } from './CompactPopover';
 import {
     Alert, Box, Button, Checkbox, Chip, Collapse, DialogActions, DialogContent,
@@ -3145,6 +3146,9 @@ export function MonthCalendar({
                                             });
                                     }}
                                 />
+                                {selectedCalendarEvent.reminderMinutesBefore != null && (
+                                    <AlarmSettings target={`events/${selectedCalendarEvent.id}`} repeating />
+                                )}
                                 {importedReminderError?.eventId === selectedCalendarEvent.id && (
                                     <Alert severity="error">{importedReminderError.message}</Alert>
                                 )}

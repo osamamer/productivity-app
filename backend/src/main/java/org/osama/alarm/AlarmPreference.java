@@ -75,6 +75,14 @@ public class AlarmPreference {
     @Column(name = "time_zone", nullable = false, length = 64)
     private String timeZone = "UTC";
 
+    @jakarta.persistence.Convert(converter = AlarmOptionsConverter.class)
+    @Column(name = "wake_options", length = 1000)
+    private AlarmOptions wakeOptions;
+
+    @jakarta.persistence.Convert(converter = AlarmOptionsConverter.class)
+    @Column(name = "bedtime_options", length = 1000)
+    private AlarmOptions bedtimeOptions;
+
     public AlarmOptions options() {
         return new AlarmOptions(sound, volume, riseSeconds, vibrate, snoozeMinutes, maxSnoozes, challenge);
     }

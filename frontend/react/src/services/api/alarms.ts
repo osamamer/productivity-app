@@ -17,6 +17,8 @@ export interface AlarmPreferences {
     wakeEnabled: boolean;
     wakeTime: string;
     wakeDays: string[];
+    wakeOptions: RingOptions | null;
+    bedtimeOptions: RingOptions | null;
     bedtimeEnabled: boolean;
     bedtimeDays: string[];
     timeZone: string;
