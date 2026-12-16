@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { formatShortDate, formatWeekday, localDate } from '@/lib/date';
 import { useAppTheme } from '@/providers/ThemeProvider';
@@ -24,6 +24,7 @@ import {
   timeValueToDisplayScale,
 } from '@/lib/statValues';
 import { booleanStatColor } from '@/lib/statMorality';
+import { SkeletonBlock, SkeletonPulse } from '../ui/Skeleton';
 import { AppText } from '../ui/AppText';
 
 const RECENT_DAYS = 5;
@@ -1208,13 +1209,25 @@ export function StatHistoryPreview({ definition, todayEntry, dateRange, dateFrom
   const calendar = useMemo(() => calendarWeeks(dates), [dates]);
   const heatmapMonthLabels = useMemo(() => monthLabelsForWeeks(calendar), [calendar]);
 
+  if (loading && !completedRequestKey?.startsWith(definition.id + ':')) {
+    return (
+      <View style={styles.history}>
+        <View style={styles.compactHeader}>{header}</View>
+        <SkeletonPulse label="Loading chart" style={{ height: plotHeight, flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
+          {[40, 65, 45, 80, 55, 90, 70].map(height => (
+            <SkeletonBlock key={height} width="10%" height={plotHeight * height / 100} radius={4} style={{ flex: 1 }} />
+          ))}
+        </SkeletonPulse>
+      </View>
+    );
+  }
+
   if (definition.type === 'TIME') {
     return (
       <View style={styles.history}>
         <View style={styles.compactHeader}>
           {header && <View style={styles.headerSlot}>{header}</View>}
           {!detailMode && <RecentValueDots definition={definition} dates={recentDates} entriesByDate={entriesByDate} statusesByDate={statusesByDate} colors={colors} dark={dark} />}
-          {loading && <ActivityIndicator size="small" color={colors.accent} />}
         </View>
         <TimeOfDayHistory
           definition={definition}
@@ -1239,7 +1252,6 @@ export function StatHistoryPreview({ definition, todayEntry, dateRange, dateFrom
         <View style={styles.compactHeader}>
           {header && <View style={styles.headerSlot}>{header}</View>}
           {!detailMode && <RecentValueDots definition={definition} dates={recentDates} entriesByDate={entriesByDate} statusesByDate={statusesByDate} colors={colors} dark={dark} />}
-          {loading && <ActivityIndicator size="small" color={colors.accent} />}
         </View>
         <DurationLineHistory
           definition={definition}
@@ -1298,7 +1310,6 @@ export function StatHistoryPreview({ definition, todayEntry, dateRange, dateFrom
       <View style={styles.history}>
         <View style={styles.compactHeader}>
           {header && <View style={styles.headerSlot}>{header}</View>}
-          {loading && <ActivityIndicator size="small" color={colors.accent} />}
         </View>
         {isHeatmapGrid ? (
           <View style={styles.heatmapCalendar} onLayout={event => setPlotWidth(event.nativeEvent.layout.width)}>
@@ -1437,7 +1448,6 @@ export function StatHistoryPreview({ definition, todayEntry, dateRange, dateFrom
         <View style={styles.compactHeader}>
           {header && <View style={styles.headerSlot}>{header}</View>}
           {!detailMode && <RecentValueDots definition={definition} dates={recentDates} entriesByDate={entriesByDate} statusesByDate={statusesByDate} colors={colors} dark={dark} />}
-          {loading && <ActivityIndicator size="small" color={colors.accent} />}
         </View>
         <NumericWeekBars
           definition={definition}
@@ -1461,7 +1471,6 @@ export function StatHistoryPreview({ definition, todayEntry, dateRange, dateFrom
       <View style={styles.compactHeader}>
         {header && <View style={styles.headerSlot}>{header}</View>}
         {!detailMode && <RecentValueDots definition={definition} dates={recentDates} entriesByDate={entriesByDate} statusesByDate={statusesByDate} colors={colors} dark={dark} />}
-        {loading && <ActivityIndicator size="small" color={colors.accent} />}
       </View>
 
       <View style={[styles.chart, !hasHistory && styles.chartEmpty, { height: plotHeight }]}>
