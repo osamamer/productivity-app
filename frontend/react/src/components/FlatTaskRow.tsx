@@ -1,3 +1,4 @@
+import { AlarmSettings } from './alarms/AlarmSettings';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
     alpha,
@@ -1840,6 +1841,7 @@ export const FlatTaskRow = React.memo(function FlatTaskRow({
                                 disabled={!canEditSchedule}
                                 onSave={handleWhenSave}
                             />
+                            {canEditSchedule && whenValue.reminderMinutesBefore != null && <AlarmSettings target={`tasks/${task.taskId}`} repeating={Boolean(taskSeriesRef.current?.active)} />}
                             {recurrenceError && (
                                 <Typography variant="caption" color="error" sx={{ display: 'block', mt: 1, textAlign: 'left' }}>
                                     {recurrenceError}

@@ -1,0 +1,29 @@
+databaseChangeLog:
+  - changeSet:
+      id: 112-alarms
+      author: claritard
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE alarm_preference (
+                user_id varchar(255) PRIMARY KEY REFERENCES app_user(id),
+                sound varchar(20) NOT NULL, volume integer NOT NULL, rise_seconds integer NOT NULL,
+                vibrate boolean NOT NULL, snooze_minutes integer NOT NULL, max_snoozes integer NOT NULL,
+                challenge varchar(20) NOT NULL, escalate_after_minutes integer NOT NULL,
+                wake_enabled boolean NOT NULL, wake_time time NOT NULL, wake_days varchar(80),
+                bedtime_enabled boolean NOT NULL, bedtime_days varchar(80), time_zone varchar(64) NOT NULL,
+                soft_deleted boolean NOT NULL DEFAULT false
+              );
+              CREATE TABLE alarm_handled (
+                handled_id varchar(255) PRIMARY KEY, user_id varchar(255) NOT NULL REFERENCES app_user(id),
+                alarm_key varchar(200) NOT NULL, action varchar(20) NOT NULL, handled_at timestamptz NOT NULL,
+                soft_deleted boolean NOT NULL DEFAULT false
+              );
+              CREATE UNIQUE INDEX IF NOT EXISTS idx_app_alarm_handled_key ON alarm_handled(user_id, alarm_key) WHERE NOT soft_deleted;
+              CREATE TABLE reminder_alarm_setting (
+                setting_id varchar(255) PRIMARY KEY, user_id varchar(255) NOT NULL REFERENCES app_user(id),
+                target_type varchar(20) NOT NULL, target_id varchar(255) NOT NULL, occurrence_key varchar(120) NOT NULL,
+                kind varchar(20) NOT NULL, escalate_after_minutes integer, options varchar(1000),
+                soft_deleted boolean NOT NULL DEFAULT false
+              );
+              CREATE UNIQUE INDEX IF NOT EXISTS idx_app_alarm_target ON reminder_alarm_setting(user_id, target_type, target_id, occurrence_key) WHERE NOT soft_deleted;

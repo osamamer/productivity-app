@@ -33,6 +33,7 @@ timestamp=$(date -u +%Y%m%dT%H%M%SZ)
 full_backup="${backup_dir}/${POSTGRES_DB}-before-keycloak-split-${timestamp}.dump"
 keycloak_dump="${backup_dir}/keycloak-tables-${timestamp}.dump"
 app_tables=(
+  alarm_preference alarm_handled reminder_alarm_setting
   app_user
   app_calendar
   calendar_source

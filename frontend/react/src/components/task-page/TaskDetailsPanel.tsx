@@ -1,3 +1,4 @@
+import { AlarmSettings } from '../alarms/AlarmSettings';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
     Box,
@@ -1283,6 +1284,7 @@ export const TaskDetailsPanel = React.memo(function TaskDetailsPanel({
                                 showRepeatSubtasks={visibleSubtaskState.items.length > 0}
                                 onSave={handleWhenSave}
                             />
+                            {whenValue.reminderMinutesBefore != null && <AlarmSettings target={`tasks/${task.taskId}`} repeating={Boolean(taskSeriesRef.current?.active)} />}
                             {recurrenceError && (
                                 <Typography variant="caption" color="error" sx={{ display: 'block', mt: 1 }}>
                                     {recurrenceError}

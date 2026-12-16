@@ -1,3 +1,4 @@
+import { AlarmSettings } from '../components/alarms/AlarmSettings';
 import { CompactPopover } from '../components/CompactPopover';
 import {
     ChangeEvent,
@@ -790,6 +791,7 @@ export function SettingsPage() {
                                 </Box>
 
                                 {/* Electron has no browser push service, so remote push cannot reach the desktop app. */}
+                                <AlarmSettings />
                                 {!isDesktopApp && <BrowserNotificationsSection />}
                                 <CheckupSettingsSection />
                                 <EveningSection />

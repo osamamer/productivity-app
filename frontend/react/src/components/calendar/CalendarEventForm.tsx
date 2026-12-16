@@ -1,3 +1,4 @@
+import { AlarmSettings } from '../alarms/AlarmSettings';
 import { CompactPopover } from '../CompactPopover';
 import {
     Alert, Box, Button, Checkbox, Chip, DialogActions, InputBase, ListItemIcon,
@@ -508,6 +509,7 @@ export function CalendarEventForm({
                     if (autoSaveOnBlur) window.setTimeout(() => void submit(), 0);
                 }}
             />
+            {event && reminderMinutes !== null && <AlarmSettings target={`events/${event.id}`} repeating={isRepeatingOccurrence} occurrenceKey={occurrenceKey} />}
             {asksReminderScope && (
                 <ScopeChoice label="Apply the new reminder to" value={reminderScope} onChange={setReminderScope} />
             )}

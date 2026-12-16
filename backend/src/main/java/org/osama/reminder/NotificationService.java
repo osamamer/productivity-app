@@ -3,6 +3,8 @@ package org.osama.reminder;
 import lombok.extern.slf4j.Slf4j;
 import org.osama.event.CalendarEvent;
 import org.osama.event.RepeatingEventReminderPlanner;
+import org.osama.alarm.AlarmSettingService;
+import org.osama.alarm.AlarmKind;
 import org.osama.event.RecurrenceFrequency;
 import org.osama.exceptions.ResourceNotFoundException;
 import org.osama.mentalstate.MentalStateCheckInRepository;
@@ -54,13 +56,17 @@ public class NotificationService {
     private final ExpoPushNotificationService expoPushNotificationService;
     private final WebPushNotificationService webPushNotificationService;
 
+    private final AlarmSettingService alarms;
+
     @Autowired
     public NotificationService(ReminderRepository reminderRepository,
                                RepeatingEventReminderPlanner eventReminderPlanner,
                                MentalStateCheckInRepository checkInRepository,
                                SimpMessagingTemplate messagingTemplate,
                                ExpoPushNotificationService expoPushNotificationService,
-                               WebPushNotificationService webPushNotificationService) {
+                               WebPushNotificationService webPushNotificationService,
+                               AlarmSettingService alarms) {
+        this.alarms = alarms;
         this.reminderRepository = reminderRepository;
         this.eventReminderPlanner = eventReminderPlanner;
         this.checkInRepository = checkInRepository;
@@ -75,7 +81,7 @@ public class NotificationService {
                                SimpMessagingTemplate messagingTemplate,
                                ExpoPushNotificationService expoPushNotificationService) {
         this(reminderRepository, eventReminderPlanner, checkInRepository,
-                messagingTemplate, expoPushNotificationService, null);
+                messagingTemplate, expoPushNotificationService, null, null);
     }
 
     @Scheduled(fixedDelayString = "${app.notifications.dispatch-delay-ms:5000}")
@@ -131,6 +137,13 @@ public class NotificationService {
                         reminder.getUserId(), reminder.getReminderId(), reminder.getNotificationType());
                 continue;
             }
+            if (isAlarm(reminder)) {
+                if (!scheduleNextRecurringEventReminder(reminder, deliveryTime)) {
+                    reminder.setAcknowledgedAt(deliveryTime);
+                    reminder.setDispatchedAt(deliveryTime);
+                }
+                continue;
+            }
             String keycloakId = reminder.getUser().getKeycloakId();
             if (keycloakId != null && !keycloakId.isBlank()) {
                 messagingTemplate.convertAndSendToUser(
@@ -165,8 +178,21 @@ public class NotificationService {
                 .filter(reminder -> !shouldSkipCalendarEventReminder(reminder, now))
                 .filter(reminder -> !shouldSkipCheckup(reminder, now))
                 .filter(reminder -> !shouldSkipEveningMessage(reminder, now))
+                .filter(reminder -> !isAlarm(reminder))
                 .map(NotificationMessage::from)
                 .toList();
+    }
+
+    private boolean isAlarm(Reminder reminder) {
+        if (alarms == null) return false;
+        if (reminder.getNotificationType() == NotificationType.TASK_REMINDER && reminder.getTask() != null) {
+            var setting = alarms.effectiveForTasks(List.of(reminder.getTask()), reminder.getUserId()).get(reminder.getTaskId());
+            return setting != null && setting.kind() == AlarmKind.ALARM;
+        }
+        if (reminder.getNotificationType() != NotificationType.CALENDAR_EVENT || reminder.getEvent() == null) return false;
+        String key = reminder.getEventOccurrenceStart() == null ? null
+                : eventReminderPlanner.occurrenceKey(reminder.getEvent(), reminder.getEventOccurrenceStart());
+        return alarms.forEvent(reminder.getEventId(), key, reminder.getUserId()).kind() == AlarmKind.ALARM;
     }
 
     @Transactional

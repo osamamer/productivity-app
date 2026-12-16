@@ -33,6 +33,14 @@ public interface ReminderRepository extends JpaRepository<Reminder, String> {
     int softDeleteByTaskIdAndNotificationType(@Param("taskId") String taskId,
                                               @Param("notificationType") NotificationType notificationType,
                                               @Param("userId") String userId);
+    /** Delivered and pending reminders alike, for planning alarms around them. */
+    List<Reminder> findAllByUserIdAndNotificationTypeAndDateTimeBetween(
+            String userId, NotificationType notificationType, Instant from, Instant to);
+
+    /** Also finds a reminder already replaced by the next date of its series, which is soft-deleted. */
+    @Query(value = "select * from reminder where reminder_id = :reminderId and user_id = :userId", nativeQuery = true)
+    Optional<Reminder> findIncludingReplaced(@Param("reminderId") String reminderId, @Param("userId") String userId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Reminder> findByReminderIdAndUserId(String reminderId, String userId);
 

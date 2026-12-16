@@ -10,7 +10,7 @@ import java.time.ZonedDateTime;
  * 05:00 belong to the evening of the day before. Must stay in step with the web app's
  * {@code components/evening/eveningClock.ts}.
  */
-final class EveningSchedule {
+public final class EveningSchedule {
     static final int NIGHT_ENDS_HOUR = 5;
     static final int CHECK_MINUTES_BEFORE_START = 30;
     static final int LANDING_MINUTES_BEFORE_BEDTIME = 45;
@@ -19,7 +19,7 @@ final class EveningSchedule {
     private EveningSchedule() {
     }
 
-    static LocalDate eveningDate(ZonedDateTime now) {
+    public static LocalDate eveningDate(ZonedDateTime now) {
         LocalDate date = now.toLocalDate();
         return now.getHour() < NIGHT_ENDS_HOUR ? date.minusDays(1) : date;
     }
@@ -38,6 +38,11 @@ final class EveningSchedule {
         ZonedDateTime landing = at(date, preference.getBedtime(), zone).minusMinutes(LANDING_MINUTES_BEFORE_BEDTIME);
         ZonedDateTime start = at(date, preference.getStartsAt(), zone);
         return landing.isBefore(start) ? start : landing;
+    }
+
+    /** When the bedtime of the evening of `date` comes; after midnight it is on the next calendar day. */
+    public static ZonedDateTime bedtimeAt(LocalTime bedtime, LocalDate date, ZoneId zone) {
+        return at(date, bedtime, zone);
     }
 
     static boolean isProtected(EveningPreference preference, ZonedDateTime now) {

@@ -177,6 +177,12 @@ public class CalendarEventReminderService {
         preferences.softDeleteBySourceId(sourceId);
     }
 
+    /** Every event of the imported series `event` belongs to, itself included. */
+    public List<CalendarEvent> importedSeriesMembers(CalendarEvent event, String userId) {
+        if (event.getSourceId() == null) return List.of(event);
+        return resolveSeries(event, userId).events();
+    }
+
     public Integer minutesBefore(String eventId) {
         return reminders.findByEventId(eventId).map(Reminder::getMinutesBefore).orElse(null);
     }
