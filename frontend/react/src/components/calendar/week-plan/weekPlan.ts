@@ -26,6 +26,8 @@ export interface BusyBlock {
     title: string;
     start: Date;
     end: Date;
+    /** The calendar item the block was drawn from, for opening or moving it. */
+    item?: CalendarItem;
 }
 
 export const PLAN_DAY_START_HOUR = 6;
@@ -207,7 +209,35 @@ export interface CalendarItem {
     start?: unknown;
     end?: unknown;
     allDay?: boolean;
-    extendedProps?: { eventType?: string };
+    /** False for items that cannot be changed here, such as imported events. */
+    editable?: boolean;
+    extendedProps?: {
+        eventType?: string;
+        calendarEventId?: string;
+        calendarEventOccurrenceKey?: string;
+        plannedKind?: string | null;
+    };
+}
+
+/** Own timed calendar events (chunks and planned focus included) can be dragged and stretched. */
+export function isMovableEvent(item: CalendarItem | undefined): item is CalendarItem {
+    return Boolean(item && !item.allDay && item.editable !== false && item.extendedProps?.eventType === 'calendarEvent'
+        && item.extendedProps.calendarEventId && item.extendedProps.calendarEventOccurrenceKey);
+}
+
+/**
+ * The span drawn by pressing on free time at slot `from` and letting go at slot `to` (minutes into
+ * the grid, either order), snapped to whole slots; a press without a drag gives `clickMinutes`.
+ */
+export function sketchedSpan(from: number, to: number, dragged: boolean, gridMinutes: number,
+                             clickMinutes = DEFAULT_PLAN_DURATION): { minutes: number; duration: number } {
+    if (!dragged) {
+        const minutes = Math.min(from, gridMinutes - clickMinutes);
+        return { minutes: Math.max(0, minutes), duration: Math.min(clickMinutes, gridMinutes) };
+    }
+    const low = Math.min(from, to);
+    const high = Math.min(gridMinutes, Math.max(from, to) + PLAN_SLOT_MINUTES);
+    return { minutes: low, duration: Math.max(PLAN_SLOT_MINUTES, high - low) };
 }
 
 function toDate(value: unknown): Date | null {
@@ -226,7 +256,7 @@ export function busyBlocks(items: CalendarItem[], weekStart: Date, skipIds: Set<
         const start = toDate(item.start);
         if (!start || start < weekStart || start >= weekEnd) return [];
         const end = toDate(item.end) ?? addMinutes(start, POINT_TASK_MINUTES);
-        return [{ id: item.id ?? planKey(start), title: item.title ?? '', start, end: end > start ? end : addMinutes(start, POINT_TASK_MINUTES) }];
+        return [{ id: item.id ?? planKey(start), title: item.title ?? '', start, end: end > start ? end : addMinutes(start, POINT_TASK_MINUTES), item }];
     });
 }
 

@@ -3,7 +3,7 @@ import { makeTask } from '../../../test/fakeBackend';
 import type { StatDefinition } from '../../../types/Stats';
 import {
     allDayEvents, busyBlocks, changedItemsByStat, countChanges, editablePlan, fillFreeTime, fixedPlan,
-    layoutLanes, overlapping, plannableStats, statColor,
+    isMovableEvent, layoutLanes, overlapping, plannableStats, sketchedSpan, statColor,
 } from './weekPlan';
 
 const weekStart = new Date('2026-12-06T00:00:00');
@@ -127,5 +127,34 @@ describe('week plan', () => {
         expect(placed.map(item => [item.block.id, item.lane, item.lanes])).toEqual([
             ['a', 0, 2], ['b', 1, 2], ['c', 0, 1],
         ]);
+    });
+});
+
+describe('isMovableEvent', () => {
+    const event = { id: 'e1:2026-12-08', start: '2026-12-08T09:00:00', extendedProps: { eventType: 'calendarEvent', calendarEventId: 'e1', calendarEventOccurrenceKey: '2026-12-08' } };
+
+    it('lets own timed events, chunks and planned focus be dragged', () => {
+        expect(isMovableEvent(event)).toBe(true);
+        expect(isMovableEvent({ ...event, extendedProps: { ...event.extendedProps, plannedKind: 'focus' } })).toBe(true);
+    });
+
+    it('leaves imported events, all-day events and tasks in place', () => {
+        expect(isMovableEvent({ ...event, editable: false })).toBe(false);
+        expect(isMovableEvent({ ...event, allDay: true })).toBe(false);
+        expect(isMovableEvent({ id: 't1', start: '2026-12-08T09:00:00', extendedProps: { eventType: 'task' } })).toBe(false);
+        expect(isMovableEvent(undefined)).toBe(false);
+    });
+});
+
+describe('sketchedSpan', () => {
+    it('gives a click an hour, kept inside the grid', () => {
+        expect(sketchedSpan(120, 120, false, 1080)).toEqual({ minutes: 120, duration: 60 });
+        expect(sketchedSpan(1065, 1065, false, 1080)).toEqual({ minutes: 1020, duration: 60 });
+    });
+
+    it('covers every slot dragged over, upwards or downwards', () => {
+        expect(sketchedSpan(120, 165, true, 1080)).toEqual({ minutes: 120, duration: 60 });
+        expect(sketchedSpan(165, 120, true, 1080)).toEqual({ minutes: 120, duration: 60 });
+        expect(sketchedSpan(1050, 1065, true, 1080)).toEqual({ minutes: 1050, duration: 30 });
     });
 });

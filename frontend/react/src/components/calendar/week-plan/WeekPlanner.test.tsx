@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { makeTask } from '../../../test/fakeBackend';
 import type { StatDefinition } from '../../../types/Stats';
 import { PLAN_SLOT_HEIGHT, WeekPlanner } from './WeekPlanner';
-import { PLAN_DAY_START_HOUR, PLAN_SLOT_MINUTES } from './weekPlan';
+import { PLAN_DAY_START_HOUR, PLAN_SLOT_MINUTES, type CalendarItem } from './weekPlan';
+import { DAY_TEMPLATE_DRAG_TYPE } from '../DayTemplatePanel';
 
 const weekStart = new Date('2026-12-06T00:00:00');
 const SLOTS_PER_HOUR = 60 / PLAN_SLOT_MINUTES;
@@ -144,5 +145,122 @@ describe('WeekPlanner', () => {
 
         expect(await screen.findByText('Network down')).toBeInTheDocument();
         expect(onClose).not.toHaveBeenCalled();
+    });
+
+    describe('the calendar\'s own events', () => {
+        const review: CalendarItem = {
+            id: 'review:2026-12-08', title: 'Review', start: new Date('2026-12-08T14:00:00'), end: new Date('2026-12-08T15:00:00'),
+            extendedProps: { eventType: 'calendarEvent', calendarEventId: 'review', calendarEventOccurrenceKey: '2026-12-08' },
+        };
+        const imported: CalendarItem = {
+            id: 'school:2026-12-09', title: 'School run', start: new Date('2026-12-09T15:00:00'), end: new Date('2026-12-09T15:30:00'),
+            editable: false, extendedProps: { eventType: 'calendarEvent', calendarEventId: 'school', calendarEventOccurrenceKey: '2026-12-09' },
+        };
+
+        function renderWithEvents() {
+            const handlers = {
+                onOpenItem: vi.fn(),
+                onMoveItem: vi.fn().mockResolvedValue(undefined),
+                onCreateEvent: vi.fn(),
+                onApplyTemplate: vi.fn(),
+            };
+            render(
+                <WeekPlanner
+                    weekStart={weekStart}
+                    items={[review, imported]}
+                    tasks={[]}
+                    statDefinitions={stats}
+                    onClose={vi.fn()}
+                    onSave={vi.fn()}
+                    {...handlers}
+                />,
+            );
+            return handlers;
+        }
+
+        it('opens an event for editing when it is clicked', () => {
+            const { onOpenItem, onMoveItem } = renderWithEvents();
+
+            const block = screen.getByRole('button', { name: 'Review at Tue 2:00 PM' });
+            dispatchPointer(block, 'pointerdown', { button: 0, clientX: 100, clientY: yAt(14) });
+            dispatchPointer(window, 'pointerup', { clientX: 100, clientY: yAt(14) });
+
+            expect(onOpenItem).toHaveBeenCalledWith(review, { top: yAt(14), left: 100 });
+            expect(onMoveItem).not.toHaveBeenCalled();
+        });
+
+        it('moves an event to another day and time by dragging it', () => {
+            const { onMoveItem, onOpenItem } = renderWithEvents();
+
+            const block = screen.getByRole('button', { name: 'Review at Tue 2:00 PM' });
+            dispatchPointer(block, 'pointerdown', { button: 0, clientX: 100, clientY: yAt(14) });
+            dispatchPointer(screen.getByTestId('plan-day-2026-12-10'), 'pointermove', { clientX: 300, clientY: yAt(16, 30) });
+            dispatchPointer(window, 'pointerup');
+
+            expect(onMoveItem).toHaveBeenCalledWith(review, {
+                start: new Date('2026-12-10T16:30:00'),
+                end: new Date('2026-12-10T17:30:00'),
+            });
+            expect(onOpenItem).not.toHaveBeenCalled();
+            expect(screen.getByRole('button', { name: 'Review at Thu 4:30 PM' })).toBeInTheDocument();
+        });
+
+        it('changes an event\'s length by dragging its bottom edge', () => {
+            const { onMoveItem } = renderWithEvents();
+
+            dispatchPointer(screen.getByTestId('resize-review:2026-12-08'), 'pointerdown', { button: 0, clientX: 100, clientY: yAt(15) });
+            dispatchPointer(screen.getByTestId('plan-day-2026-12-08'), 'pointermove', { clientX: 100, clientY: yAt(16, 15) });
+            dispatchPointer(window, 'pointerup');
+
+            expect(onMoveItem).toHaveBeenCalledWith(review, {
+                start: new Date('2026-12-08T14:00:00'),
+                end: new Date('2026-12-08T16:30:00'),
+            });
+        });
+
+        it('opens an imported event on click but does not let it be dragged', () => {
+            const { onOpenItem } = renderWithEvents();
+
+            const block = screen.getByRole('button', { name: 'School run at Wed 3:00 PM' });
+            expect(screen.queryByTestId('resize-school:2026-12-09')).not.toBeInTheDocument();
+            fireEvent.click(block, { clientX: 50, clientY: 60 });
+
+            expect(onOpenItem).toHaveBeenCalledWith(imported, { top: 60, left: 50 });
+        });
+
+        it('adds an event by clicking or dragging on free time in Events mode', async () => {
+            const user = userEvent.setup();
+            const { onCreateEvent } = renderWithEvents();
+            await user.click(screen.getByRole('button', { name: 'Events' }));
+            const wednesday = screen.getByTestId('plan-day-2026-12-09');
+
+            dispatchPointer(wednesday, 'pointerdown', { button: 0, clientY: yAt(9) });
+            dispatchPointer(window, 'pointerup', { clientX: 10, clientY: yAt(9) });
+            expect(onCreateEvent).toHaveBeenLastCalledWith(
+                { start: new Date('2026-12-09T09:00:00'), end: new Date('2026-12-09T10:00:00') },
+                { top: yAt(9), left: 10 },
+            );
+
+            dispatchPointer(wednesday, 'pointerdown', { button: 0, clientY: yAt(11) });
+            dispatchPointer(wednesday, 'pointermove', { clientY: yAt(12, 15) });
+            expect(screen.getByTestId('plan-preview')).toHaveTextContent('New event');
+            dispatchPointer(window, 'pointerup', { clientX: 10, clientY: yAt(12, 15) });
+            expect(onCreateEvent).toHaveBeenLastCalledWith(
+                { start: new Date('2026-12-09T11:00:00'), end: new Date('2026-12-09T12:30:00') },
+                { top: yAt(12, 15), left: 10 },
+            );
+            expect(screen.queryByText(/unsaved change/)).not.toBeInTheDocument();
+        });
+
+        it('applies a day template dropped onto a day', () => {
+            const { onApplyTemplate } = renderWithEvents();
+            const friday = screen.getByTestId('plan-day-2026-12-11');
+            const dataTransfer = { types: [DAY_TEMPLATE_DRAG_TYPE], getData: () => 'workday', dropEffect: 'none' };
+
+            fireEvent.dragOver(friday, { dataTransfer });
+            fireEvent.drop(friday, { dataTransfer });
+
+            expect(onApplyTemplate).toHaveBeenCalledWith('workday', '2026-12-11');
+        });
     });
 });

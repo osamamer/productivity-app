@@ -33,7 +33,7 @@ import { TaskGroup } from "../types/TaskGroup.ts";
 import { StatDefinition, StatEntry } from "../types/Stats.ts";
 import { DateStatCheckIn } from "./stats/DateStatCheckIn.tsx";
 import { statService } from "../services/api/statService.ts";
-import { addDays, addMonths, differenceInCalendarDays, format, isAfter, startOfDay, startOfMonth, startOfWeek, subDays } from "date-fns";
+import { addDays, addMonths, differenceInCalendarDays, format, isAfter, isSameDay as isSameDayDate, startOfDay, startOfMonth, startOfWeek, subDays } from "date-fns";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
 import { DateTimePicker } from "@mui/x-date-pickers/DateTimePicker";
@@ -74,6 +74,10 @@ import type { ChangeScope } from './task/when/whenModel';
 import { TaskReminderPicker } from "./task/TaskReminderPicker";
 import { useEventSizeRemeasure } from './calendar/useEventSizeRemeasure';
 import { WeekPlanner } from './calendar/week-plan/WeekPlanner';
+import { weekDays, type CalendarItem } from './calendar/week-plan/weekPlan';
+import { isRepeatingEvent, planEventMove, type MoveScope, type TimeSpan } from './calendar/eventMove';
+import { MoveScopeDialog } from './calendar/MoveScopeDialog';
+import { applyTemplateToDates, templateAppliedMessage } from './calendar/templateApplication';
 import { CalendarHeader, type CalendarTimeframe } from './calendar/CalendarHeader';
 import { CalendarTaskForm } from './calendar/CalendarTaskForm';
 import { defaultTaskRecurrence, TaskRecurrenceDraft } from "../types/TaskRecurrence";
@@ -103,8 +107,6 @@ import {
 import { expandDayReveal } from './calendar/monthCalendarMotion';
 import {
     PRIORITY_OPTIONS,
-    calendarEventInputWithMove,
-    calendarEventMoveInput,
     calendarEventTextColor,
     calendarEventTimeLabel,
     importedEventReminderStart,
@@ -226,6 +228,9 @@ export function MonthCalendar({
     const [initialDisplayPreferences] = useState(readCalendarDisplayPreferences);
     const [editingDate, setEditingDate] = useState<string | null>(null);
     const [editingDialogOpen, setEditingDialogOpen] = useState(false);
+    // Times of a span drawn out in the week planner, so a new event starts there.
+    const [creationSpan, setCreationSpan] = useState<{ start: string; end: string } | null>(null);
+    const [moveScopeRequest, setMoveScopeRequest] = useState<{ title: string; resolve: (scope: MoveScope | null) => void } | null>(null);
     const [calendarPopupAnchorPosition, setCalendarPopupAnchorPosition] = useState<{ top: number; left: number } | null>(null);
     const [taskCreationError, setTaskCreationError] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState<CreateTab>('event');
@@ -300,7 +305,7 @@ export function MonthCalendar({
     const [applyingTemplateId, setApplyingTemplateId] = useState<string | null>(null);
     const [templateFeedback, setTemplateFeedback] = useState<{
         id: number;
-        application: DayTemplateApplication | null;
+        applications: DayTemplateApplication[];
         message: string;
         undoing: boolean;
         severity: 'success' | 'error';
@@ -978,6 +983,7 @@ export function MonthCalendar({
             return;
         }
         setEditingDate(arg.dateStr);
+        setCreationSpan(null);
         setCalendarPopupAnchorPosition({ top: arg.jsEvent.clientY, left: arg.jsEvent.clientX });
         setActiveTab('event');
         setCreationName('');
@@ -1066,62 +1072,114 @@ export function MonthCalendar({
         await onCreateDayTemplate(request);
     }, [onCreateDayTemplate, onUpdateDayTemplate, templateEditTarget]);
 
-    const handleTemplateDrop = useCallback(async (templateId: string, date: string) => {
-        if (applyingTemplateRef.current !== null) return;
+    const applyTemplateToDays = useCallback(async (templateId: string, dates: string[]) => {
+        if (applyingTemplateRef.current !== null || dates.length === 0) return;
 
         applyingTemplateRef.current = templateId;
         setApplyingTemplateId(templateId);
         setTemplateActionError(null);
         try {
-            const application = await onApplyDayTemplateRef.current(templateId, date);
+            const { applied, failedDates } = await applyTemplateToDates(onApplyDayTemplateRef.current, templateId, dates);
+            const appliedDates = new Set(applied.map(application => application.date));
             setDayCalendarEntries(current => [
-                ...current.filter(entry => entry.date !== application.date),
-                {
+                ...current.filter(entry => !appliedDates.has(entry.date)),
+                ...applied.map(application => ({
                     date: application.date,
                     appliedTemplateId: application.templateId,
                     appliedTemplateName: application.templateName,
-                },
+                })),
             ]);
+            if (failedDates.length > 0) {
+                setTemplateActionError(applied.length === 0
+                    ? 'Unable to apply that template. Please try again.'
+                    : `Could not apply it to ${failedDates.map(date => format(new Date(`${date}T12:00:00`), 'EEE d')).join(', ')}.`);
+            }
             templateFeedbackIdRef.current += 1;
-            setTemplateFeedback({
+            setTemplateFeedback(applied.length > 0 ? {
                 id: templateFeedbackIdRef.current,
-                application,
-                message: `Applied “${application.templateName}” to ${format(new Date(`${application.date}T12:00:00`), 'MMM d')}`,
+                applications: applied,
+                message: templateAppliedMessage(applied[0].templateName, [...appliedDates]),
                 undoing: false,
                 severity: 'success',
+            } : {
+                id: templateFeedbackIdRef.current,
+                applications: [],
+                message: 'Unable to apply that template. Please try again.',
+                undoing: false,
+                severity: 'error',
             });
-        } catch (error) {
-            console.error('Failed to apply day template:', error);
-            setTemplateActionError('Unable to apply that template. Please try again.');
         } finally {
             applyingTemplateRef.current = null;
             setApplyingTemplateId(null);
         }
     }, []);
 
+    const handleTemplateDrop = useCallback(
+        (templateId: string, date: string) => applyTemplateToDays(templateId, [date]),
+        [applyTemplateToDays],
+    );
+
     const undoTemplateApplication = useCallback(async () => {
         const feedback = templateFeedback;
-        if (!feedback?.application || feedback.undoing) return;
+        if (!feedback?.applications.length || feedback.undoing) return;
 
         setTemplateFeedback(previous => previous
             ? { ...previous, message: 'Undoing template application…', undoing: true }
             : previous);
+        const undone = new Set<string>();
         try {
-            await onUndoDayTemplate(feedback.application);
-            setDayCalendarEntries(current => current.filter(entry => entry.date !== feedback.application?.date));
+            for (const application of feedback.applications) {
+                await onUndoDayTemplate(application);
+                undone.add(application.date);
+            }
+            setDayCalendarEntries(current => current.filter(entry => !undone.has(entry.date)));
             setTemplateFeedback(null);
         } catch (error) {
             console.error('Failed to undo day template application:', error);
+            setDayCalendarEntries(current => current.filter(entry => !undone.has(entry.date)));
             templateFeedbackIdRef.current += 1;
             setTemplateFeedback({
                 id: templateFeedbackIdRef.current,
-                application: null,
+                applications: [],
                 message: 'Could not undo that template application.',
                 undoing: false,
                 severity: 'error',
             });
         }
     }, [onUndoDayTemplate, templateFeedback]);
+
+    const askMoveScope = useCallback((title: string) => new Promise<MoveScope | null>(resolve => {
+        setMoveScopeRequest({ title, resolve });
+    }), []);
+    const chooseMoveScope = useCallback((scope: MoveScope | null) => {
+        setMoveScopeRequest(current => {
+            current?.resolve(scope);
+            return null;
+        });
+    }, []);
+
+    /**
+     * Moves or stretches one shown date of an own event, asking first whether a repeating event's
+     * change is for that date or all of them. Resolves false when nothing changed, so a drag can revert.
+     */
+    const moveCalendarEvent = useCallback(async (
+        eventId: string, occurrenceKey: string, occurrence: TimeSpan, target: TimeSpan,
+    ): Promise<boolean> => {
+        const calendarEvent = events.find(event => event.id === eventId);
+        if (!calendarEvent || calendarEvent.sourceId) return false;
+        const scope = isRepeatingEvent(calendarEvent) ? await askMoveScope(calendarEvent.title) : 'occurrence';
+        if (!scope) return false;
+        const plan = planEventMove(calendarEvent, occurrence, target, scope);
+        if (!plan) return false;
+        try {
+            if (plan.kind === 'event') await onUpdateEvent(calendarEvent.id, plan.input);
+            else await onMoveEventOccurrence(calendarEvent.id, occurrenceKey, plan.move);
+            return true;
+        } catch (error) {
+            console.error('Failed to move calendar event:', error);
+            return false;
+        }
+    }, [askMoveScope, events, onMoveEventOccurrence, onUpdateEvent]);
 
     const moveExpandedCalendarItemToDate = useCallback(async (eventApi: EventApi, targetDate: Date) => {
         const eventType = eventApi.extendedProps.eventType;
@@ -1159,25 +1217,10 @@ export function MonthCalendar({
         const daysToMove = differenceInCalendarDays(targetDate, eventApi.start);
         if (daysToMove === 0) return false;
 
-        const move = calendarEventMoveInput(
-            calendarEvent.allDay,
-            addDays(eventApi.start, daysToMove),
-            addDays(eventApi.end, daysToMove),
-        );
-        if (!move) return false;
-
-        try {
-            if (calendarEvent.recurrenceFrequency === 'NONE') {
-                await onUpdateEvent(calendarEvent.id, calendarEventInputWithMove(calendarEvent, move));
-            } else {
-                await onMoveEventOccurrence(calendarEvent.id, occurrenceKey, move);
-            }
-            return true;
-        } catch (error) {
-            console.error('Failed to move calendar event:', error);
-            return false;
-        }
-    }, [events, onMoveEventOccurrence, onUpdateEvent, onUpdateTask, tasks]);
+        return moveCalendarEvent(calendarEvent.id, occurrenceKey,
+            { start: eventApi.start, end: eventApi.end },
+            { start: addDays(eventApi.start, daysToMove), end: addDays(eventApi.end, daysToMove) });
+    }, [events, moveCalendarEvent, onUpdateTask, tasks]);
     moveExpandedCalendarItemToDateRef.current = moveExpandedCalendarItemToDate;
 
     const handleExpandedCalendarDrop = useCallback((arg: DropArg) => {
@@ -1485,20 +1528,16 @@ export function MonthCalendar({
             return;
         }
 
-        const move = calendarEventMoveInput(calendarEvent.allDay, arg.event.start, arg.event.end);
-        if (!move) {
+        if (!arg.oldEvent.end || !arg.event.end) {
             arg.revert();
             return;
         }
-
-        const save = calendarEvent.recurrenceFrequency === 'NONE'
-            ? onUpdateEvent(calendarEvent.id, calendarEventInputWithMove(calendarEvent, move))
-            : onMoveEventOccurrence(calendarEvent.id, occurrenceKey, move);
-        void save.catch(error => {
-            console.error('Failed to move calendar event:', error);
-            arg.revert();
+        const occurrence = { start: arg.oldEvent.start, end: arg.oldEvent.end };
+        const target = { start: arg.event.start, end: arg.event.end };
+        void moveCalendarEvent(calendarEvent.id, occurrenceKey, occurrence, target).then(moved => {
+            if (!moved) arg.revert();
         });
-    }, [events, onMoveEventOccurrence, onUpdateEvent, onUpdateTask, tasks]);
+    }, [events, moveCalendarEvent, onUpdateTask, tasks]);
 
     const handleDatesSet = useCallback((arg: DatesSetArg) => {
         const nextIsWeekView = arg.view.type === 'dayGridWeek';
@@ -1542,6 +1581,38 @@ export function MonthCalendar({
         closeWeekPlanner();
         Promise.resolve(onRefreshTasks?.()).catch(error => console.error('Failed to refresh tasks after planning:', error));
     }, [closeWeekPlanner, onRefreshTasks]);
+
+    const openPlannerItem = useCallback((item: CalendarItem, anchor: { top: number; left: number }) => {
+        const props = item.extendedProps;
+        if (props?.eventType === 'calendarEvent') {
+            if (props.calendarEventId && props.calendarEventOccurrenceKey) {
+                openCalendarEventEditor(props.calendarEventId, props.calendarEventOccurrenceKey, anchor);
+            }
+            return;
+        }
+        const task = props?.eventType === 'task' ? tasks.find(candidate => candidate.taskId === item.id) : undefined;
+        if (task) openTaskEditor(task, anchor);
+    }, [openCalendarEventEditor, openTaskEditor, tasks]);
+    const movePlannerItem = useCallback(async (item: CalendarItem, target: TimeSpan) => {
+        const props = item.extendedProps;
+        if (!props?.calendarEventId || !props.calendarEventOccurrenceKey) return;
+        const start = new Date(item.start as string | Date);
+        const end = item.end ? new Date(item.end as string | Date) : start;
+        await moveCalendarEvent(props.calendarEventId, props.calendarEventOccurrenceKey, { start, end }, target);
+    }, [moveCalendarEvent]);
+    const startEventAt = useCallback((span: TimeSpan, anchor: { top: number; left: number }) => {
+        const endsAtMidnight = !isSameDayDate(span.start, span.end);
+        setEditingDate(format(span.start, 'yyyy-MM-dd'));
+        setCreationSpan({ start: format(span.start, 'HH:mm'), end: endsAtMidnight ? '23:59' : format(span.end, 'HH:mm') });
+        setCalendarPopupAnchorPosition(anchor);
+        setActiveTab('event');
+        setCreationName('');
+        setEditingDialogOpen(true);
+    }, []);
+    const shownWeekDays = useMemo(
+        () => (isWeekView ? weekDays(calendarRange.start).map(day => format(day, 'yyyy-MM-dd')) : undefined),
+        [calendarRange.start, isWeekView],
+    );
 
     const handleSelectTimeframe = useCallback((view: CalendarTimeframe) => {
         if (view === 'day') {
@@ -2323,6 +2394,22 @@ export function MonthCalendar({
                     <ListItemIcon><ViewDayIcon fontSize="small" /></ListItemIcon>
                     View day
                 </MenuItem>
+                {dayTemplates.length > 0 && <Divider />}
+                {dayTemplates.map(template => (
+                    <MenuItem
+                        key={template.id}
+                        disabled={applyingTemplateId !== null}
+                        onClick={() => {
+                            if (!dayContextMenu) return;
+                            const { date } = dayContextMenu;
+                            setDayContextMenu(null);
+                            void applyTemplateToDays(template.id, [date]);
+                        }}
+                    >
+                        <ListItemIcon><ViewDayIcon fontSize="small" /></ListItemIcon>
+                        Apply “{template.name}”
+                    </MenuItem>
+                ))}
             </Menu>
 
             <Menu
@@ -2720,6 +2807,10 @@ export function MonthCalendar({
                                 onClose={closeWeekPlanner}
                                 onSave={saveWeekPlan}
                                 onChangeWeek={changePlanningWeek}
+                                onOpenItem={openPlannerItem}
+                                onMoveItem={movePlannerItem}
+                                onCreateEvent={startEventAt}
+                                onApplyTemplate={(templateId, date) => void handleTemplateDrop(templateId, date)}
                             />
                         )}
                         <Box sx={{ display: planningWeek ? 'none' : 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
@@ -2825,7 +2916,10 @@ export function MonthCalendar({
                 <DialogContent dividers sx={{ p: 0 }}>
                     {activeTab === 'event' && editingDate && (
                         <CalendarEventForm
+                            key={`${editingDate}:${creationSpan?.start ?? ''}`}
                             initialDate={editingDate}
+                            initialStartTime={creationSpan?.start}
+                            initialEndTime={creationSpan?.end}
                             initialTitle={creationName}
                             onTitleChange={setCreationName}
                             calendars={calendars}
@@ -2949,7 +3043,16 @@ export function MonthCalendar({
                     setTemplatePreviewAnchor(null);
                     setTemplatePreview(null);
                 }}
+                applyDays={shownWeekDays}
+                applying={applyingTemplateId !== null}
+                onApplyToDays={(template, dates) => {
+                    setTemplatePreviewAnchor(null);
+                    setTemplatePreview(null);
+                    void applyTemplateToDays(template.id, dates);
+                }}
             />
+
+            <MoveScopeDialog title={moveScopeRequest?.title ?? null} onChoose={chooseMoveScope} />
 
             <CompactPopover
                 open={selectedEventDialogOpen}
@@ -3518,7 +3621,7 @@ export function MonthCalendar({
             <Snackbar
                 key={templateFeedback?.id}
                 open={templateFeedback !== null}
-                autoHideDuration={templateFeedback?.application ? 7000 : 4500}
+                autoHideDuration={templateFeedback?.applications.length ? 7000 : 4500}
                 onClose={(_, reason) => {
                     if (reason !== 'clickaway' && !templateFeedback?.undoing) setTemplateFeedback(null);
                 }}
@@ -3533,7 +3636,7 @@ export function MonthCalendar({
                         severity={templateFeedback.severity}
                         variant="outlined"
                         icon={<InfoOutlinedIcon fontSize="small" />}
-                        action={templateFeedback.application ? (
+                        action={templateFeedback.applications.length > 0 ? (
                             <Button
                                 size="small"
                                 color="inherit"

@@ -25,6 +25,9 @@ import { useActivities } from '../../hooks/useActivities';
 
 type Props = {
     initialDate: string;
+    /** HH:mm a new event starts and ends at, such as a span drawn out on the week planner. */
+    initialStartTime?: string;
+    initialEndTime?: string;
     initialTitle?: string;
     onTitleChange?: (title: string) => void;
     event?: CalendarEvent | null;
@@ -101,6 +104,8 @@ function addDay(date: string): string {
 
 export function CalendarEventForm({
     initialDate,
+    initialStartTime,
+    initialEndTime,
     initialTitle = '',
     onTitleChange,
     event,
@@ -147,8 +152,8 @@ export function CalendarEventForm({
     const [allDay, setAllDay] = useState(event?.allDay ?? false);
     const [startDate, setStartDate] = useState(event?.startDate ?? localDatePart(event?.startTime, initialDate));
     const [endDate, setEndDate] = useState(event?.endDate ?? localDatePart(event?.endTime, initialDate));
-    const [startTime, setStartTime] = useState(localTimePart(event?.startTime, rememberedTimes.startTime ?? '17:00'));
-    const [endTime, setEndTime] = useState(localTimePart(event?.endTime, rememberedTimes.endTime ?? '18:00'));
+    const [startTime, setStartTime] = useState(localTimePart(event?.startTime, initialStartTime ?? rememberedTimes.startTime ?? '17:00'));
+    const [endTime, setEndTime] = useState(localTimePart(event?.endTime, initialEndTime ?? rememberedTimes.endTime ?? '18:00'));
     const [status, setStatus] = useState<CalendarEventStatus>(occurrenceStatus ?? event?.status ?? 'CONFIRMED');
     const [repeat, setRepeat] = useState<RepeatRule>(() => repeatRuleFromFields(event));
     const recurrenceFields = fieldsFromRepeatRule(repeat);

@@ -1,7 +1,7 @@
 import { CompactPopover } from '../CompactPopover';
 import { useEffect, useRef, useState } from 'react';
 import {
-    Alert, Box, Button, DialogActions,
+    Alert, Box, Button, Chip, DialogActions,
     DialogContent, DialogTitle, Divider, Fade,
     List, ListItem, ListItemIcon, ListItemText,
     Menu, MenuItem, Paper, Popover,
@@ -14,6 +14,7 @@ import EventNoteOutlinedIcon from '@mui/icons-material/EventNoteOutlined';
 import TaskAltOutlinedIcon from '@mui/icons-material/TaskAltOutlined';
 import ViewDayIcon from '@mui/icons-material/ViewDay';
 import { alpha, useTheme } from '@mui/material/styles';
+import { format, parseISO } from 'date-fns';
 import { DayTemplate } from '../../types/DayTemplate';
 
 export const DAY_TEMPLATE_DRAG_TYPE = 'application/x-claritard-day-template';
@@ -269,10 +270,17 @@ export function DayTemplatePreviewPopover({
     template,
     anchorEl,
     onClose,
+    applyDays,
+    applying = false,
+    onApplyToDays,
 }: {
     template: DayTemplate | null;
     anchorEl: HTMLElement | null;
     onClose: () => void;
+    /** Days (yyyy-MM-dd) the template can be applied to from here, such as the week on screen. */
+    applyDays?: string[];
+    applying?: boolean;
+    onApplyToDays?: (template: DayTemplate, dates: string[]) => void;
 }) {
     return (
         <Popover
@@ -341,9 +349,57 @@ export function DayTemplatePreviewPopover({
                             This template is empty.
                         </Typography>
                     )}
+
+                    {applyDays && applyDays.length > 0 && onApplyToDays && (
+                        <ApplyToDays
+                            key={`${template.id}:${applyDays.join()}`}
+                            days={applyDays}
+                            applying={applying}
+                            onApply={dates => onApplyToDays(template, dates)}
+                        />
+                    )}
                 </Stack>
             )}
         </Popover>
+    );
+}
+
+/** Day chips to apply a template to one or several days of the week on screen at once. */
+function ApplyToDays({ days, applying, onApply }: { days: string[]; applying: boolean; onApply: (dates: string[]) => void }) {
+    const [chosen, setChosen] = useState<string[]>([]);
+    const toggle = (day: string) => setChosen(current => current.includes(day)
+        ? current.filter(item => item !== day)
+        : [...current, day]);
+    const allChosen = chosen.length === days.length;
+    return (
+        <Box component="form" onSubmit={event => { event.preventDefault(); if (chosen.length) onApply(chosen); }}>
+            <Divider sx={{ mb: 1 }} />
+            <Stack direction="row" alignItems="center" justifyContent="space-between">
+                <Typography variant="caption" fontWeight={700} color="text.secondary">Apply to</Typography>
+                <Button size="small" onClick={() => setChosen(allChosen ? [] : days)} sx={{ minWidth: 0 }}>
+                    {allChosen ? 'None' : 'Every day'}
+                </Button>
+            </Stack>
+            <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap" role="group" aria-label="Days to apply the template to" sx={{ mt: 0.5 }}>
+                {days.map(day => {
+                    const selected = chosen.includes(day);
+                    return (
+                        <Chip
+                            key={day}
+                            size="small"
+                            label={format(parseISO(`${day}T12:00:00`), 'EEE d')}
+                            aria-pressed={selected}
+                            color={selected ? 'primary' : 'default'}
+                            variant={selected ? 'filled' : 'outlined'}
+                            onClick={() => toggle(day)}
+                        />
+                    );
+                })}
+            </Stack>
+            <Button type="submit" size="small" variant="contained" disabled={chosen.length === 0 || applying} sx={{ mt: 1 }} fullWidth>
+                {applying ? 'Applying…' : chosen.length > 1 ? `Apply to ${chosen.length} days` : 'Apply'}
+            </Button>
+        </Box>
     );
 }
 

@@ -1,7 +1,7 @@
-import { MouseEvent, PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DragEvent, MouseEvent, PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     Alert, Autocomplete, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText,
-    IconButton, MenuItem, Select, Stack, TextField, Tooltip, Typography,
+    IconButton, MenuItem, Select, Stack, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
@@ -20,8 +20,10 @@ import {
     BusyBlock, CalendarItem, DEFAULT_PLAN_DURATION, DURATION_CHOICES, DraftStat, FixedReason, FixedStat,
     MIN_PLAN_DURATION, PLAN_DAY_END_HOUR, PLAN_DAY_START_HOUR, PLAN_SLOT_MINUTES, PlannedItemPayload,
     allDayEvents, busyBlocks, changedItemsByStat, countChanges, editablePlan, fillFreeTime, fixedPlan,
-    formatDuration, layoutLanes, overlapping, planKey, plannableStats, plannedBlock, statColor, weekDays,
+    formatDuration, isMovableEvent, layoutLanes, overlapping, planKey, plannableStats, plannedBlock, sketchedSpan,
+    statColor, weekDays,
 } from './weekPlan';
+import { DAY_TEMPLATE_DRAG_TYPE } from '../DayTemplatePanel';
 
 /** Height of one 15-minute slot. */
 export const PLAN_SLOT_HEIGHT = 12;
@@ -42,7 +44,20 @@ interface Props {
     onSave: (weekStartDate: string, itemsByStat: Record<string, PlannedItemPayload[]>) => Promise<void>;
     /** Moves the planner to another week; only called once unsaved changes are dealt with. */
     onChangeWeek?: (weekStart: Date) => void;
+    /** Opens an event or task of the calendar for editing or deleting, as a click on it does elsewhere. */
+    onOpenItem?: (item: CalendarItem, anchor: Anchor) => void;
+    /** Saves an event dragged to another time or day, or stretched; resolves once settled either way. */
+    onMoveItem?: (item: CalendarItem, span: Span) => Promise<void>;
+    /** Starts a new event for a span clicked or dragged out on free time. */
+    onCreateEvent?: (span: Span, anchor: Anchor) => void;
+    /** Applies a day template dropped onto a day. */
+    onApplyTemplate?: (templateId: string, date: string) => void;
 }
+
+type Anchor = { top: number; left: number };
+type Span = { start: Date; end: Date };
+/** What a click on free time adds: a stat to the plan, or an event to the calendar. */
+type PlaceMode = 'stat' | 'event';
 
 type PlannerBlock = BusyBlock & (
     | { kind: 'busy' }
@@ -55,16 +70,30 @@ interface Slot {
     minutes: number;
 }
 
+type DragSource = { kind: 'stat'; item: DraftStat } | { kind: 'event'; item: CalendarItem };
+
 interface Drag {
     id: string;
     mode: 'move' | 'resize';
-    origin: DraftStat;
+    source: DragSource;
+    originStart: Date;
+    originDuration: number;
     startX: number;
     startY: number;
     /** Minutes between the block's start and the slot it was grabbed at. */
     grab: number;
     moved: boolean;
     target: { day: number; minutes: number; duration: number };
+}
+
+/** Free time being drawn out for a new event, in slots of one day. */
+interface Sketch {
+    day: number;
+    from: number;
+    to: number;
+    startX: number;
+    startY: number;
+    moved: boolean;
 }
 
 function minutesIntoGrid(date: Date): number {
@@ -86,6 +115,15 @@ function isTyping(target: EventTarget | null): boolean {
     return target instanceof HTMLElement && Boolean(target.closest('input, textarea, [contenteditable="true"], [role="listbox"]'));
 }
 
+/** Keys pressed in a popup opened over the planner, such as an event's editor, belong to that popup. */
+function inPopup(target: EventTarget | null): boolean {
+    return target instanceof HTMLElement && Boolean(target.closest('.MuiModal-root, .MuiPopover-root'));
+}
+
+function hasTemplate(event: { dataTransfer: DataTransfer | null }): boolean {
+    return Boolean(event.dataTransfer && Array.from(event.dataTransfer.types).includes(DAY_TEMPLATE_DRAG_TYPE));
+}
+
 const FIXED_HINT: Record<FixedReason, string> = {
     done: 'done',
     past: 'already past',
@@ -95,10 +133,16 @@ const FIXED_HINT: Record<FixedReason, string> = {
 /**
  * The calendar's week as a planning board. The week's events stay in view as grey busy time while
  * stats are placed on it: pick a stat and a duration, then click a free time. Planned stats can be
- * dragged to another time or day, stretched from their bottom edge, and removed with ×. Nothing is
- * saved until Save.
+ * dragged to another time or day, stretched from their bottom edge, and removed with ×; none of
+ * that is saved until Save. The calendar's own events can be handled here too, and those changes
+ * save at once like anywhere else in the calendar: click one to edit or delete it, drag it to
+ * another time or day or stretch it, switch to Events to add one by clicking or dragging on free
+ * time, and drop a day template onto a day.
  */
-export function WeekPlanner({ weekStart, items, tasks, statDefinitions, onClose, onSave, onChangeWeek }: Props) {
+export function WeekPlanner({
+    weekStart, items, tasks, statDefinitions, onClose, onSave, onChangeWeek,
+    onOpenItem, onMoveItem, onCreateEvent, onApplyTemplate,
+}: Props) {
     const theme = useTheme();
     const [openedAt] = useState(() => new Date());
     const [now, setNow] = useState(openedAt);
@@ -156,6 +200,12 @@ export function WeekPlanner({ weekStart, items, tasks, statDefinitions, onClose,
     const recentChips = recentIds.filter(id => id !== selectedStatId && statById.has(id)).slice(0, RECENT_LIMIT);
 
     const [duration, setDuration] = useState(DEFAULT_PLAN_DURATION);
+    const [placeMode, setPlaceMode] = useState<PlaceMode>(() => (stats.length === 0 && onCreateEvent ? 'event' : 'stat'));
+    const placingEvents = placeMode === 'event' && Boolean(onCreateEvent);
+    const [sketch, setSketch] = useState<Sketch | null>(null);
+    // Where events dropped here show until the calendar has saved them and sent them back.
+    const [pendingMoves, setPendingMoves] = useState<Record<string, Span>>({});
+    const [templateDropDay, setTemplateDropDay] = useState<number | null>(null);
     const [hover, setHover] = useState<Slot | null>(null);
     const [drag, setDrag] = useState<Drag | null>(null);
     const suppressClick = useRef(false);
@@ -183,7 +233,10 @@ export function WeekPlanner({ weekStart, items, tasks, statDefinitions, onClose,
                 || (task.taskSeriesId && statSeries.has(task.taskSeriesId)))
             .map(task => task.taskId));
     }, [tasks, stats, nameOf]);
-    const busy = useMemo(() => busyBlocks(items, weekStart, planTaskIds), [items, weekStart, planTaskIds]);
+    const busy = useMemo(() => busyBlocks(items, weekStart, planTaskIds).map(block => {
+        const pending = pendingMoves[block.id];
+        return pending ? { ...block, ...pending } : block;
+    }), [items, weekStart, planTaskIds, pendingMoves]);
     const allDay = useMemo(() => allDayEvents(items, weekStart), [items, weekStart]);
     const changes = countChanges(original, draft);
     const days = weekDays(weekStart);
@@ -194,7 +247,7 @@ export function WeekPlanner({ weekStart, items, tasks, statDefinitions, onClose,
     const titleOf = (statId: string) => nameOf.get(statId) ?? 'Stat';
     /** Everything already on the board except the block with `skipId`, for overlap warnings. */
     const takenBlocks = (skipId?: string): BusyBlock[] => [
-        ...busy,
+        ...busy.filter(block => block.id !== skipId),
         ...draft.filter(item => item.id !== skipId).map(item => plannedBlock(item, titleOf(item.statId))),
         ...fixed.map(item => plannedBlock(item, titleOf(item.statId))),
     ];
@@ -227,11 +280,12 @@ export function WeekPlanner({ weekStart, items, tasks, statDefinitions, onClose,
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-        if (confirm) return;
+        if (confirm || inPopup(event.target)) return;
         const typing = isTyping(event.target);
         const mod = event.ctrlKey || event.metaKey;
         if (event.key === 'Escape') {
             if (drag) setDrag(null);
+            else if (sketch) setSketch(null);
             else if (selectedBlockId) setSelectedBlockId(null);
             else if (!typing) requestClose();
             return;
@@ -262,18 +316,36 @@ export function WeekPlanner({ weekStart, items, tasks, statDefinitions, onClose,
         return () => window.removeEventListener('keydown', listener);
     }, []);
 
+    const moveEvent = (id: string, item: CalendarItem, span: Span) => {
+        if (!onMoveItem) return;
+        setPendingMoves(current => ({ ...current, [id]: span }));
+        void onMoveItem(item, span).finally(() => setPendingMoves(current => {
+            const rest = { ...current };
+            delete rest[id];
+            return rest;
+        }));
+    };
+
     // A drag ends wherever the pointer is let go, even outside the board.
     useEffect(() => {
         if (!drag) return;
-        const finish = () => {
+        const finish = (event: globalThis.MouseEvent) => {
             setDrag(null);
+            const { source } = drag;
             if (!drag.moved) {
-                if (drag.mode === 'move') setSelectedBlockId(drag.id);
+                // The click that follows lands on the block, which keeps it from the column.
+                suppressClick.current = false;
+                if (source.kind === 'event') onOpenItem?.(source.item, { top: event.clientY, left: event.clientX });
+                else if (drag.mode === 'move') setSelectedBlockId(drag.id);
                 return;
             }
             suppressClick.current = true;
             const start = startOf(drag.target.day, drag.target.minutes);
             if (start <= now) return;
+            if (source.kind === 'event') {
+                moveEvent(drag.id, source.item, { start, end: addMinutes(start, drag.target.duration) });
+                return;
+            }
             commit(current => current.map(item => item.id === drag.id
                 ? { ...item, at: planKey(start), duration: drag.target.duration }
                 : item));
@@ -283,8 +355,39 @@ export function WeekPlanner({ weekStart, items, tasks, statDefinitions, onClose,
         return () => window.removeEventListener('pointerup', finish);
     });
 
+    // Drawing out a new event ends wherever the pointer is let go too.
+    useEffect(() => {
+        if (!sketch) return;
+        const finish = (event: globalThis.MouseEvent) => {
+            setSketch(null);
+            suppressClick.current = true;
+            const span = sketchedSpan(sketch.from, sketch.to, sketch.moved, GRID_MINUTES);
+            const start = startOf(sketch.day, span.minutes);
+            if (start <= now) return;
+            onCreateEvent?.({ start, end: addMinutes(start, span.duration) }, { top: event.clientY, left: event.clientX });
+        };
+        window.addEventListener('pointerup', finish);
+        return () => window.removeEventListener('pointerup', finish);
+    });
+
+    const beginSketch = (day: number, event: ReactPointerEvent<HTMLElement>) => {
+        if (!placingEvents || event.button !== 0) return;
+        if (event.target instanceof Element && event.target.closest('[data-plan-block]')) return;
+        const minutes = slotMinutes(event);
+        if (startOf(day, minutes + PLAN_SLOT_MINUTES) <= now) return;
+        event.preventDefault();
+        setHover(null);
+        setSketch({ day, from: minutes, to: minutes, startX: event.clientX, startY: event.clientY, moved: false });
+    };
+
     const onColumnMove = (day: number, event: ReactPointerEvent<HTMLElement>) => {
         const minutes = slotMinutes(event);
+        if (sketch) {
+            if (day !== sketch.day) return;
+            const moved = sketch.moved || Math.abs(event.clientY - sketch.startY) > DRAG_THRESHOLD_PX;
+            if (moved !== sketch.moved || minutes !== sketch.to) setSketch({ ...sketch, moved, to: minutes });
+            return;
+        }
         if (!drag) {
             // Over a stat already placed, a click selects it rather than placing another.
             if (event.target instanceof Element && event.target.closest('[data-plan-block]')) {
@@ -298,10 +401,10 @@ export function WeekPlanner({ weekStart, items, tasks, statDefinitions, onClose,
             || Math.abs(event.clientY - drag.startY) > DRAG_THRESHOLD_PX;
         let target = drag.target;
         if (drag.mode === 'move') {
-            const start = Math.max(0, Math.min(GRID_MINUTES - drag.origin.duration, minutes - drag.grab));
-            target = { day, minutes: start, duration: drag.origin.duration };
+            const start = Math.max(0, Math.min(GRID_MINUTES - drag.originDuration, minutes - drag.grab));
+            target = { day, minutes: start, duration: drag.originDuration };
         } else {
-            const originStart = minutesIntoGrid(new Date(drag.origin.at));
+            const originStart = minutesIntoGrid(drag.originStart);
             const end = Math.max(originStart + MIN_PLAN_DURATION, minutes + PLAN_SLOT_MINUTES);
             target = { ...drag.target, duration: Math.min(end, GRID_MINUTES) - originStart };
         }
@@ -314,7 +417,7 @@ export function WeekPlanner({ weekStart, items, tasks, statDefinitions, onClose,
     const place = (day: number, event: MouseEvent<HTMLElement>) => {
         if (suppressClick.current) { suppressClick.current = false; return; }
         setSelectedBlockId(null);
-        if (!selectedStatId) return;
+        if (placingEvents || !selectedStatId) return;
         const minutes = Math.min(slotMinutes(event), GRID_MINUTES - duration);
         const start = startOf(day, minutes);
         if (start <= now) return;
@@ -324,22 +427,39 @@ export function WeekPlanner({ weekStart, items, tasks, statDefinitions, onClose,
         commit(current => [...current, { id, statId: selectedStatId, at, duration }]);
     };
 
-    const beginDrag = (item: DraftStat, mode: Drag['mode'], event: ReactPointerEvent<HTMLElement>) => {
+    const startDrag = (id: string, source: DragSource, start: Date, minutes: number, mode: Drag['mode'], event: ReactPointerEvent<HTMLElement>) => {
         if (event.button !== 0) return;
         event.stopPropagation();
         event.preventDefault();
         suppressClick.current = true;
         const column = (event.currentTarget as HTMLElement).closest('[data-plan-column]');
-        const blockStart = minutesIntoGrid(new Date(item.at));
+        const blockStart = minutesIntoGrid(start);
         const grab = column
             ? Math.max(0, slotMinutes({ clientY: event.clientY, currentTarget: column }) - blockStart)
             : 0;
-        const day = days.findIndex(candidate => isSameDay(candidate, new Date(item.at)));
+        const day = days.findIndex(candidate => isSameDay(candidate, start));
         setHover(null);
         setDrag({
-            id: item.id, mode, origin: item, startX: event.clientX, startY: event.clientY, grab, moved: false,
-            target: { day, minutes: blockStart, duration: item.duration },
+            id, mode, source, originStart: start, originDuration: minutes,
+            startX: event.clientX, startY: event.clientY, grab, moved: false,
+            target: { day, minutes: blockStart, duration: minutes },
         });
+    };
+    const beginDrag = (item: DraftStat, mode: Drag['mode'], event: ReactPointerEvent<HTMLElement>) => {
+        startDrag(item.id, { kind: 'stat', item }, new Date(item.at), item.duration, mode, event);
+    };
+    const beginEventDrag = (block: BusyBlock, mode: Drag['mode'], event: ReactPointerEvent<HTMLElement>) => {
+        if (!block.item) return;
+        const minutes = Math.max(MIN_PLAN_DURATION, Math.round((block.end.getTime() - block.start.getTime()) / 60_000));
+        startDrag(block.id, { kind: 'event', item: block.item }, block.start, minutes, mode, event);
+    };
+
+    const dropTemplate = (day: Date, event: DragEvent<HTMLElement>) => {
+        setTemplateDropDay(null);
+        const templateId = event.dataTransfer.getData(DAY_TEMPLATE_DRAG_TYPE);
+        if (!templateId || !onApplyTemplate) return;
+        event.preventDefault();
+        onApplyTemplate(templateId, format(day, 'yyyy-MM-dd'));
     };
 
     const blocksFor = (day: Date): PlannerBlock[] => [
@@ -359,20 +479,34 @@ export function WeekPlanner({ weekStart, items, tasks, statDefinitions, onClose,
     const warning = theme.palette.warning.main;
     const nowColor = theme.palette.error.main;
 
+    const newEventColor = theme.palette.primary.main;
     const ghost = (() => {
         if (drag?.moved) {
             const start = startOf(drag.target.day, drag.target.minutes);
             const clash = overlapping(start, addMinutes(start, drag.target.duration), takenBlocks(drag.id));
-            return { ...drag.target, statId: drag.origin.statId, past: start <= now, clash, start };
+            const { source } = drag;
+            const label = source.kind === 'stat'
+                ? { title: titleOf(source.item.statId), color: statColor(source.item.statId) }
+                : { title: source.item.title || 'Event', color: newEventColor };
+            return { ...drag.target, ...label, past: start <= now, clash, start };
         }
-        if (drag || !hover || !selectedStatId) return null;
-        const minutes = Math.min(hover.minutes, GRID_MINUTES - duration);
+        if (sketch) {
+            const span = sketchedSpan(sketch.from, sketch.to, sketch.moved, GRID_MINUTES);
+            const start = startOf(sketch.day, span.minutes);
+            const clash = overlapping(start, addMinutes(start, span.duration), takenBlocks());
+            return { day: sketch.day, ...span, title: 'New event', color: newEventColor, past: start <= now, clash, start };
+        }
+        const label = placingEvents
+            ? { title: 'New event', color: newEventColor, length: DEFAULT_PLAN_DURATION }
+            : selectedStatId ? { title: titleOf(selectedStatId), color: statColor(selectedStatId), length: duration } : null;
+        if (drag || !hover || !label) return null;
+        const minutes = Math.min(hover.minutes, GRID_MINUTES - label.length);
         const start = startOf(hover.day, minutes);
         if (startOf(hover.day, hover.minutes) <= now) {
-            return { day: hover.day, minutes: hover.minutes, duration: PLAN_SLOT_MINUTES, statId: selectedStatId, past: true, clash: [], start };
+            return { day: hover.day, minutes: hover.minutes, duration: PLAN_SLOT_MINUTES, title: label.title, color: label.color, past: true, clash: [], start };
         }
-        const clash = overlapping(start, addMinutes(start, duration), takenBlocks());
-        return { day: hover.day, minutes, duration, statId: selectedStatId, past: false, clash, start };
+        const clash = overlapping(start, addMinutes(start, label.length), takenBlocks());
+        return { day: hover.day, minutes, duration: label.length, title: label.title, color: label.color, past: false, clash, start };
     })();
 
     return (
@@ -400,7 +534,24 @@ export function WeekPlanner({ weekStart, items, tasks, statDefinitions, onClose,
                         </Tooltip>
                     )}
                 </Stack>
-                {stats.length > 0 ? (
+                {onCreateEvent && (
+                    <ToggleButtonGroup
+                        exclusive
+                        size="small"
+                        value={placeMode}
+                        onChange={(_, next: PlaceMode | null) => { if (next) { setPlaceMode(next); setHover(null); } }}
+                        aria-label="What a click on free time adds"
+                        sx={{ '& .MuiToggleButton-root': { textTransform: 'none', py: 0.25, px: 1.25 } }}
+                    >
+                        <ToggleButton value="stat">Stats</ToggleButton>
+                        <ToggleButton value="event">Events</ToggleButton>
+                    </ToggleButtonGroup>
+                )}
+                {placingEvents ? (
+                    <Typography variant="body2" color="text.secondary">
+                        Click or drag on free time to add an event. Drag events to move them, or their bottom edge to change their length.
+                    </Typography>
+                ) : stats.length > 0 ? (
                     <>
                         <Autocomplete
                             size="small"
@@ -557,19 +708,36 @@ export function WeekPlanner({ weekStart, items, tasks, statDefinitions, onClose,
                             ? Math.max(0, Math.min(GRID_HEIGHT, minutesIntoGrid(now) / 60 * HOUR_HEIGHT))
                             : addDays(day, 1) <= now ? GRID_HEIGHT : 0;
                         const hoveringPast = ghost && ghost.day === dayIndex && ghost.past && !drag;
+                        const canPlace = placingEvents || Boolean(selectedStatId);
                         return (
                             <Box
                                 key={day.toISOString()}
                                 data-testid={`plan-day-${format(day, 'yyyy-MM-dd')}`}
                                 data-plan-column
+                                onPointerDown={event => beginSketch(dayIndex, event)}
                                 onPointerMove={event => onColumnMove(dayIndex, event)}
                                 onPointerLeave={() => setHover(null)}
                                 onClick={event => place(dayIndex, event)}
+                                onDragOver={onApplyTemplate ? event => {
+                                    if (!hasTemplate(event)) return;
+                                    event.preventDefault();
+                                    event.dataTransfer.dropEffect = 'copy';
+                                    setTemplateDropDay(dayIndex);
+                                } : undefined}
+                                onDragLeave={event => {
+                                    if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+                                        setTemplateDropDay(current => (current === dayIndex ? null : current));
+                                    }
+                                }}
+                                onDrop={onApplyTemplate ? event => dropTemplate(day, event) : undefined}
                                 sx={{
                                     position: 'relative',
                                     borderLeft: `1px solid ${line}`,
+                                    outline: templateDropDay === dayIndex ? `2px dashed ${theme.palette.primary.main}` : 'none',
+                                    outlineOffset: -2,
                                     cursor: drag ? (drag.mode === 'resize' ? 'ns-resize' : 'grabbing')
-                                        : hoveringPast || !selectedStatId ? 'not-allowed' : 'pointer',
+                                        : sketch ? 'ns-resize'
+                                        : hoveringPast || !canPlace ? 'not-allowed' : 'pointer',
                                     backgroundImage: `repeating-linear-gradient(to bottom, ${line} 0, ${line} 1px, transparent 1px, transparent ${HOUR_HEIGHT / 2}px, ${halfLine} ${HOUR_HEIGHT / 2}px, ${halfLine} ${HOUR_HEIGHT / 2 + 1}px, transparent ${HOUR_HEIGHT / 2 + 1}px, transparent ${HOUR_HEIGHT}px)`,
                                 }}
                             >
@@ -593,12 +761,14 @@ export function WeekPlanner({ weekStart, items, tasks, statDefinitions, onClose,
                                         lane={lane}
                                         lanes={lanes}
                                         busyFill={busyFill}
-                                        dragging={drag?.moved === true && block.kind === 'planned' && block.item.id === drag.id}
+                                        dragging={drag?.moved === true && block.id === drag.id}
                                         selected={block.kind === 'planned' && block.item.id === selectedBlockId}
                                         clash={block.kind === 'planned' ? overlapping(block.start, block.end, busy) : []}
                                         warning={warning}
                                         onBeginDrag={beginDrag}
                                         onRemove={removeItem}
+                                        onOpenItem={onOpenItem}
+                                        onBeginEventDrag={onMoveItem ? beginEventDrag : undefined}
                                     />
                                 ))}
                                 {ghost && ghost.day === dayIndex && (
@@ -615,8 +785,8 @@ export function WeekPlanner({ weekStart, items, tasks, statDefinitions, onClose,
                                                 bgcolor: alpha(theme.palette.text.primary, 0.06),
                                                 color: 'text.secondary',
                                             } : {
-                                                border: `1.5px dashed ${ghost.clash.length ? warning : statColor(ghost.statId)}`,
-                                                bgcolor: alpha(ghost.clash.length ? warning : statColor(ghost.statId), 0.14),
+                                                border: `1.5px dashed ${ghost.clash.length ? warning : ghost.color}`,
+                                                bgcolor: alpha(ghost.clash.length ? warning : ghost.color, 0.14),
                                                 color: 'text.primary',
                                                 fontWeight: 600,
                                             }),
@@ -628,7 +798,7 @@ export function WeekPlanner({ weekStart, items, tasks, statDefinitions, onClose,
                                             </Stack>
                                         ) : (
                                             <>
-                                                {titleOf(ghost.statId)}
+                                                {ghost.title}
                                                 <Box component="span" sx={{ display: 'block', fontWeight: 400, color: 'text.secondary' }}>
                                                     {timeRange(ghost.start, ghost.duration)}
                                                 </Box>
@@ -683,9 +853,11 @@ interface PlanBlockProps {
     warning: string;
     onBeginDrag: (item: DraftStat, mode: 'move' | 'resize', event: ReactPointerEvent<HTMLElement>) => void;
     onRemove: (id: string) => void;
+    onOpenItem?: (item: CalendarItem, anchor: Anchor) => void;
+    onBeginEventDrag?: (block: BusyBlock, mode: 'move' | 'resize', event: ReactPointerEvent<HTMLElement>) => void;
 }
 
-function PlanBlock({ block, lane, lanes, busyFill, dragging, selected, clash, warning, onBeginDrag, onRemove }: PlanBlockProps) {
+function PlanBlock({ block, lane, lanes, busyFill, dragging, selected, clash, warning, onBeginDrag, onRemove, onOpenItem, onBeginEventDrag }: PlanBlockProps) {
     const minutes = (block.end.getTime() - block.start.getTime()) / 60_000;
     const top = Math.max(0, minutesIntoGrid(block.start)) / 60 * HOUR_HEIGHT;
     const rawHeight = Math.max(PLAN_SLOT_HEIGHT * 2 - 2, minutes / 60 * HOUR_HEIGHT - 2);
@@ -707,9 +879,56 @@ function PlanBlock({ block, lane, lanes, busyFill, dragging, selected, clash, wa
     const range = `${format(block.start, 'EEE')} ${timeRange(block.start, minutes)}`;
 
     if (block.kind === 'busy') {
+        const { item } = block;
+        if (!item || !onOpenItem) {
+            return (
+                <Box title={`${block.title} · ${range}`} sx={{ ...position, bgcolor: busyFill, color: 'text.secondary', zIndex: 1 }}>
+                    <Box sx={{ whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{block.title}</Box>
+                </Box>
+            );
+        }
+        const movable = Boolean(onBeginEventDrag) && isMovableEvent(item);
+        const open = (anchor: Anchor) => onOpenItem(item, anchor);
         return (
-            <Box title={`${block.title} · ${range}`} sx={{ ...position, bgcolor: busyFill, color: 'text.secondary', zIndex: 1 }}>
+            <Box
+                role="button"
+                data-plan-block
+                tabIndex={0}
+                aria-label={`${block.title} at ${format(block.start, 'EEE h:mm a')}`}
+                title={`${block.title} · ${range}\n${movable ? 'Click to edit · drag to move · drag the bottom edge to change length' : 'Click to open'}`}
+                onPointerDown={movable ? event => onBeginEventDrag!(block, 'move', event) : undefined}
+                onClick={event => {
+                    event.stopPropagation();
+                    // A movable event opens when its press ends without a drag.
+                    if (!movable) open({ top: event.clientY, left: event.clientX });
+                }}
+                onKeyDown={event => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return;
+                    event.preventDefault();
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    open({ top: rect.top, left: rect.right });
+                }}
+                sx={{
+                    ...position,
+                    bgcolor: busyFill,
+                    color: 'text.secondary',
+                    zIndex: 2,
+                    cursor: movable ? 'grab' : 'pointer',
+                    touchAction: movable ? 'none' : undefined,
+                    opacity: dragging ? 0.35 : 1,
+                    '&:hover': { bgcolor: alpha(busyFill, 1), color: 'text.primary' },
+                    '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
+                }}
+            >
                 <Box sx={{ whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{block.title}</Box>
+                {showTime && <Box component="span" sx={{ display: 'block' }}>{timeRange(block.start, minutes)}</Box>}
+                {movable && (
+                    <Box
+                        data-testid={`resize-${block.id}`}
+                        onPointerDown={event => onBeginEventDrag!(block, 'resize', event)}
+                        sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 6, cursor: 'ns-resize' }}
+                    />
+                )}
             </Box>
         );
     }
