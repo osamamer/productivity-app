@@ -26,6 +26,10 @@ import NotificationsNoneIcon from '@mui/icons-material/NotificationsNone';
 import { TaskToCreate } from '../../types/TaskToCreate';
 import { formatReminderDateTime } from '../task/taskReminderFormatting';
 import { formatLocalDateTime } from '../../services/utils/taskDate';
+import { WhenPopup } from '../task/when/WhenPopup';
+import { whenDraftFromSchedule, scheduleOf, type WhenChange, type WhenDraft } from '../task/when/whenModel';
+import { NO_REPEAT } from '../../../../shared/repeatRule.ts';
+import { useDefaultTaskTime } from '../../hooks/useDefaultTaskTime';
 
 type SmartTaskInputProps = {
     onSubmit: (taskToCreate: TaskToCreate) => void;
@@ -98,14 +102,12 @@ export function SmartTaskInput({
     });
     const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
     const [suggestionType, setSuggestionType] = useState<'priority' | 'date' | 'reminder' | 'tag' | null>(null);
-    const [showCustomDateTime, setShowCustomDateTime] = useState(false);
     const [showCustomReminder, setShowCustomReminder] = useState(false);
     const [customReminderError, setCustomReminderError] = useState<string | null>(null);
     const [selectedReminderDate, setSelectedReminderDate] = useState<Date>(new Date());
     const [selectedReminderTime, setSelectedReminderTime] = useState<Date | null>(new Date());
-    const [selectedDate, setSelectedDate] = useState<Date>(new Date());
-    const [selectedTime, setSelectedTime] = useState<Date | null>(new Date());
     const inputRef = useRef<HTMLInputElement>(null);
+    const defaultTaskTime = useDefaultTaskTime();
 
     // Today is the calendar date even before the day-end hour; such a task shows on Home only if it
     // falls before that hour (see isInHomeDay).
@@ -123,21 +125,6 @@ export function SmartTaskInput({
         { label: 'High', value: 9, color: '#ef4444' },
     ];
 
-    const dateOptions = [
-        {
-            label: 'Today',
-            getValue: () => dateAtCurrentTime(new Date()),
-        },
-        {
-            label: 'Tomorrow',
-            getValue: () => {
-                const tomorrow = new Date();
-                tomorrow.setDate(tomorrow.getDate() + 1);
-                return dateAtCurrentTime(tomorrow);
-            }
-        },
-    ];
-
     const tagOptions = [
         { label: 'Work', color: '#1976d2' },
         { label: 'Personal', color: '#9c27b0' },
@@ -151,27 +138,22 @@ export function SmartTaskInput({
 
         if (text.includes('!priority') || text.includes('!p')) {
             setSuggestionType('priority');
-            setShowCustomDateTime(false);
             setShowCustomReminder(false);
             setAnchorEl(inputRef.current);
         } else if (text.includes('!date') || text.includes('!d')) {
             setSuggestionType('date');
-            setShowCustomDateTime(false);
             setShowCustomReminder(false);
             setAnchorEl(inputRef.current);
         } else if (text.includes('!reminder') || text.includes('!r')) {
             setSuggestionType('reminder');
-            setShowCustomDateTime(false);
             setAnchorEl(inputRef.current);
         } else if (text.includes('!tag') || text.includes('!t')) {
             setSuggestionType('tag');
-            setShowCustomDateTime(false);
             setShowCustomReminder(false);
             setAnchorEl(inputRef.current);
         } else {
             setAnchorEl(null);
             setSuggestionType(null);
-            setShowCustomDateTime(false);
             setShowCustomReminder(false);
         }
     }, [input]);
@@ -220,11 +202,32 @@ export function SmartTaskInput({
         setAnchorEl(null);
     };
 
-    const selectDate = (dateValue: string) => {
-        setMetadata(previous => ({ ...previous, scheduledDate: dateValue }));
-        setInput(removeCommands(input, /!date\b|!d\b/gi));
+    const dateDraft = (): WhenDraft => whenDraftFromSchedule(
+        metadata.scheduledDate || initialDate || `${formatLocalDateTime(new Date()).slice(0, 10)}T${defaultTaskTime}:00`,
+        metadata.reminderMinutesBefore,
+        NO_REPEAT,
+        false,
+        defaultTaskTime,
+    );
+
+    const closeDatePopup = () => {
         setAnchorEl(null);
-        setShowCustomDateTime(false);
+        setSuggestionType(null);
+        setInput(previous => removeCommands(previous, /!date\b|!d\b/gi));
+        window.setTimeout(() => inputRef.current?.focus(), 0);
+    };
+
+    const applyWhen = (change: WhenChange) => {
+        const { next } = change;
+        setMetadata(previous => ({
+            ...previous,
+            scheduledDate: scheduleOf(next),
+            // A reminder that was set at a custom moment no longer fits a changed date.
+            reminderMinutesBefore: next.date ? next.reminderMinutesBefore : null,
+            reminderDateTime: next.date && next.reminderMinutesBefore === previous.reminderMinutesBefore
+                ? previous.reminderDateTime
+                : null,
+        }));
     };
 
     const selectReminder = (minutesBefore: number, reminderDateTime: string | null = null) => {
@@ -351,20 +354,6 @@ export function SmartTaskInput({
         return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     };
 
-    const confirmCustomDateTime = () => {
-        const year = selectedDate.getFullYear();
-        const month = String(selectedDate.getMonth() + 1).padStart(2, '0');
-        const day = String(selectedDate.getDate()).padStart(2, '0');
-
-        const timeToUse = selectedTime || new Date();
-        const hour = String(timeToUse.getHours()).padStart(2, '0');
-        const minute = String(timeToUse.getMinutes()).padStart(2, '0');
-
-        const dateTimeString = `${year}-${month}-${day}T${hour}:${minute}:00`;
-
-        selectDate(dateTimeString);
-    };
-
     const isSuggestionTarget = (target: EventTarget | null) =>
         target instanceof HTMLElement && Boolean(target.closest('[data-smart-task-suggestions]'));
 
@@ -465,14 +454,27 @@ export function SmartTaskInput({
                 )}
             </Box>
 
+            <WhenPopup
+                open={suggestionType === 'date' && Boolean(anchorEl)}
+                anchorEl={anchorEl}
+                value={dateDraft()}
+                repeating={false}
+                canRepeat={false}
+                showRepeatSubtasks={false}
+                allowRange={false}
+                applyUnchanged
+                paperProps={{ 'data-smart-task-suggestions': true }}
+                onClose={closeDatePopup}
+                onApply={applyWhen}
+            />
+
             {/* Suggestions Popover */}
             <Popover
-                open={Boolean(anchorEl)}
+                open={Boolean(anchorEl) && suggestionType !== 'date'}
                 anchorEl={anchorEl}
                 onClose={() => {
                     setAnchorEl(null);
-                    setShowCustomDateTime(false);
-                    setShowCustomReminder(false);
+                            setShowCustomReminder(false);
                 }}
                 anchorOrigin={{
                     vertical: 'bottom',
@@ -485,7 +487,7 @@ export function SmartTaskInput({
             >
                 <Paper
                     data-smart-task-suggestions
-                    sx={{ width: showCustomDateTime || showCustomReminder ? 320 : 200, maxHeight: showCustomDateTime || showCustomReminder ? 450 : 200, overflow: 'auto' }}
+                    sx={{ width: showCustomReminder ? 320 : 200, maxHeight: showCustomReminder ? 450 : 200, overflow: 'auto' }}
                 >
                     {suggestionType === 'priority' && (
                         <List
@@ -524,112 +526,6 @@ export function SmartTaskInput({
                                 </ListItemButton>
                             ))}
                         </List>
-                    )}
-
-                    {suggestionType === 'date' && !showCustomDateTime && (
-                        <List
-                            dense
-                            onKeyDown={(e) => {
-                                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                                    e.preventDefault();
-                                    const buttons = document.querySelectorAll('[data-date-option]');
-                                    const currentIndex = Array.from(buttons).findIndex(btn => btn === document.activeElement);
-                                    const nextIndex = e.key === 'ArrowDown'
-                                        ? Math.min(currentIndex + 1, buttons.length - 1)
-                                        : Math.max(currentIndex - 1, 0);
-                                    (buttons[nextIndex] as HTMLElement)?.focus();
-                                }
-                            }}
-                        >
-                            <ListItem sx={{ py: 0.5, minHeight: 'auto' }}>
-                                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>
-                                    Select Date
-                                </Typography>
-                            </ListItem>
-                            {dateOptions.map((option, index) => (
-                                <ListItemButton
-                                    key={option.label}
-                                    onMouseDown={event => event.preventDefault()}
-                                    onClick={() => selectDate(option.getValue())}
-                                    sx={{ py: 0.5, minHeight: 'auto' }}
-                                    autoFocus={index === 0}
-                                    data-date-option
-                                >
-                                    <CalendarTodayIcon sx={{ mr: 1, fontSize: '1rem', color: 'primary.main' }} />
-                                    <ListItemText
-                                        primary={option.label}
-                                        primaryTypographyProps={{ fontSize: '0.85rem' }}
-                                    />
-                                </ListItemButton>
-                            ))}
-                            <ListItemButton
-                                onMouseDown={event => event.preventDefault()}
-                                onClick={() => setShowCustomDateTime(true)}
-                                sx={{ py: 0.5, minHeight: 'auto' }}
-                                data-date-option
-                            >
-                                <AccessTimeIcon sx={{ mr: 1, fontSize: '1rem', color: 'secondary.main' }} />
-                                <ListItemText
-                                    primary="Custom Date & Time"
-                                    primaryTypographyProps={{ fontSize: '0.85rem', fontWeight: 500 }}
-                                />
-                            </ListItemButton>
-                        </List>
-                    )}
-
-                    {suggestionType === 'date' && showCustomDateTime && (
-                        <Box sx={{ p: 1 }}>
-                            <LocalizationProvider dateAdapter={AdapterDateFns}>
-                                {/* Calendar */}
-                                <DateCalendar
-                                    value={selectedDate}
-                                    onChange={(newValue) => setSelectedDate(newValue || new Date())}
-                                    sx={{
-                                        width: '100%',
-                                        '& .MuiPickersCalendarHeader-root': {
-                                            paddingLeft: 1,
-                                            paddingRight: 1,
-                                        }
-                                    }}
-                                />
-
-                                {/* Time picker */}
-                                <Box sx={{ mb: 2 }}>
-                                    <Typography variant="caption" color="text.secondary" sx={{ mb: 1, display: 'block' }}>
-                                        Select Time
-                                    </Typography>
-                                    <TimePicker
-                                        value={selectedTime}
-                                        onChange={(newValue) => setSelectedTime(newValue)}
-                                        ampm={false}
-                                        slotProps={{
-                                            textField: {
-                                                fullWidth: true,
-                                                size: 'small',
-                                            },
-                                            popper: { sx: timePopperSx },
-                                        }}
-                                    />
-                                </Box>
-
-                                {/* Action buttons */}
-                                <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
-                                    <Button
-                                        size="small"
-                                        onClick={() => setShowCustomDateTime(false)}
-                                    >
-                                        Back
-                                    </Button>
-                                    <Button
-                                        size="small"
-                                        variant="contained"
-                                        onClick={confirmCustomDateTime}
-                                    >
-                                        Confirm
-                                    </Button>
-                                </Box>
-                            </LocalizationProvider>
-                        </Box>
                     )}
 
                     {suggestionType === 'reminder' && !showCustomReminder && (
