@@ -12,7 +12,8 @@ import { AppText } from '@/components/ui/AppText';
 import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
 import { SilentPressable } from '@/components/ui/SilentPressable';
-import { EmptyView, ErrorView, LoadingView } from '@/components/ui/StateView';
+import { ListSkeleton } from '@/components/ui/Skeleton';
+import { EmptyView, ErrorView } from '@/components/ui/StateView';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { writePage } from '@/lib/pageCache';
 import { reportError } from '@/lib/errors';
@@ -257,7 +258,7 @@ export default function NotesScreen() {
       )}
       refreshing={resource.refreshing}
       onRefresh={() => void resource.reload()}>
-      {resource.loading && <LoadingView label="Loading notes…" />}
+      {resource.loading && <ListSkeleton label="Loading notes" rows="cards" count={5} />}
       {resource.error && !resource.data && <ErrorView message={resource.error} retry={() => void resource.reload()} />}
       {selectionMode && (
         <View style={[styles.selectionHeader, { borderColor: colors.border }]}>

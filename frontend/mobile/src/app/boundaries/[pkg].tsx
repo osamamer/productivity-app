@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, Switch, View } from 'react-native';
+import { Image, StyleSheet, Switch, View } from 'react-native';
 
 import { useBoundariesAccess } from '@/components/boundaries/BoundariesGate';
 import { BoundariesLockCard } from '@/components/boundaries/BoundariesLock';
@@ -18,6 +18,7 @@ import {
   type AppRule, type AppUsage, type BlockMode, type TimeWindow,
   MAX_DELAY_SECONDS, emptyRule, formatTime, isLooser, isNoop, parseTime, summarizeUsage,
 } from '@/lib/boundaryRules';
+import { SkeletonCards, SkeletonPulse } from '@/components/ui/Skeleton';
 import { useAppTheme } from '@/providers/ThemeProvider';
 import { Boundaries } from '@/services/boundaries';
 
@@ -181,7 +182,11 @@ export default function BoundaryRuleEditor() {
         </View>
       ) : null}
 
-      {loading ? <ActivityIndicator color={colors.accent} style={styles.loading} /> : (
+      {loading ? (
+        <SkeletonPulse label="Loading this app's rules">
+          <SkeletonCards count={3} height={120} />
+        </SkeletonPulse>
+      ) : (
         // Locked, the rule can be read but not touched.
         <View pointerEvents={editable ? 'auto' : 'none'} style={styles.form}>
           <Card style={styles.section}>
@@ -278,7 +283,6 @@ const styles = StyleSheet.create({
   icon: { width: 52, height: 52, borderRadius: 14 },
   appCopy: { flex: 1, gap: 2 },
   error: { borderRadius: 14, borderWidth: 1, padding: 12 },
-  loading: { marginTop: 40 },
   form: { gap: 16 },
   section: { gap: 12 },
   limitRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },

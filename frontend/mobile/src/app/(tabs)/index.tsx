@@ -9,7 +9,7 @@ import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { router, useFocusEffect } from 'expo-router';
 
 import { calendarColorHex } from '@/components/calendar/CalendarControls';
-import { HomeSkeleton } from '@/components/home/HomeSkeleton';
+import { HomeEventRowsSkeleton, HomeSkeleton, HomeSnapshotSkeleton } from '@/components/home/HomeSkeleton';
 import { TaskComposerSheet } from '@/components/tasks/TaskComposerSheet';
 import { TaskDetailSheet } from '@/components/tasks/TaskDetailSheet';
 import { useBulkTaskDeletion } from '@/components/tasks/useBulkTaskDeletion';
@@ -40,10 +40,8 @@ import { usePreferences } from '@/providers/PreferencesProvider';
 import { useTaskWorkspace } from '@/providers/TaskWorkspaceProvider';
 import { useAppTheme } from '@/providers/ThemeProvider';
 import { api, TASK_PAGE_BATCH_SIZE } from '@/services/api';
-import { MENTAL_STATE_GOAL_LABELS, type Calendar, type CalendarEvent, type Day, type MentalStateGoal, type Task, type TaskGroup } from '@/types/models';
+import { MENTAL_STATE_GOAL_LABELS, type Calendar, type CalendarEvent, type MentalStateGoal, type Task, type TaskGroup } from '@/types/models';
 import { isCurrentMentalState } from '../../../../shared/mentalStateWindow';
-
-interface TodayData { day: Day }
 
 interface TodayEventItem {
   event: CalendarEvent;
@@ -350,7 +348,6 @@ export default function TodayScreen() {
   const { colors } = useAppTheme();
   const { showError } = useAppPopup();
   const { deleteTasks, popup: bulkDeletePopup } = useBulkTaskDeletion();
-  const resource = useAsyncData<TodayData>(async () => ({ day: await api.day.today() }), `day:${localDate()}`);
   const eventsResource = useAsyncData<CalendarEvent[]>(() => api.events.all(), 'events');
   const calendarsResource = useAsyncData<Calendar[]>(() => api.calendars.all(), 'calendars');
   // Keyed, so coming back shows the last state at once instead of holding Home for it.
@@ -362,6 +359,7 @@ export default function TodayScreen() {
     displayDayKey,
     todayTasks,
     ready: tasksReady,
+    error: tasksError,
     pastTasks,
     hasMorePastTasks,
     loadMorePastTasks,
@@ -840,19 +838,15 @@ export default function TodayScreen() {
   async function refreshToday() {
     setPullRefreshing(true);
     try {
-      await Promise.all([resource.reload(), eventsResource.reload(), calendarsResource.reload(), reloadSnapshot(), refreshTasks()]);
+      await Promise.all([eventsResource.reload(), calendarsResource.reload(), reloadSnapshot(), refreshTasks()]);
     } finally {
       setPullRefreshing(false);
     }
   }
 
-  // Home appears in one go: every part it shows has either arrived or failed.
-  const homeReady = homeDisplayPreferencesReady && tasksReady
-    && Boolean(resource.data || resource.error)
-    && (!showTodaySnapshot || snapshotResource.data !== null)
-    && (!showTodayEvents || Boolean(
-      (eventsResource.data || eventsResource.error) && (calendarsResource.data || calendarsResource.error),
-    ));
+  // Only the tasks hold Home back; the glance and events fill in their own places, so a slow
+  // calendar or check-in never keeps the list waiting.
+  const homeReady = homeDisplayPreferencesReady && tasksReady;
 
   return (
     <GroupCollapseContext.Provider value={movingGroups}>
@@ -877,10 +871,12 @@ export default function TodayScreen() {
         />
       )}>
       {!homeReady && <HomeSkeleton snapshot={showTodaySnapshot} events={showTodayEvents} />}
-      {homeReady && resource.error && !resource.data && <ErrorView message={resource.error} retry={() => void resource.reload()} />}
-      {homeReady && resource.data && (
+      {homeReady && tasksError && allTasks.length === 0 && <ErrorView message={tasksError} retry={() => void refreshTasks()} />}
+      {homeReady && !(tasksError && allTasks.length === 0) && (
         <Reanimated.View entering={FadeIn.duration(220)} style={styles.page}>
-          {showTodaySnapshot && <TodaySnapshotCard snapshot={snapshotResource.data} />}
+          {showTodaySnapshot && (snapshotResource.data
+            ? <TodaySnapshotCard snapshot={snapshotResource.data} />
+            : <HomeSnapshotSkeleton />)}
 
           <View style={styles.spaceBetween}>
             <AppText variant="heading">Today’s tasks</AppText>
@@ -1113,7 +1109,7 @@ export default function TodayScreen() {
                 <AppButton compact variant="ghost" label="Calendar" icon="calendar-outline" onPress={openTodayInCalendar} />
               </View>
               {eventsResource.loading && !eventsResource.data ? (
-                <AppText color="muted">Loading events…</AppText>
+                <HomeEventRowsSkeleton />
               ) : eventsResource.error && !eventsResource.data ? (
                 <AppText color="danger">Events are unavailable right now.</AppText>
               ) : todayEvents.length === 0 ? (

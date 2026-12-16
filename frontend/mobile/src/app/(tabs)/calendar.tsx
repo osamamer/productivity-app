@@ -41,7 +41,7 @@ export default function CalendarScreen() {
   const {
     allTasks,
     groups,
-    loading: tasksLoading,
+    ready: tasksReady,
     error: tasksError,
     refresh: refreshTasks,
     addTask,
@@ -238,7 +238,7 @@ export default function CalendarScreen() {
       overlay={(
         <View style={calendarStyles.calendarActions}>
           <CalendarDisplayButton
-            disabled={eventsResource.loading || calendarsResource.loading || tasksLoading}
+            disabled={eventsResource.loading || calendarsResource.loading || !tasksReady}
             onPress={() => setDisplayOptionsOpen(true)} />
           <CalendarManagementButton
             disabled={calendarsResource.loading}
@@ -256,7 +256,7 @@ export default function CalendarScreen() {
         statDefinitions={definitionsResource.data ?? []}
         eventsLoading={eventsResource.loading}
         calendarsLoading={calendarsResource.loading}
-        tasksLoading={tasksLoading}
+        tasksLoading={!tasksReady}
         definitionsLoading={definitionsResource.loading}
         onEventSaved={saveEvent}
         onEventOccurrenceCancelled={cancelEventOccurrence}

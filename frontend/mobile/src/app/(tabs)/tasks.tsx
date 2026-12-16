@@ -17,7 +17,8 @@ import { AppButton } from '@/components/ui/AppButton';
 import { AppText } from '@/components/ui/AppText';
 import { Screen } from '@/components/ui/Screen';
 import { SilentPressable } from '@/components/ui/SilentPressable';
-import { EmptyView, ErrorView, LoadingView } from '@/components/ui/StateView';
+import { ListSkeleton } from '@/components/ui/Skeleton';
+import { EmptyView, ErrorView } from '@/components/ui/StateView';
 import { reportError } from '@/lib/errors';
 import { compareMostRecentFirst, compareNearestFirst } from '@/lib/taskSchedulingOrder';
 import { useAppPopup } from '@/providers/PopupProvider';
@@ -104,6 +105,7 @@ export default function TasksScreen() {
   const { showCompletedTasks } = usePreferences();
   const [expandedSections, setExpandedSections] = useState<TaskSectionExpansionState>(DEFAULT_TASK_SECTION_EXPANSION);
   const [composerOpen, setComposerOpen] = useState(false);
+  const [pullRefreshing, setPullRefreshing] = useState(false);
   const [groupComposerOpen, setGroupComposerOpen] = useState(false);
   const [editingGroup, setEditingGroup] = useState<TaskGroup | null>(null);
   const [selected, setSelected] = useState<Task | null>(null);
@@ -406,9 +408,12 @@ export default function TasksScreen() {
           />
         </View>
       )}
-      refreshing={loading}
-      onRefresh={() => void refresh()}>
-      {loading && !ready && <LoadingView label="Loading tasks…" />}
+      refreshing={pullRefreshing}
+      onRefresh={() => {
+        setPullRefreshing(true);
+        void refresh().finally(() => setPullRefreshing(false));
+      }}>
+      {!ready && <ListSkeleton label="Loading tasks" heading count={6} />}
       {error && !allTasks.length && <ErrorView message={error} retry={() => void refresh()} />}
       {ready && !loading && !error && !hasRenderableTasks && (
         <EmptyView title="No tasks here" message="Use Add when a clear next action comes to mind." />

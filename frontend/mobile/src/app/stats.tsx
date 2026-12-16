@@ -13,7 +13,8 @@ import { AppText } from '@/components/ui/AppText';
 import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
 import { SilentPressable } from '@/components/ui/SilentPressable';
-import { ErrorView, LoadingView } from '@/components/ui/StateView';
+import { ListSkeleton } from '@/components/ui/Skeleton';
+import { ErrorView } from '@/components/ui/StateView';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { statGroupPreferencesStorageKey, readOpenStatGroupIds, writeOpenStatGroupIds } from '@/lib/statGroupPreferences';
 import { subscribeToResourceInvalidation } from '@/lib/resourceInvalidation';
@@ -355,7 +356,7 @@ export default function StatsScreen() {
       <View style={styles.controls} accessibilityLabel="Statistics controls">
         <AppText variant="label">Today</AppText>
       </View>
-      {resource.loading && <LoadingView label="Loading statistics…" />}
+      {resource.loading && <ListSkeleton label="Loading statistics" rows="cards" count={4} />}
       {resource.error && !resource.data && <ErrorView message={resource.error} retry={() => void resource.reload()} />}
       <View style={styles.list}>
         {groupedDefinitions.map(({ group, definitions }) => {

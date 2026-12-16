@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
 import { AppInput } from '@/components/ui/AppInput';
 import { AppText } from '@/components/ui/AppText';
@@ -9,6 +9,7 @@ import { Screen } from '@/components/ui/Screen';
 import { SilentPressable } from '@/components/ui/SilentPressable';
 import { rememberInstalledApps } from '@/lib/boundaryAppsCache';
 import { type AppRule, type AppUsage, summarizeRule, summarizeUsage } from '@/lib/boundaryRules';
+import { SkeletonIconRows, SkeletonPulse } from '@/components/ui/Skeleton';
 import { useAppTheme } from '@/providers/ThemeProvider';
 import { Boundaries, type InstalledApp } from '@/services/boundaries';
 
@@ -59,7 +60,7 @@ export default function BoundaryApps() {
         {ruleCount} {ruleCount === 1 ? 'app has' : 'apps have'} a boundary · tap an app to block, limit or schedule it
       </AppText>
       {!data ? (
-        <ActivityIndicator color={colors.accent} style={styles.loading} />
+        <SkeletonPulse label="Loading apps"><SkeletonIconRows count={8} /></SkeletonPulse>
       ) : (
         <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           {visible.map((app, index) => {
@@ -101,7 +102,6 @@ export default function BoundaryApps() {
 }
 
 const styles = StyleSheet.create({
-  loading: { marginTop: 40 },
   list: { borderRadius: 20, borderWidth: 1, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   icon: { width: 40, height: 40, borderRadius: 11 },

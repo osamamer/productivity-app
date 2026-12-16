@@ -7,6 +7,7 @@ import { localDate } from '@/lib/date';
 import { useAppTheme } from '@/providers/ThemeProvider';
 import { AppText } from '../ui/AppText';
 import { SilentPressable } from '../ui/SilentPressable';
+import { SkeletonBlock, SkeletonPulse } from '../ui/Skeleton';
 import type { CalendarGridItem } from './MonthCalendarGrid';
 import { CalendarAgendaItem } from './WeekCalendarGrid';
 
@@ -77,7 +78,12 @@ export function DayCalendarGrid({ date, items, loading, onDayChange, onToday, on
         <AppText variant="label">Timed schedule</AppText>
         <AppText variant="caption" color="muted">Side-by-side items happen at the same time.</AppText>
       </View>
-      {loading && <AppText variant="caption" color="muted">Loading your day…</AppText>}
+      {loading && (
+        <SkeletonPulse label="Loading your day" style={styles.placeholders}>
+          <SkeletonBlock width="100%" height={36} radius={7} />
+          <SkeletonBlock width="64%" height={36} radius={7} />
+        </SkeletonPulse>
+      )}
       <ScrollView ref={scroll} nestedScrollEnabled style={{ height: Math.max(300, height - 330) }} onContentSizeChange={scrollToDay} contentContainerStyle={{ height: HOUR_HEIGHT * 24 + 36 }}>
         {HOURS.map(hour => <View key={hour} style={[styles.hour, { top: hour * HOUR_HEIGHT, height: HOUR_HEIGHT }]}>
           <AppText variant="caption" color="muted" style={styles.hourLabel}>{hourLabel(hour)}</AppText>
@@ -116,4 +122,5 @@ const styles = StyleSheet.create({
   timedSlot: { position: 'absolute', paddingHorizontal: 4, paddingBottom: 3 },
   timedItem: { flex: 1, minHeight: 34, borderWidth: 1, borderLeftWidth: 3, borderRadius: 6, padding: 4, overflow: 'hidden' },
   now: { position: 'absolute', left: 46, right: 0, height: 2 },
+  placeholders: { gap: 6 },
 });

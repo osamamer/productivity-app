@@ -10,7 +10,8 @@ import { AppText } from '@/components/ui/AppText';
 import { Card } from '@/components/ui/Card';
 import { ChoiceChips } from '@/components/ui/ChoiceChips';
 import { Screen } from '@/components/ui/Screen';
-import { ErrorView, LoadingView } from '@/components/ui/StateView';
+import { SkeletonBlock, SkeletonCards, SkeletonPulse } from '@/components/ui/Skeleton';
+import { ErrorView } from '@/components/ui/StateView';
 import { loadMentalThreads } from '@/services/pageResources';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { usePreferences } from '@/providers/PreferencesProvider';
@@ -54,7 +55,13 @@ export default function MentalThreadsScreen() {
       refreshing={resource.refreshing}
       onRefresh={() => void resource.reload()}
       overlay={<AppButton label="Capture" icon="add" onPress={() => setComposerOpen(true)} style={[styles.capture, { backgroundColor: colors.surface }]} />}>
-      {resource.loading && <LoadingView />}
+      {resource.loading && (
+        <SkeletonPulse label="Loading threads">
+          <SkeletonBlock width="100%" height={96} radius={20} />
+          <SkeletonBlock width="70%" height={36} radius={18} />
+          <SkeletonCards count={4} />
+        </SkeletonPulse>
+      )}
       {resource.error && !resource.data && <ErrorView message={resource.error} retry={() => void resource.reload()} />}
       {resource.data && (
         <>

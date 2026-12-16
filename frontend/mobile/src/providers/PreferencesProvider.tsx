@@ -45,6 +45,10 @@ function showTodaySnapshotStorageKey(userId: string | undefined): string {
   return `solife.${userId ?? 'signed-out'}.show-today-snapshot`;
 }
 
+function homeDayEndHourStorageKey(userId: string): string {
+  return `solife.${userId}.home-day-end-hour`;
+}
+
 function showTodayEventsStorageKey(userId: string | undefined): string {
   return `solife.${userId ?? 'signed-out'}.show-today-events`;
 }
@@ -68,6 +72,7 @@ export function PreferencesProvider({ children }: PropsWithChildren) {
   const confirmedHomeDayEndHourRef = useRef(0);
   const homeDayEndHourSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const activeUserIdRef = useRef(user?.id);
+  const accountDayEndHourUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     activeUserIdRef.current = user?.id;
@@ -97,14 +102,25 @@ export function PreferencesProvider({ children }: PropsWithChildren) {
         if (active && homeDayEndHourRequestIdRef.current === requestId) {
           const value = preferences.homeDayEndHour ?? 0;
           confirmedHomeDayEndHourRef.current = value;
+          accountDayEndHourUserIdRef.current = userId;
           setHomeDayEndHourState(value);
           setLoadedHomeDayEndHourUserId(userId);
+          void AsyncStorage.setItem(homeDayEndHourStorageKey(userId), String(value))
+            .catch(cause => console.warn('Could not keep the day end hour on the device:', cause));
         }
       } catch (cause) {
         console.error('Could not load mobile day end preference:', cause);
         if (active && homeDayEndHourRequestIdRef.current === requestId) setLoadedHomeDayEndHourUserId(userId);
       }
     };
+    // The copy on the device lets tasks load at once, instead of after the account's answer.
+    void AsyncStorage.getItem(homeDayEndHourStorageKey(userId)).then(stored => {
+      const value = stored === null ? NaN : Number(stored);
+      if (!active || accountDayEndHourUserIdRef.current === userId || !Number.isInteger(value)) return;
+      confirmedHomeDayEndHourRef.current = value;
+      setHomeDayEndHourState(value);
+      setLoadedHomeDayEndHourUserId(userId);
+    }).catch(cause => console.warn('Could not read the day end hour kept on the device:', cause));
     void refresh();
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active') void refresh();
@@ -186,7 +202,13 @@ export function PreferencesProvider({ children }: PropsWithChildren) {
     homeDayEndHourSaveQueueRef.current = save.then(() => undefined, () => undefined);
     try {
       const updated = await save;
-      if (activeUserIdRef.current === userId) confirmedHomeDayEndHourRef.current = updated.homeDayEndHour ?? value;
+      if (activeUserIdRef.current === userId) {
+        confirmedHomeDayEndHourRef.current = updated.homeDayEndHour ?? value;
+        if (userId) {
+          void AsyncStorage.setItem(homeDayEndHourStorageKey(userId), String(confirmedHomeDayEndHourRef.current))
+            .catch(cause => console.warn('Could not keep the day end hour on the device:', cause));
+        }
+      }
       if (activeUserIdRef.current === userId && homeDayEndHourRequestIdRef.current === requestId) {
         setHomeDayEndHourState(confirmedHomeDayEndHourRef.current);
       }

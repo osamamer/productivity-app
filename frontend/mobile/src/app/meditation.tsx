@@ -13,7 +13,8 @@ import { Card } from '@/components/ui/Card';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { Screen } from '@/components/ui/Screen';
 import { SilentPressable } from '@/components/ui/SilentPressable';
-import { ErrorView, LoadingView } from '@/components/ui/StateView';
+import { SkeletonBlock, SkeletonPulse } from '@/components/ui/Skeleton';
+import { ErrorView } from '@/components/ui/StateView';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { useMeditationAudio } from '@/hooks/useMeditationAudio';
 import { invalidatePages, readPage, writePage } from '@/lib/pageCache';
@@ -710,7 +711,7 @@ export default function MeditationScreen() {
           )}
         />
       )}
-      {resource.loading && <LoadingView label="Restoring your session…" />}
+      {resource.loading && <SkeletonPulse label="Restoring your session"><SkeletonBlock width="100%" height={320} radius={20} /></SkeletonPulse>}
       {resource.error && resource.data === null && <ErrorView message={resource.error} retry={() => void resource.reload()} />}
       {error && <AppText color="danger" style={styles.error}>{error}</AppText>}
 

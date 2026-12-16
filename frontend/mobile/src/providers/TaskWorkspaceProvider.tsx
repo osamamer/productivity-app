@@ -11,6 +11,7 @@ import { reportError } from '@/lib/errors';
 import { animateLayout } from '@/lib/motion';
 import { PendingCompletions } from '@/lib/pendingCompletions';
 import { subscribeToResourceInvalidation } from '@/lib/resourceInvalidation';
+import { readTaskWorkspaceSnapshot, removeTaskWorkspaceSnapshot, writeTaskWorkspaceSnapshot } from '@/lib/taskWorkspaceSnapshot';
 import { api, TASK_PAGE_BATCH_SIZE } from '@/services/api';
 import type { Task, TaskGroup } from '@/types/models';
 import { useAuth } from './AuthProvider';
@@ -97,7 +98,8 @@ function orderWithTasksAtEndOfToday(
 }
 
 export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const userId = user?.id;
   const { showCompletedTasks, homeDayEndHour, homeDayEndHourReady } = usePreferences();
   const [clock, setClock] = useState(() => new Date());
   const displayDayKey = localDate(displayDayDate(clock, homeDayEndHour));
@@ -128,6 +130,33 @@ export function TaskWorkspaceProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     allTasksRef.current = allTasks;
   }, [allTasks]);
+
+  // Opens with the device's last copy; the server's answer replaces it as soon as it comes.
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    void readTaskWorkspaceSnapshot(userId).then(snapshot => {
+      if (!active || !snapshot || loadedAtRef.current > 0 || allTasksRef.current.length > 0) return;
+      allTasksRef.current = snapshot.tasks;
+      setAllTasks(snapshot.tasks);
+      setGroups(snapshot.groups);
+      setReady(true);
+    });
+    return () => { active = false; };
+  }, [userId]);
+
+  // Kept only once the server has answered, so a copy never outlives what it was built from.
+  useEffect(() => {
+    if (!userId || loadedAtRef.current === 0) return;
+    const timer = setTimeout(() => writeTaskWorkspaceSnapshot(userId, { tasks: allTasks, groups }), 1000);
+    return () => clearTimeout(timer);
+  }, [allTasks, groups, userId]);
+
+  const lastUserIdRef = useRef(userId);
+  useEffect(() => {
+    if (userId) lastUserIdRef.current = userId;
+    else if (lastUserIdRef.current) removeTaskWorkspaceSnapshot(lastUserIdRef.current);
+  }, [userId]);
 
   useEffect(() => {
     const now = new Date();

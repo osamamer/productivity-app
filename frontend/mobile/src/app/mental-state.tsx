@@ -10,7 +10,8 @@ import { AppSlider } from '@/components/ui/AppSlider';
 import { MentalStateBadge } from '@/components/mind/MentalStateBadge';
 import { Screen } from '@/components/ui/Screen';
 import { SilentPressable } from '@/components/ui/SilentPressable';
-import { ErrorView, LoadingView } from '@/components/ui/StateView';
+import { SkeletonBlock, SkeletonCards, SkeletonPulse } from '@/components/ui/Skeleton';
+import { ErrorView } from '@/components/ui/StateView';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { reportError } from '@/lib/errors';
 import { useAppTheme } from '@/providers/ThemeProvider';
@@ -205,7 +206,10 @@ export default function MentalStateScreen() {
       onRefresh={() => void resource.reload()}
     >
       {resource.loading && !resource.data ? (
-        <LoadingView />
+        <SkeletonPulse label="Loading your check-ins">
+          <SkeletonBlock width="100%" height={220} radius={20} />
+          <SkeletonCards count={3} height={64} />
+        </SkeletonPulse>
       ) : displayedCheckIn ? (
         <MentalStateResultCard
           checkIn={displayedCheckIn}

@@ -1,12 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Reanimated from 'react-native-reanimated';
 
 import { localDate } from '@/lib/date';
 import { useAppTheme } from '@/providers/ThemeProvider';
 import type { CalendarEventStatus } from '@/types/models';
 import { APP_FONT_SEMIBOLD, AppText } from '../ui/AppText';
 import { Card } from '../ui/Card';
+import { SkeletonBlock, useSkeletonPulse } from '../ui/Skeleton';
 import { SilentPressable } from '../ui/SilentPressable';
 
 export type CalendarItemKind = 'calendarEvent' | 'task' | 'taskGroup' | 'stat';
@@ -69,6 +71,11 @@ function itemLabel(item: CalendarGridItem): string {
   return `${prefix}: ${item.title}${item.timeLabel ? ` at ${item.timeLabel}` : ''}${status}`;
 }
 
+/** How many stand-in items a day shows while the calendar loads: varied, and the same on every load. */
+function placeholderCount(index: number): number {
+  return [1, 0, 2, 1, 0, 1, 2][(index * 3) % 7];
+}
+
 export function MonthCalendarGrid({
   month,
   itemsByDate,
@@ -83,6 +90,7 @@ export function MonthCalendarGrid({
   const currentMonth = month.getMonth();
   const currentYear = month.getFullYear();
   const today = localDate();
+  const pulse = useSkeletonPulse(loading);
 
   return (
     <Card style={styles.card}>
@@ -109,38 +117,40 @@ export function MonthCalendarGrid({
         ))}
       </View>
 
-      {loading ? (
-        <View style={styles.loadingGrid}>
-          <AppText color="muted">Loading your calendar…</AppText>
-        </View>
-      ) : (
-        <View style={styles.grid}>
-          {days.map(day => {
-            const key = localDate(day);
-            const items = itemsByDate.get(key) ?? [];
-            const inMonth = day.getFullYear() === currentYear && day.getMonth() === currentMonth;
-            const isToday = key === today;
-            const visibleItems = items.slice(0, 4);
-            const extraCount = items.length - visibleItems.length;
-            return (
-              <SilentPressable
-                key={key}
-                accessibilityRole="button"
-                accessibilityLabel={`${day.toLocaleDateString()}${items.length ? `, ${items.length} items` : ''}`}
-                onPress={() => onDayPress(key, items)}
-                style={({ pressed }) => [
-                  styles.day,
-                  { borderColor: colors.border, backgroundColor: inMonth ? colors.surface : colors.background },
-                  !inMonth && styles.outsideDay,
-                  isToday && { backgroundColor: todayTint(colors.accent) },
-                  pressed && styles.pressed,
-                ]}>
-                <View style={styles.dayHeader}>
-                  <View style={[styles.dayNumber, isToday && { backgroundColor: colors.accent }]}>
-                    <AppText variant="caption" style={[{ color: isToday ? colors.onAccent : inMonth ? colors.text : colors.textMuted }, isToday && styles.todayNumber]}>{day.getDate()}</AppText>
-                  </View>
-                  {items.length > 0 && <AppText variant="caption" color="muted">{items.length}</AppText>}
+      <View style={styles.grid}>
+        {days.map((day, index) => {
+          const key = localDate(day);
+          const items = itemsByDate.get(key) ?? [];
+          const inMonth = day.getFullYear() === currentYear && day.getMonth() === currentMonth;
+          const isToday = key === today;
+          const visibleItems = items.slice(0, 4);
+          const extraCount = items.length - visibleItems.length;
+          return (
+            <SilentPressable
+              key={key}
+              accessibilityRole="button"
+              accessibilityLabel={`${day.toLocaleDateString()}${items.length ? `, ${items.length} items` : ''}`}
+              onPress={() => onDayPress(key, items)}
+              style={({ pressed }) => [
+                styles.day,
+                { borderColor: colors.border, backgroundColor: inMonth ? colors.surface : colors.background },
+                !inMonth && styles.outsideDay,
+                isToday && { backgroundColor: todayTint(colors.accent) },
+                pressed && styles.pressed,
+              ]}>
+              <View style={styles.dayHeader}>
+                <View style={[styles.dayNumber, isToday && { backgroundColor: colors.accent }]}>
+                  <AppText variant="caption" style={[{ color: isToday ? colors.onAccent : inMonth ? colors.text : colors.textMuted }, isToday && styles.todayNumber]}>{day.getDate()}</AppText>
                 </View>
+                {!loading && items.length > 0 && <AppText variant="caption" color="muted">{items.length}</AppText>}
+              </View>
+              {loading ? (
+                <Reanimated.View style={[styles.items, pulse]}>
+                  {Array.from({ length: placeholderCount(index) }, (_, placeholder) => (
+                    <SkeletonBlock key={placeholder} width={placeholder === 0 ? '100%' : '72%'} height={20} radius={4} />
+                  ))}
+                </Reanimated.View>
+              ) : (
                 <View style={styles.items}>
                   {visibleItems.map(item => {
                     const accent = item.color ?? colors.accent;
@@ -180,11 +190,11 @@ export function MonthCalendarGrid({
                     </SilentPressable>
                   )}
                 </View>
-              </SilentPressable>
-            );
-          })}
-        </View>
-      )}
+              )}
+            </SilentPressable>
+          );
+        })}
+      </View>
     </Card>
   );
 }
@@ -210,6 +220,5 @@ const styles = StyleSheet.create({
   itemText: { flex: 1, minWidth: 0 },
   more: { fontSize: 9, lineHeight: 12, paddingHorizontal: 2 },
   cancelledText: { textDecorationLine: 'line-through' },
-  loadingGrid: { minHeight: 500, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.7 },
 });

@@ -1,7 +1,8 @@
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, AppState, PermissionsAndroid, Platform, View } from 'react-native';
+import { AppState, PermissionsAndroid, Platform, StyleSheet, View } from 'react-native';
 
 import { boundariesUnlockRemaining, clearBoundariesSession, unlockBoundaries } from '@/lib/boundariesSession';
+import { SkeletonBar, SkeletonBlock, SkeletonCards, SkeletonPulse } from '@/components/ui/Skeleton';
 import { useAppTheme } from '@/providers/ThemeProvider';
 import { Boundaries } from '@/services/boundaries';
 import { BoundariesSetup } from './BoundariesSetup';
@@ -67,11 +68,19 @@ export function BoundariesGate({ children }: PropsWithChildren) {
 
   if (state === 'loading') {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}>
-        <ActivityIndicator color={colors.accent} />
+      <View style={[styles.loading, { backgroundColor: colors.background }]}>
+        <SkeletonPulse label="Loading Boundaries">
+          <SkeletonBar width="52%" height={28} />
+          <SkeletonBlock width="100%" height={112} radius={20} />
+          <SkeletonCards count={3} />
+        </SkeletonPulse>
       </View>
     );
   }
   if (state === 'setup') return <BoundariesSetup onDone={() => { unlock(); setState('ready'); }} />;
   return <BoundariesAccessContext.Provider value={access}>{children}</BoundariesAccessContext.Provider>;
 }
+
+const styles = StyleSheet.create({
+  loading: { flex: 1, paddingHorizontal: 18, paddingTop: 72 },
+});

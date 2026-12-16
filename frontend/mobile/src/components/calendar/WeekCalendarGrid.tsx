@@ -1,11 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Reanimated from 'react-native-reanimated';
 
 import { localDate } from '@/lib/date';
 import { useAppTheme } from '@/providers/ThemeProvider';
 import { APP_FONT_SEMIBOLD, AppText } from '../ui/AppText';
 import { SilentPressable } from '../ui/SilentPressable';
+import { SkeletonBlock, useSkeletonPulse } from '../ui/Skeleton';
 import { todayTint, type CalendarGridItem } from './MonthCalendarGrid';
 
 interface WeekCalendarGridProps {
@@ -101,6 +103,7 @@ export function WeekCalendarGrid({
   const { colors } = useAppTheme();
   const days = useMemo(() => weekDays(weekStart), [weekStart]);
   const today = localDate();
+  const pulse = useSkeletonPulse(loading);
 
   return (
     <View style={styles.container}>
@@ -119,51 +122,53 @@ export function WeekCalendarGrid({
         </View>
       </View>
 
-      {loading ? (
-        <View style={styles.loading}>
-          <AppText color="muted">Loading your calendar…</AppText>
-        </View>
-      ) : (
-        <View style={styles.days}>
-          {days.map((day, index) => {
-            const key = localDate(day);
-            const items = itemsByDate.get(key) ?? [];
-            const isToday = key === today;
-            const isPast = key < today;
-            return (
-              <SilentPressable
-                key={key}
-                accessibilityRole="button"
-                accessibilityLabel={`${dayLabel(day)}${isToday ? ', today' : ''}${items.length ? `, ${items.length} items` : ''}`}
-                onPress={() => onDayPress(key, items)}
-                style={({ pressed }) => [
-                  styles.day,
-                  index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-                  isToday && [styles.today, { backgroundColor: todayTint(colors.accent), borderTopColor: 'transparent' }],
-                  pressed && styles.pressed,
-                ]}>
-                <View style={styles.dateColumn}>
-                  <AppText variant="label" style={[styles.weekday, { color: isToday ? colors.accent : colors.textMuted }]}>
-                    {weekdayLabel(day)}
+      <View style={styles.days}>
+        {days.map((day, index) => {
+          const key = localDate(day);
+          const items = itemsByDate.get(key) ?? [];
+          const isToday = key === today;
+          const isPast = key < today;
+          return (
+            <SilentPressable
+              key={key}
+              accessibilityRole="button"
+              accessibilityLabel={`${dayLabel(day)}${isToday ? ', today' : ''}${items.length ? `, ${items.length} items` : ''}`}
+              onPress={() => onDayPress(key, items)}
+              style={({ pressed }) => [
+                styles.day,
+                index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+                isToday && [styles.today, { backgroundColor: todayTint(colors.accent), borderTopColor: 'transparent' }],
+                pressed && styles.pressed,
+              ]}>
+              <View style={styles.dateColumn}>
+                <AppText variant="label" style={[styles.weekday, { color: isToday ? colors.accent : colors.textMuted }]}>
+                  {weekdayLabel(day)}
+                </AppText>
+                <View style={[styles.dateCircle, isToday && { backgroundColor: colors.accent }]}>
+                  <AppText
+                    variant="body"
+                    style={[styles.dateNumber, { color: isToday ? colors.onAccent : isPast ? colors.textMuted : colors.text }, isToday && styles.todayNumber]}>
+                    {day.getDate()}
                   </AppText>
-                  <View style={[styles.dateCircle, isToday && { backgroundColor: colors.accent }]}>
-                    <AppText
-                      variant="body"
-                      style={[styles.dateNumber, { color: isToday ? colors.onAccent : isPast ? colors.textMuted : colors.text }, isToday && styles.todayNumber]}>
-                      {day.getDate()}
-                    </AppText>
-                  </View>
                 </View>
+              </View>
+              {loading ? (
+                <Reanimated.View style={[styles.items, pulse]}>
+                  {Array.from({ length: [2, 1, 1, 2, 1, 0, 1][index] }, (_, placeholder) => (
+                    <SkeletonBlock key={placeholder} width={placeholder === 0 ? '100%' : '64%'} height={36} radius={7} />
+                  ))}
+                </Reanimated.View>
+              ) : (
                 <View style={styles.items}>
                   {items.length > 0
                     ? items.map(item => <CalendarAgendaItem key={item.id} item={item} onPress={() => onItemPress(item)} />)
                     : <AppText variant="caption" color="muted" style={styles.free}>Free</AppText>}
                 </View>
-              </SilentPressable>
-            );
-          })}
-        </View>
-      )}
+              )}
+            </SilentPressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -189,7 +194,6 @@ const styles = StyleSheet.create({
   itemDot: { width: 6, height: 6, borderRadius: 3, flexShrink: 0 },
   itemText: { flex: 1, minWidth: 0 },
   itemTime: { flexShrink: 0 },
-  loading: { minHeight: 320, alignItems: 'center', justifyContent: 'center' },
   cancelledText: { textDecorationLine: 'line-through' },
   pressed: { opacity: 0.7 },
 });

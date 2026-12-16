@@ -8,7 +8,8 @@ import { StatHistoryPreview, type StatHistoryPoint } from '@/components/stats/St
 import { StatEntrySheet } from '@/components/stats/StatEntrySheet';
 import { Card } from '@/components/ui/Card';
 import { AppText } from '@/components/ui/AppText';
-import { LoadingView, ErrorView } from '@/components/ui/StateView';
+import { SkeletonBar, SkeletonBlock, SkeletonPulse } from '@/components/ui/Skeleton';
+import { ErrorView } from '@/components/ui/StateView';
 import { SilentPressable } from '@/components/ui/SilentPressable';
 import { formatShortDate, localDate } from '@/lib/date';
 import { formatDurationValue, formatTimeValue } from '@/lib/statValues';
@@ -180,7 +181,12 @@ export default function StatDetailScreen() {
   }
 
   if (resource.loading && !resource.data) {
-    return <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}><LoadingView label="Loading stat details…" /></SafeAreaView>;
+    return <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
+      <SkeletonPulse label="Loading stat details" style={styles.placeholder}>
+        <SkeletonBar width={180} height={22} />
+        <SkeletonBlock width="100%" height="80%" radius={16} />
+      </SkeletonPulse>
+    </SafeAreaView>;
   }
 
   if (resource.error && !resource.data) {
@@ -396,6 +402,7 @@ export default function StatDetailScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
+  placeholder: { flex: 1, alignItems: 'center', paddingHorizontal: 14, paddingTop: 14, paddingBottom: 70 },
   chartArea: { flex: 1, minHeight: 0, justifyContent: 'flex-start', paddingHorizontal: 8, paddingTop: 4, paddingBottom: 70 },
   chartHeader: { minHeight: 50, flexShrink: 0, position: 'relative', paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   backButton: { position: 'absolute', left: 0, top: 1, width: 36, height: 28, alignItems: 'flex-start', justifyContent: 'center', zIndex: 1 },

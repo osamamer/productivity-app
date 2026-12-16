@@ -9,7 +9,8 @@ import { AppInput } from '@/components/ui/AppInput';
 import { AppPopup } from '@/components/ui/AppPopup';
 import { AppText } from '@/components/ui/AppText';
 import { Screen } from '@/components/ui/Screen';
-import { ErrorView, LoadingView } from '@/components/ui/StateView';
+import { SkeletonLines, SkeletonPulse } from '@/components/ui/Skeleton';
+import { ErrorView } from '@/components/ui/StateView';
 import { SilentPressable } from '@/components/ui/SilentPressable';
 import { useAsyncData } from '@/hooks/useAsyncData';
 import { reportError } from '@/lib/errors';
@@ -384,7 +385,7 @@ export default function NoteEditorScreen() {
         </SilentPressable>
       </View>
 
-      {resource.loading && <LoadingView label="Loading note…" />}
+      {resource.loading && <SkeletonPulse label="Loading note"><SkeletonLines count={7} /></SkeletonPulse>}
       {resource.error && !resource.data && <ErrorView message={resource.error} retry={() => void resource.reload()} />}
       {editorReady && (
         <View style={styles.workspace}>

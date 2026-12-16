@@ -11,6 +11,7 @@ import { AppButton } from '@/components/ui/AppButton';
 import { AppText } from '@/components/ui/AppText';
 import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
+import { SkeletonCards, SkeletonPulse } from '@/components/ui/Skeleton';
 import { SilentPressable } from '@/components/ui/SilentPressable';
 import { useAppPopup } from '@/providers/PopupProvider';
 import { useAppTheme } from '@/providers/ThemeProvider';
@@ -185,7 +186,9 @@ export default function BoundariesHome() {
       </Card>
 
       <BoundariesLockCard />
-      {status && <BoundaryStatusCard rows={boundaryStatusRows(status.rules, status.usage)} apps={apps} />}
+      {status
+        ? <BoundaryStatusCard rows={boundaryStatusRows(status.rules, status.usage)} apps={apps} />
+        : <SkeletonPulse label="Loading today's status"><SkeletonCards count={1} height={110} /></SkeletonPulse>}
 
       <SettingRow
         icon="apps-outline"
