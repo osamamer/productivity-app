@@ -15,4 +15,7 @@ interface IBoundariesShellService {
 
     // Same as `adb shell cmd notification allow_listener <component>`. Returns true on success.
     boolean allowNotificationListener(String flattenedComponent) = 3;
+
+    // True when at least one process for the package is currently alive (`pidof <packageName>`).
+    boolean isPackageRunning(String packageName) = 4;
 }

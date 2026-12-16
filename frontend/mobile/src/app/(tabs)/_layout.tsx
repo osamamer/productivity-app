@@ -1,8 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { useEffect } from 'react';
 
 import { APP_FONT_SEMIBOLD } from '@/components/ui/AppText';
+import { useAuth } from '@/providers/AuthProvider';
 import { useAppTheme } from '@/providers/ThemeProvider';
+import { warmMentalPages, warmMorePages } from '@/services/pageResources';
+
+const PREFETCH_DELAY_MS = 800;
 
 const icons: Record<string, { active: keyof typeof Ionicons.glyphMap; inactive: keyof typeof Ionicons.glyphMap }> = {
   index: { active: 'home', inactive: 'home-outline' },
@@ -14,6 +19,16 @@ const icons: Record<string, { active: keyof typeof Ionicons.glyphMap; inactive: 
 
 export default function TabLayout() {
   const { colors } = useAppTheme();
+  const { user } = useAuth();
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      warmMentalPages(user?.id);
+      warmMorePages();
+    }, PREFETCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [user?.id]);
+
   return (
     <Tabs
       screenOptions={({ route }) => ({

@@ -9,7 +9,9 @@ import { CountdownDisplaySection } from '../components/boundaries/CountdownDispl
 import { BoundaryStatusSection } from '../components/boundaries/BoundaryStatusSection';
 import { useBoundaryEditLock } from '../components/boundaries/useBoundaryEditLock';
 import { sectionIdFor, type BoundaryFocus } from '../components/boundaries/boundaryFocus';
+import { TIMEOUT_STATE_KEY, timeoutStateResource } from '../services/cache/wellbeingCache';
 import { desktopTimeouts, type DesktopTimeouts, type TimeoutState } from '../services/desktop';
+import { keepUnchanged } from '../services/utils/keepUnchanged';
 
 const REFRESH_MS = 5000;
 
@@ -22,7 +24,7 @@ export function BoundariesPage() {
 }
 
 function Boundaries({ timeouts }: { timeouts: DesktopTimeouts }) {
-    const [state, setState] = useState<TimeoutState | null>(null);
+    const [state, setState] = useState<TimeoutState | null>(() => timeoutStateResource.peek(TIMEOUT_STATE_KEY)?.value ?? null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [notice, setNotice] = useState<Notice | null>(null);
     const [focus, setFocus] = useState<BoundaryFocus | null>(null);
@@ -36,7 +38,8 @@ function Boundaries({ timeouts }: { timeouts: DesktopTimeouts }) {
         try {
             const next = await timeouts.getState();
             if (request !== requests.latestRequest) return;
-            setState(next);
+            timeoutStateResource.set(TIMEOUT_STATE_KEY, next);
+            setState(current => (current ? keepUnchanged(current, next) : next));
             setLoadError(null);
         } catch (error) {
             if (request !== requests.latestRequest) return;

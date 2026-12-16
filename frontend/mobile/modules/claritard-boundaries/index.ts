@@ -57,6 +57,8 @@ export interface BoundariesNativeModule {
   /** JSON {surface, text, accent, background, onAccent} (#RRGGBB) for what the background service draws. */
   setAppearance(json: string): Promise<void>;
   openAppSettings(): Promise<void>;
+  /** Dismisses expired app notifications natively and schedules a wakeup for the next expiry. */
+  sweepExpiredNotifications(): Promise<void>;
 }
 
 /** Android only: other platforms expose no API for watching or stopping other apps. */

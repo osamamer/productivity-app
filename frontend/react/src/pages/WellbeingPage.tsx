@@ -1,10 +1,11 @@
-import type { ComponentType } from 'react';
+import { useEffect, type ComponentType } from 'react';
 import { Box, Tab, Tabs, Typography } from '@mui/material';
 import { Link as RouterLink, Navigate, useLocation } from 'react-router-dom';
 import { PageWrapper } from '../components/PageWrapper';
 import { WellbeingReport } from '../components/wellbeing/WellbeingReport';
 import { WellbeingToday } from '../components/wellbeing/WellbeingToday';
 import { hasWellbeing, WELLBEING_TABS, type WellbeingTabId } from '../components/wellbeing/wellbeingTabs';
+import { warmWellbeingData } from '../services/cache/wellbeingCache';
 import { BoundariesPage } from './BoundariesPage';
 
 const TAB_BODIES: Record<WellbeingTabId, ComponentType> = {
@@ -17,6 +18,10 @@ const TAB_BODIES: Record<WellbeingTabId, ComponentType> = {
 export function WellbeingPage() {
     const { pathname } = useLocation();
     const current = WELLBEING_TABS.find(tab => pathname === tab.path);
+
+    useEffect(() => {
+        if (hasWellbeing) warmWellbeingData({ allPeriods: true });
+    }, []);
 
     if (!hasWellbeing) return <Navigate to="/" replace />;
     if (!current) return <Navigate to={WELLBEING_TABS[0].path} replace />;

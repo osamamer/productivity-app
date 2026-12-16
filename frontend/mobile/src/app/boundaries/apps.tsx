@@ -7,11 +7,13 @@ import { AppInput } from '@/components/ui/AppInput';
 import { AppText } from '@/components/ui/AppText';
 import { Screen } from '@/components/ui/Screen';
 import { SilentPressable } from '@/components/ui/SilentPressable';
-import { rememberInstalledApps } from '@/lib/boundaryAppsCache';
+import { cachedInstalledApps, loadInstalledApps } from '@/lib/boundaryAppsCache';
 import { type AppRule, type AppUsage, summarizeRule, summarizeUsage } from '@/lib/boundaryRules';
+import { readPage } from '@/lib/pageCache';
 import { SkeletonIconRows, SkeletonPulse } from '@/components/ui/Skeleton';
 import { useAppTheme } from '@/providers/ThemeProvider';
 import { Boundaries, type InstalledApp } from '@/services/boundaries';
+import { BOUNDARIES_STATUS_KEY, type BoundariesStatus } from '@/services/pageResources';
 
 interface Loaded {
   apps: InstalledApp[];
@@ -19,24 +21,35 @@ interface Loaded {
   usage: Record<string, AppUsage>;
 }
 
+function buildLoaded(appsList: InstalledApp[], rulesList: AppRule[], usage: Record<string, AppUsage>): Loaded {
+  const rules: Record<string, AppRule> = {};
+  for (const rule of rulesList) rules[rule.pkg] = rule;
+  const sorted = [...appsList].sort(
+    (a, b) => Number(!rules[a.packageName]) - Number(!rules[b.packageName]) || a.appName.localeCompare(b.appName),
+  );
+  return { apps: sorted, rules, usage };
+}
+
+function readCached(): Loaded | null {
+  const apps = cachedInstalledApps();
+  const status = readPage<BoundariesStatus>(BOUNDARIES_STATUS_KEY)?.value;
+  if (!apps || !status) return null;
+  return buildLoaded(apps, status.rules, status.usage);
+}
+
 async function load(): Promise<Loaded> {
   if (!Boundaries) return { apps: [], rules: {}, usage: {} };
   const [apps, rulesJson, usageJson] = await Promise.all([
-    Boundaries.getInstalledApps(),
+    loadInstalledApps(),
     Boundaries.getRules(),
     Boundaries.getUsageToday(),
   ]);
-  const rules: Record<string, AppRule> = {};
-  for (const rule of JSON.parse(rulesJson) as AppRule[]) rules[rule.pkg] = rule;
-  // Apps with rules first, then alphabetical.
-  apps.sort((a, b) => Number(!rules[a.packageName]) - Number(!rules[b.packageName]) || a.appName.localeCompare(b.appName));
-  rememberInstalledApps(apps);
-  return { apps, rules, usage: JSON.parse(usageJson) as Record<string, AppUsage> };
+  return buildLoaded(apps, JSON.parse(rulesJson) as AppRule[], JSON.parse(usageJson) as Record<string, AppUsage>);
 }
 
 export default function BoundaryApps() {
   const { colors } = useAppTheme();
-  const [data, setData] = useState<Loaded | null>(null);
+  const [data, setData] = useState<Loaded | null>(() => readCached());
   const [query, setQuery] = useState('');
 
   useFocusEffect(useCallback(() => {

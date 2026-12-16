@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Alert, Box, Card, Skeleton, Stack, Typography } from '@mui/material';
 import { desktopUsage, type UsageDailyTotals } from '../../services/desktop';
 import { useRevalidatingResource } from '../../hooks/useRevalidatingResource';
-import { screenTotalsResource, TOTALS_FRESH_MS } from '../../services/cache/screenTimeCache';
+import { LIVE_REFRESH_MS, screenTotalsResource, TOTALS_FRESH_MS } from '../../services/cache/screenTimeCache';
 import { formatScreenDuration } from '../day/screenTimeText';
 import { ScreenTimeSetup } from '../day/ScreenTimeSetup';
 import { ScreenTimeSummary } from '../day/ScreenTimeSummary';
@@ -26,7 +26,7 @@ function useDailyTotals(period: ReportPeriod, enabled: boolean) {
         screenTotalsResource,
         enabled && getDailyTotals ? `${from}:${to}` : null,
         getDailyTotals ? () => getDailyTotals(from, to) : noTotals,
-        { freshMs: TOTALS_FRESH_MS, keepPrevious: true },
+        { freshMs: TOTALS_FRESH_MS, refreshEveryMs: LIVE_REFRESH_MS, keepPrevious: true },
     );
     // Stable per key so the report below is not rebuilt every render.
     const stableWindow = useMemo(() => ({ from: new Date(from), to: new Date(to) }), [from, to]);

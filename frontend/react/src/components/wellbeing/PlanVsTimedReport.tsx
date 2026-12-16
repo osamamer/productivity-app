@@ -8,11 +8,15 @@ import { useNow } from '../../hooks/useActivityTimer';
 import { useRevalidatingResource } from '../../hooks/useRevalidatingResource';
 import { activitySessionService } from '../../services/api/activitySessionService';
 import { eventService } from '../../services/api/eventService';
-import { RevalidatingResource } from '../../services/cache/revalidatingResource';
-import { desktopUsage, type ClassifiedScreenSpan } from '../../services/desktop';
+import { TOTALS_FRESH_MS } from '../../services/cache/screenTimeCache';
+import {
+    wellbeingClassifiedScreenResource,
+    wellbeingEventsResource,
+    wellbeingSessionsResource,
+} from '../../services/cache/wellbeingCache';
+import { desktopUsage } from '../../services/desktop';
 import { getAuthCacheScope } from '../../services/utils/authHeaders';
 import { Activity } from '../../types/Activity';
-import { ActivitySession } from '../../types/ActivitySession';
 import { CalendarEvent } from '../../types/CalendarEvent';
 import { activityHex } from '../activity/activityColors';
 import { expandCalendarEvent } from '../calendar/recurrence';
@@ -21,11 +25,6 @@ import { ComparisonBars } from './ComparisonBars';
 import { addClassifiedScreenTime, compareByActivity, compareByBucket, timedSpan, type ActivityComparison, type Span } from './planVsTimed';
 import { reportWindow, type ReportPeriod } from './screenTimeReportData';
 import { StatTile } from './StatTile';
-
-const KEEP_MS = 24 * 60 * 60 * 1000;
-const eventsResource = new RevalidatingResource<CalendarEvent[]>({ keepMs: KEEP_MS, maxEntries: 2 });
-const classifiedScreenResource = new RevalidatingResource<ClassifiedScreenSpan[]>({ keepMs: KEEP_MS, maxEntries: 8 });
-const sessionsResource = new RevalidatingResource<ActivitySession[]>({ keepMs: KEEP_MS, maxEntries: 8 });
 
 function plannedSpans(events: CalendarEvent[], from: Date, to: Date): Span[] {
     return events.filter(event => event.activityId).flatMap(event => expandCalendarEvent(event, from, to)
@@ -67,12 +66,12 @@ export function PlanVsTimedReport({ period, activityByApp }: { period: ReportPer
     const to = window.to.getTime();
     const scope = getAuthCacheScope();
     const activities = useActivities();
-    const events = useRevalidatingResource(eventsResource, `${scope}:events`, () => eventService.getEvents(true), { freshMs: 60_000 });
+    const events = useRevalidatingResource(wellbeingEventsResource, `${scope}:events`, () => eventService.getEvents(true), { freshMs: TOTALS_FRESH_MS });
     const sessions = useRevalidatingResource(
-        sessionsResource,
+        wellbeingSessionsResource,
         `${scope}:${from}:${to}`,
         () => activitySessionService.getBetween(new Date(from), new Date(to)),
-        { freshMs: 0, keepPrevious: true },
+        { freshMs: TOTALS_FRESH_MS, refreshEveryMs: 60_000, keepPrevious: true },
     );
 
     const assignmentKey = activityByApp && Object.keys(activityByApp).length
@@ -80,10 +79,10 @@ export function PlanVsTimedReport({ period, activityByApp }: { period: ReportPer
         : null;
     const getActivityTime = desktopUsage?.getActivityTime;
     const classified = useRevalidatingResource(
-        classifiedScreenResource,
+        wellbeingClassifiedScreenResource,
         getActivityTime && assignmentKey ? `${scope}:${from}:${to}:${assignmentKey}` : null,
         () => getActivityTime?.(from, to) ?? Promise.resolve([]),
-        { freshMs: 0, refreshEveryMs: 60_000 },
+        { freshMs: TOTALS_FRESH_MS, refreshEveryMs: 60_000, keepPrevious: true },
     );
 
     const report = useMemo(() => {

@@ -22,20 +22,13 @@ import { useAppTheme } from '@/providers/ThemeProvider';
 import { useAppPopup } from '@/providers/PopupProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { api } from '@/services/api';
+import { loadStatsPage, type StatsPageData } from '@/services/pageResources';
 import { reportError } from '@/lib/errors';
 import { booleanStatColor } from '@/lib/statMorality';
 import { localDate } from '@/lib/date';
 import { registerStatDefinitions } from '@/lib/optimisticStats';
 import { formatDurationValue, formatTimeValue } from '@/lib/statValues';
 import type { StatDefinition, StatEntry, StatGroup } from '@/types/models';
-
-interface StatsData { definitions: StatDefinition[]; entries: StatEntry[]; groups: StatGroup[] }
-
-const AUTOMATIC_SYSTEM_KEYS = new Set(['meditated', 'meditation_minutes']);
-function isManualDefinition(definition: StatDefinition): boolean {
-  if (definition.archived) return false;
-  return !definition.systemKey || !AUTOMATIC_SYSTEM_KEYS.has(definition.systemKey);
-}
 
 function statValue(definition: StatDefinition, entry: StatEntry | undefined): string {
   if (!entry) return 'Not logged';
@@ -63,14 +56,7 @@ export default function StatsScreen() {
   const { confirm, showError } = useAppPopup();
   const { user } = useAuth();
   const groupPreferencesKey = statGroupPreferencesStorageKey(user?.id);
-  const resource = useAsyncData<StatsData>(async () => {
-    const [definitions, entries, groups] = await Promise.all([
-      api.stats.definitions(),
-      api.stats.today(),
-      api.stats.groups(),
-    ]);
-    return { definitions: definitions.filter(isManualDefinition), entries, groups };
-  }, `stats:${localDate()}`);
+  const resource = useAsyncData<StatsPageData>(loadStatsPage, `stats:${localDate()}`);
   const [selected, setSelected] = useState<StatDefinition | null>(null);
   const [selectedInitialDate, setSelectedInitialDate] = useState<string | undefined>();
   const [logSheetOpen, setLogSheetOpen] = useState(false);

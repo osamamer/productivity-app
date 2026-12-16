@@ -20,12 +20,8 @@ import { reportError } from '@/lib/errors';
 import { useAppPopup } from '@/providers/PopupProvider';
 import { useAppTheme } from '@/providers/ThemeProvider';
 import { api } from '@/services/api';
+import { loadNotesPage, type NotesPageData } from '@/services/pageResources';
 import type { Note, NoteCategory } from '@/types/models';
-
-type NotesData = {
-  notes: Note[];
-  categories: NoteCategory[];
-};
 
 type NotesFilter = 'all' | 'pinned' | 'uncategorized' | string;
 
@@ -46,10 +42,7 @@ export default function NotesScreen() {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { confirm, showError } = useAppPopup();
-  const resource = useAsyncData<NotesData>(async () => {
-    const [notes, categories] = await Promise.all([api.notes.all(), api.notes.categories()]);
-    return { notes, categories };
-  }, 'notes');
+  const resource = useAsyncData<NotesPageData>(loadNotesPage, 'notes');
   const [creating, setCreating] = useState(false);
   const [activeFilter, setActiveFilter] = useState<NotesFilter>('all');
   const [selectionMode, setSelectionMode] = useState(false);

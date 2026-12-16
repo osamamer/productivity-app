@@ -18,6 +18,7 @@ import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.Executors
 
 private const val MIN_PASSWORD_LENGTH = 8
 private const val ICON_SIZE_PX = 96
@@ -29,6 +30,8 @@ class BoundariesException(code: String, message: String) : CodedException(code, 
  * input and translates between JavaScript values and the Android APIs.
  */
 class BoundariesModule : Module() {
+
+    private val appsExecutor = Executors.newSingleThreadExecutor()
 
     private val context: Context
         get() = appContext.reactContext?.applicationContext ?: throw BoundariesException("NO_CONTEXT", "The app is not ready yet")
@@ -92,7 +95,16 @@ class BoundariesModule : Module() {
 
         // ---- Apps and rules ----
 
-        AsyncFunction("getInstalledApps") { listInstalledApps() }
+        AsyncFunction("getInstalledApps") { promise: Promise ->
+            val appContext = context
+            appsExecutor.execute {
+                try {
+                    promise.resolve(listInstalledApps(appContext))
+                } catch (e: Exception) {
+                    promise.reject("LIST_APPS_FAILED", e.message ?: "Could not list installed apps", e)
+                }
+            }
+        }
 
         /** All rules as a JSON array (see AppRule.toJson for the shape). */
         AsyncFunction("getRules") { AppRule.listToJson(BoundariesPrefs.getRules(context).values) }
@@ -220,6 +232,10 @@ class BoundariesModule : Module() {
             }
             startActivityPreferringCurrentActivity(intent)
         }
+
+        AsyncFunction("sweepExpiredNotifications") {
+            ExpiredNotificationSweeper.sweep(context)
+        }
     }
 
     private fun isAccessibilityServiceEnabled(): Boolean {
@@ -238,14 +254,14 @@ class BoundariesModule : Module() {
         return dpm.isAdminActive(ComponentName(context, BoundariesAdminReceiver::class.java))
     }
 
-    private fun listInstalledApps(): List<Map<String, String>> {
-        val pm = context.packageManager
+    private fun listInstalledApps(ctx: Context): List<Map<String, String>> {
+        val pm = ctx.packageManager
         val launcherIntent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
         val seen = HashSet<String>()
         val result = ArrayList<Map<String, String>>()
         for (info in pm.queryIntentActivities(launcherIntent, 0)) {
             val packageName = info.activityInfo.packageName
-            if (packageName == context.packageName || !seen.add(packageName)) continue
+            if (packageName == ctx.packageName || !seen.add(packageName)) continue
             val appInfo = info.activityInfo.applicationInfo
             val app = mutableMapOf("packageName" to packageName, "appName" to pm.getApplicationLabel(appInfo).toString())
             try {

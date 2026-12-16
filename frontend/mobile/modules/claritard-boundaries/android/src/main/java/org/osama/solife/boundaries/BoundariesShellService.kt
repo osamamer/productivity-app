@@ -67,6 +67,15 @@ class BoundariesShellService : IBoundariesShellService.Stub() {
         }
     }
 
+    override fun isPackageRunning(packageName: String): Boolean {
+        return try {
+            Runtime.getRuntime().exec(arrayOf("pidof", packageName)).waitFor() == 0
+        } catch (e: Exception) {
+            Log.w("BoundariesShell", "Could not check whether $packageName is running", e)
+            true
+        }
+    }
+
     private fun runForOutput(vararg cmd: String): String {
         val process = Runtime.getRuntime().exec(cmd)
         val out = process.inputStream.bufferedReader().readText().trim()

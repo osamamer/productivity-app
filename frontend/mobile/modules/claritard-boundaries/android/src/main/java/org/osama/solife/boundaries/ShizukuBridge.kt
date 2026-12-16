@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.util.Log
 import rikka.shizuku.Shizuku
 import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -42,6 +43,8 @@ object ShizukuBridge {
     private const val PERMISSION_REQUEST_CODE = 411
     private const val CALL_TIMEOUT_MS = 800L
     private const val STOP_REQUEST_LIFETIME_MS = 20_000L
+    private const val RUNNING_REFRESH_MS = 2_500L
+    private const val RUNNING_STALE_MS = 10_000L
 
     // Cached pool, not a single thread: if one call genuinely hangs forever on a dead Binder,
     // it just leaks that one thread - it must never block later calls from getting a fresh one.
@@ -61,13 +64,15 @@ object ShizukuBridge {
     @Volatile private var binding = false
     @Volatile private var initialized = false
     private val pendingStops = HashMap<String, Long>()
+    private val runningCache = ConcurrentHashMap<String, Pair<Boolean, Long>>()
+    private val runningChecksInFlight = ConcurrentHashMap.newKeySet<String>()
 
     private val userServiceArgs by lazy {
         Shizuku.UserServiceArgs(ComponentName(packageName ?: error("ShizukuBridge.initialize was not called"), BoundariesShellService::class.java.name))
             .daemon(false)
             .processNameSuffix("boundaries_shell")
             .debuggable(false)
-            .version(3) // Bump whenever the AIDL changes so Shizuku restarts a stale service.
+            .version(4) // Bump whenever the AIDL changes so Shizuku restarts a stale service.
     }
 
     private val connection = object : ServiceConnection {
@@ -151,6 +156,43 @@ object ShizukuBridge {
         Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
     } catch (e: Throwable) {
         false
+    }
+
+    /** Records that [packageName] is known to be alive right now (e.g. in foreground or playing audio). */
+    fun markPackageRunning(packageName: String) {
+        runningCache[packageName] = true to SystemClock.elapsedRealtime()
+    }
+
+    /**
+     * Non-blocking check of whether [packageName] still has a live process, backed by the bound
+     * Shizuku shell service. Returns null when Shizuku is not bound or no fresh reading exists yet,
+     * and refreshes stale entries asynchronously so the accessibility ticker never blocks.
+     */
+    fun isPackageRunningCached(packageName: String): Boolean? {
+        val service = userService
+        if (service == null) {
+            ensureBound()
+            return null
+        }
+        val now = SystemClock.elapsedRealtime()
+        val cached = runningCache[packageName]
+        if (cached == null || now - cached.second >= RUNNING_REFRESH_MS) {
+            if (runningChecksInFlight.add(packageName)) {
+                ioExecutor.execute {
+                    try {
+                        val running = service.isPackageRunning(packageName)
+                        runningCache[packageName] = running to SystemClock.elapsedRealtime()
+                    } catch (e: Throwable) {
+                        Log.d(TAG, "isPackageRunning failed for $packageName", e)
+                        userService = null
+                        ensureBound()
+                    } finally {
+                        runningChecksInFlight.remove(packageName)
+                    }
+                }
+            }
+        }
+        return cached?.takeIf { now - it.second < RUNNING_STALE_MS }?.first
     }
 
     /** Queue a recent stop until the privileged service binds, without blocking accessibility. */

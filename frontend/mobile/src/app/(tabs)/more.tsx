@@ -1,9 +1,14 @@
+import { useCallback } from 'react';
+import { useFocusEffect } from 'expo-router';
+
 import { featureDescriptions } from '../../../../shared/featureDescriptions';
 import { FeatureLinkCard } from '@/components/ui/FeatureLinkCard';
 import { Screen } from '@/components/ui/Screen';
 import { Boundaries } from '@/services/boundaries';
+import { warmMorePages } from '@/services/pageResources';
 
 export default function MoreScreen() {
+  useFocusEffect(useCallback(() => { warmMorePages(); }, []));
   return (
     <Screen contentStyle={{ paddingTop: 12 }}>
       <FeatureLinkCard title="Notes" description="Capture and revisit what matters." icon="document-text-outline" href="/notes" />

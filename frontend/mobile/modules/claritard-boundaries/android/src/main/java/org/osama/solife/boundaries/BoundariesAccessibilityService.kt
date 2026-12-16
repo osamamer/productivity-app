@@ -67,6 +67,7 @@ class BoundariesAccessibilityService : AccessibilityService() {
     private val delayOverlay by lazy { BoundaryDelayOverlay(this, ::finishDelay, ::cancelDelay) }
     private var currentFg: String? = null
     private var lastTickAt = 0L
+    private var lastNotificationSweepAt = 0L
     private var screenUsable = true
     private var unknownFgTicks = 0
     private val recentKicks = HashMap<String, Long>()
@@ -120,6 +121,10 @@ class BoundariesAccessibilityService : AccessibilityService() {
         val delta = (now - lastTickAt).coerceIn(0, MAX_TICK_DELTA_MS)
         lastTickAt = now
         val ctx = applicationContext
+        if (now - lastNotificationSweepAt >= NOTIFICATION_SWEEP_MS) {
+            lastNotificationSweepAt = now
+            ExpiredNotificationSweeper.sweep(ctx, now)
+        }
         if (!BoundariesPrefs.isEnforcementActive(ctx)) {
             currentFg = null
             delayOverlay.forget()
@@ -142,7 +147,16 @@ class BoundariesAccessibilityService : AccessibilityService() {
         } else if (fg != null) {
             rules[fg]?.let { handleVerdict(fg, UsageTracker.onTick(ctx, it, now, delta, labelFor(fg))) }
         }
-        BoundaryCountdownNotification.update(ctx, UsageTracker.countdowns(ctx, now, currentFg, rules), ::labelFor)
+        if (currentFg != null) ShizukuBridge.markPackageRunning(currentFg!!)
+        val activeCountdowns = UsageTracker.countdowns(ctx, now, currentFg, rules).filterKeys { pkg ->
+            if (pkg == currentFg) return@filterKeys true
+            if (MediaStopper.isPlaying(ctx, pkg)) {
+                ShizukuBridge.markPackageRunning(pkg)
+                return@filterKeys true
+            }
+            ShizukuBridge.isPackageRunningCached(pkg) != false
+        }
+        BoundaryCountdownNotification.update(ctx, activeCountdowns, ::labelFor)
     }
 
     private fun stopExpiredTimedApps(now: Long, usable: Boolean, rules: Map<String, AppRule>) {
@@ -347,6 +361,7 @@ class BoundariesAccessibilityService : AccessibilityService() {
     companion object {
         private const val TAG = "BoundariesA11y"
         private const val TICK_MS = 1000L
+        private const val NOTIFICATION_SWEEP_MS = 30_000L
         private const val MAX_TICK_DELTA_MS = 3000L
         private const val KICK_DEBOUNCE_MS = 2000L
         private const val UNKNOWN_FG_TICKS = 3

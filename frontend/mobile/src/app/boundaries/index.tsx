@@ -15,63 +15,33 @@ import { SkeletonCards, SkeletonPulse } from '@/components/ui/Skeleton';
 import { SilentPressable } from '@/components/ui/SilentPressable';
 import { useAppPopup } from '@/providers/PopupProvider';
 import { useAppTheme } from '@/providers/ThemeProvider';
-import { rememberInstalledApps } from '@/lib/boundaryAppsCache';
-import type { AppRule, AppUsage } from '@/lib/boundaryRules';
+import { cachedInstalledAppsMap, loadInstalledApps } from '@/lib/boundaryAppsCache';
+import { readPage } from '@/lib/pageCache';
 import { boundaryStatusRows } from '@/lib/boundaryStatus';
-import { Boundaries, type EnforcementState, type InstalledApp } from '@/services/boundaries';
+import { Boundaries, type InstalledApp } from '@/services/boundaries';
+import { BOUNDARIES_STATUS_KEY, type BoundariesStatus, loadBoundariesStatus } from '@/services/pageResources';
 
 // Usage counts come from the background service; re-read them this often while the page is open.
 const USAGE_REFRESH_MS = 15_000;
-
-interface Status {
-  enforcement: EnforcementState;
-  rules: AppRule[];
-  usage: Record<string, AppUsage>;
-  accessibility: boolean;
-  deviceAdmin: boolean;
-  shizukuRunning: boolean;
-  shizukuGranted: boolean;
-  mediaControl: boolean;
-}
 
 function formatCountdown(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
-async function loadStatus(): Promise<Status | null> {
-  if (!Boundaries) return null;
-  const [enforcement, rules, usage, accessibility, deviceAdmin, shizukuRunning, shizukuGranted, mediaControl] = await Promise.all([
-    Boundaries.getEnforcementState(),
-    Boundaries.getRules(),
-    Boundaries.getUsageToday(),
-    Boundaries.isAccessibilityServiceEnabled(),
-    Boundaries.isDeviceAdminActive(),
-    Boundaries.isShizukuRunning(),
-    Boundaries.isShizukuPermissionGranted(),
-    Boundaries.isMediaControlAllowed(),
-  ]);
-  return {
-    enforcement,
-    rules: JSON.parse(rules) as AppRule[],
-    usage: JSON.parse(usage) as Record<string, AppUsage>,
-    accessibility, deviceAdmin, shizukuRunning, shizukuGranted, mediaControl,
-  };
-}
-
 export default function BoundariesHome() {
   const { colors } = useAppTheme();
   const popup = useAppPopup();
   const { editable } = useBoundariesAccess();
-  const [apps, setApps] = useState<Map<string, InstalledApp>>(() => new Map());
-  const [status, setStatus] = useState<Status | null>(null);
+  const [apps, setApps] = useState<Map<string, InstalledApp>>(() => cachedInstalledAppsMap());
+  const [status, setStatus] = useState<BoundariesStatus | null>(() => readPage<BoundariesStatus>(BOUNDARIES_STATUS_KEY)?.value ?? null);
   const [now, setNow] = useState(() => Date.now());
   const [prompt, setPrompt] = useState<'pause' | 'master' | null>(null);
   const [enablingViaShizuku, setEnablingViaShizuku] = useState(false);
   const [allowingMediaViaShizuku, setAllowingMediaViaShizuku] = useState(false);
 
   const refresh = useCallback(() => {
-    loadStatus().then(setStatus).catch(cause => console.error('Could not load Boundaries status:', cause));
+    loadBoundariesStatus(true).then(setStatus).catch(cause => console.error('Could not load Boundaries status:', cause));
   }, []);
 
   useFocusEffect(useCallback(() => {
@@ -81,11 +51,8 @@ export default function BoundariesHome() {
   }, [refresh]));
 
   useEffect(() => {
-    Boundaries?.getInstalledApps()
-      .then(list => {
-        rememberInstalledApps(list);
-        setApps(new Map(list.map(app => [app.packageName, app])));
-      })
+    loadInstalledApps()
+      .then(list => setApps(new Map(list.map(app => [app.packageName, app]))))
       .catch(cause => console.error('Could not load installed apps for Boundaries:', cause));
   }, []);
 

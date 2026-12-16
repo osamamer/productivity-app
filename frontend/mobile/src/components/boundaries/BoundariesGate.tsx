@@ -2,9 +2,10 @@ import { createContext, PropsWithChildren, useCallback, useContext, useEffect, u
 import { AppState, PermissionsAndroid, Platform, StyleSheet, View } from 'react-native';
 
 import { boundariesUnlockRemaining, clearBoundariesSession, unlockBoundaries } from '@/lib/boundariesSession';
+import { readPage, writePage } from '@/lib/pageCache';
 import { SkeletonBar, SkeletonBlock, SkeletonCards, SkeletonPulse } from '@/components/ui/Skeleton';
 import { useAppTheme } from '@/providers/ThemeProvider';
-import { Boundaries } from '@/services/boundaries';
+import { BOUNDARIES_PASSWORDS_KEY, loadBoundariesPasswordsSet } from '@/services/pageResources';
 import { BoundariesSetup } from './BoundariesSetup';
 
 interface BoundariesAccess {
@@ -26,7 +27,11 @@ export function useBoundariesAccess(): BoundariesAccess {
  */
 export function BoundariesGate({ children }: PropsWithChildren) {
   const { colors } = useAppTheme();
-  const [state, setState] = useState<'loading' | 'setup' | 'ready'>('loading');
+  const [state, setState] = useState<'loading' | 'setup' | 'ready'>(() => {
+    const cached = readPage<boolean>(BOUNDARIES_PASSWORDS_KEY);
+    if (!cached) return 'loading';
+    return cached.value ? 'ready' : 'setup';
+  });
   const [editable, setEditable] = useState(() => boundariesUnlockRemaining() > 0);
 
   const unlock = useCallback(() => {
@@ -39,17 +44,24 @@ export function BoundariesGate({ children }: PropsWithChildren) {
   }, []);
 
   useEffect(() => {
-    void (async () => {
-      if (Platform.OS === 'android' && Platform.Version >= 33) {
-        try {
-          await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
-        } catch (cause) {
+    let active = true;
+    void loadBoundariesPasswordsSet()
+      .then(hasPasswords => {
+        if (active) setState(hasPasswords ? 'ready' : 'setup');
+      })
+      .catch(cause => {
+        console.error('Could not check Boundaries password status:', cause);
+        if (active) setState('setup');
+      });
+    if (Platform.OS === 'android' && Platform.Version >= 33) {
+      void PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS)
+        .then(granted => (granted ? undefined : PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS)))
+        .catch(cause => {
           // Non-fatal: the status notification just won't be visible.
           console.warn('Notification permission request failed:', cause);
-        }
-      }
-      setState((await Boundaries?.hasPasswordsSet()) ? 'ready' : 'setup');
-    })();
+        });
+    }
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -77,7 +89,17 @@ export function BoundariesGate({ children }: PropsWithChildren) {
       </View>
     );
   }
-  if (state === 'setup') return <BoundariesSetup onDone={() => { unlock(); setState('ready'); }} />;
+  if (state === 'setup') {
+    return (
+      <BoundariesSetup
+        onDone={() => {
+          writePage(BOUNDARIES_PASSWORDS_KEY, true);
+          unlock();
+          setState('ready');
+        }}
+      />
+    );
+  }
   return <BoundariesAccessContext.Provider value={access}>{children}</BoundariesAccessContext.Provider>;
 }
 

@@ -1,5 +1,6 @@
 import { statGroupService } from '../api/statGroupService';
 import { sideNavSnapshotCache } from '../cache/sideNavSnapshotCache';
+import { warmWellbeingData } from '../cache/wellbeingCache';
 import { getAuthCacheScope } from '../utils/authHeaders';
 import { initializeWhiteNoiseSource } from '../whiteNoise';
 import { userService } from '../api/userService';
@@ -26,6 +27,7 @@ export function warmAppData(): Promise<void> {
     // Prime the selected source in the background. Page rendering and the
     // shared warm-up request must not depend on an uploaded audio file.
     void initializeWhiteNoiseSource();
+    warmWellbeingData({ allPeriods: true });
 
     const request = Promise.allSettled([
         loadUserPreferences(),

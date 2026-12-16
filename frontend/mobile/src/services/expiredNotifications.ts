@@ -2,7 +2,8 @@ import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 
-import { hasNotificationExpired } from '@/lib/notificationExpiry';
+import { hasNotificationExpired, notificationExpiresAt } from '@/lib/notificationExpiry';
+import { Boundaries } from '@/services/boundaries';
 
 const EXPIRY_TASK = 'claritard-dismiss-expired-notifications';
 
@@ -13,10 +14,11 @@ const EXPIRY_TASK = 'claritard-dismiss-expired-notifications';
 export async function dismissExpiredNotifications(now = Date.now()): Promise<void> {
   if (Platform.OS === 'web') return;
   try {
+    await Boundaries?.sweepExpiredNotifications();
     const presented = await Notifications.getPresentedNotificationsAsync();
     await Promise.all(presented
       .filter(notification => hasNotificationExpired(
-        (notification.request.content.data as { expiresAt?: unknown } | null)?.expiresAt, now))
+        notificationExpiresAt(notification.request.content.data), now))
       .map(notification => Notifications.dismissNotificationAsync(notification.request.identifier)));
   } catch (cause) {
     console.error('Could not dismiss expired notifications:', cause instanceof Error ? cause : new Error(String(cause)));
