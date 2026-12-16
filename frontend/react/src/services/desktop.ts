@@ -222,6 +222,8 @@ export interface DesktopUsage {
 }
 
 export interface DesktopBridge {
+    syncAlarms?: (owner: string | null, items?: unknown[], confirmed?: string[]) => Promise<string[]>;
+    onAlarmChange?: (callback: () => void) => () => void;
     mode: DesktopStorageMode;
     platform?: 'linux' | 'win32';
     // A token for the single local user, signed with a secret the shell regenerates every launch.

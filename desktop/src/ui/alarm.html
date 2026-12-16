@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Claritard alarm</title>
+<style>
+body { background:#16202b; color:#f5f8fa; font:16px system-ui; text-align:center; margin:32px 16px }
+p { color:#9ddfc7; font-weight:600 }
+h1 { font-size:24px; max-height:76px; overflow:auto; overflow-wrap:anywhere }
+button,input { font:inherit; border:none; border-radius:10px; padding:12px; margin:6px; background:#344453; color:white }
+input { width:80% }
+#dismiss { background:#9ddfc7; color:#132d2a }
+button:disabled { opacity:.4 }
+</style>
+<p>Alarm</p><h1></h1>
+<input hidden placeholder="Type “I am awake” to dismiss" aria-label="Type I am awake to dismiss">
+<div><button id="snooze">Snooze</button><button id="dismiss">Dismiss</button></div>

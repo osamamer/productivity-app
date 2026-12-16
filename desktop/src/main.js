@@ -184,7 +184,11 @@ function sendUpdateDownload() {
     appWindow.window.setProgressBar(updateDownload ? updateDownload.fraction : -1);
 }
 
+let stopAlarms;
 async function launch(config) {
+    stopAlarms ??= require('./alarms').startAlarms(userDataDir, config.mode, isMainAppPage, () => {
+        appWindow?.content.webContents.send('alarm:changed');
+    });
     if (config.mode === 'local') await launchLocal();
     else launchCloud();
 }
@@ -456,6 +460,7 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', event => {
     quitting = true;
+    stopAlarms?.();
     if (usage && !usageStopped) {
         // Writes the open screen-time segment and unloads the KWin script before quitting.
         event.preventDefault();

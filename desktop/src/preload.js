@@ -6,6 +6,12 @@ const bridge = ipcRenderer.sendSync('desktop:get-bridge');
 if (bridge) {
     contextBridge.exposeInMainWorld('claritardDesktop', {
         ...bridge,
+        syncAlarms: (owner, items, confirmed) => ipcRenderer.invoke('alarm:sync', owner, items, confirmed),
+        onAlarmChange: callback => {
+            const listener = () => callback();
+            ipcRenderer.on('alarm:changed', listener);
+            return () => ipcRenderer.removeListener('alarm:changed', listener);
+        },
         openModeChooser: () => ipcRenderer.send('desktop:open-mode-chooser'),
         showNotification: notification => ipcRenderer.invoke('desktop:show-notification', notification),
         onNotificationClick: callback => {

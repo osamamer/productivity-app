@@ -1,3 +1,4 @@
+import { useDesktopAlarms } from '../alarms/useDesktopAlarms';
 import { Alert, Button, Snackbar } from '@mui/material';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -58,6 +59,7 @@ async function withNotificationLock(notificationId: string, work: () => Promise<
 
 export function NotificationCenter() {
     const { loading: userLoading, isAuthenticated } = useUser();
+    useDesktopAlarms(userLoading, isAuthenticated);
     const navigate = useNavigate();
     const inFlight = useRef(new Set<string>());
     const queuedFallbacks = useRef(new Set<string>());

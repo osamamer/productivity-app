@@ -1,5 +1,5 @@
 import Keycloak, { type KeycloakTokenParsed } from 'keycloak-js';
-import { isLocalDesktopMode, localDesktopToken } from './desktop';
+import { desktopBridge, isLocalDesktopMode, localDesktopToken } from './desktop';
 import { isInvalidGrantResponse, isRejectedRefreshError } from './auth/authFailures';
 import { type RefreshedTokens, requestTokenRefresh } from './auth/tokenRefresh';
 
@@ -160,6 +160,7 @@ export function persistAuthSession(): void {
 }
 
 export function clearAuthSession(): void {
+    if (!isLocalDesktopMode) void desktopBridge?.syncAlarms?.(null);
     removeStorageValue(localStorage, AUTH_SESSION_STORAGE_KEY);
     removeStorageValue(sessionStorage, AUTH_SESSION_STORAGE_KEY);
 }
