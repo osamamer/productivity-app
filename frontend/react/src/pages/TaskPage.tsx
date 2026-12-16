@@ -158,6 +158,7 @@ export function TaskPage() {
         saveTaskPagePlace({ upcomingLimit: upcomingTaskLimit, leftoverLimit: leftoverTaskLimit });
     }, [upcomingTaskLimit, leftoverTaskLimit]);
     const pageRef = useRef<HTMLDivElement>(null);
+    const detailsPanelRef = useRef<HTMLDivElement>(null);
     const [hasMoreUpcomingTasks, setHasMoreUpcomingTasks] = useState(taskPageHasMoreFutureTasks);
     const [hasMoreLeftoverTasks, setHasMoreLeftoverTasks] = useState(taskPageHasMorePastTasks);
     const [loadingMoreUpcomingTasks, setLoadingMoreUpcomingTasks] = useState(false);
@@ -628,6 +629,7 @@ export function TaskPage() {
     }, [setHighlightedTask]);
     useTaskPagePlace({
         root: pageRef,
+        panel: detailsPanelRef,
         ready: tasksLoaded && taskGroupsLoaded && !loading,
         taskId: selectedTask?.taskId ?? null,
         restoreTask: restoreHighlightedTask,
@@ -1587,11 +1589,15 @@ export function TaskPage() {
                     </Box>
 
                     <Box
+                        ref={detailsPanelRef}
                         sx={{
                             minWidth: 0,
                             position: { lg: 'sticky' },
                             top: { lg: 24 },
                             alignSelf: 'start',
+                            // Taller than the screen, the box scrolls itself so the end of it stays reachable.
+                            maxHeight: { lg: 'calc(100vh - 48px)' },
+                            overflowY: { lg: 'auto' },
                         }}
                     >
                         {selectedTask ? (

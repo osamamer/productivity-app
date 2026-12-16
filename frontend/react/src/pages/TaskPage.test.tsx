@@ -56,6 +56,27 @@ describe('Tasks page place', () => {
     });
 });
 
+describe('Tasks page highlighted box place', () => {
+    it('comes back with the highlighted box scrolled where it was', async () => {
+        const forgetScrollPositions = keepScrollPositions();
+        window.sessionStorage.clear();
+        const user = userEvent.setup();
+        const tasks = ['Alpha', 'Bravo'].map(name => makeTask({ name, scheduledPerformDateTime: `${TODAY}T10:00:00` }));
+        const box = async () => (await screen.findByRole('button', { name: 'Delete Bravo' }))
+            .closest('[data-task-details]')!.parentElement as HTMLElement;
+        await renderTasks(tasks);
+        await user.click(await screen.findByText('Bravo'));
+        (await box()).scrollTop = 180;
+        fireEvent.scroll(await box());
+        cleanup();
+
+        await renderTasks(tasks);
+
+        await waitFor(async () => expect((await box()).scrollTop).toBe(180));
+        forgetScrollPositions();
+    });
+});
+
 describe('Tasks page subtasks', () => {
     it('keeps the new subtask where it was added when the server stamps it with an earlier time', async () => {
         const user = userEvent.setup();
