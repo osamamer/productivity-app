@@ -18,11 +18,9 @@ import { activityStore } from '../../services/cache/activityStore';
 import { Activity, ActivityColor } from '../../types/Activity';
 import { ACTIVITY_COLOR_ORDER, ACTIVITY_COLORS } from '../activity/activityColors';
 import { ActivitySuggestions } from '../activity/ActivitySuggestions';
+import { SettingsSectionCard, SettingsSectionProps } from './SettingsSectionCard';
 
-interface ActivitiesSectionProps {
-    cardSx: object;
-    headingSx: object;
-}
+type ActivitiesSectionProps = SettingsSectionProps;
 
 function ColorButton({ color, onChange }: { color: ActivityColor; onChange: (color: ActivityColor) => void }) {
     const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -83,7 +81,7 @@ function ActivityRow({ activity, onError }: { activity: Activity; onError: (mess
 }
 
 /** Settings: the activities chunks of time can be planned for. */
-export function ActivitiesSection({ cardSx, headingSx }: ActivitiesSectionProps) {
+export function ActivitiesSection({ id, expanded, onToggle }: ActivitiesSectionProps) {
     const activities = useActivities();
     const [newName, setNewName] = useState('');
     const [error, setError] = useState<string | null>(null);
@@ -102,11 +100,13 @@ export function ActivitiesSection({ cardSx, headingSx }: ActivitiesSectionProps)
     };
 
     return (
-        <Box sx={cardSx}>
-            <Box sx={headingSx}>
-                <CategoryOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Activities</Typography>
-            </Box>
+        <SettingsSectionCard
+            id={id}
+            title="Activities"
+            icon={<CategoryOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />}
+            expanded={expanded}
+            onToggle={onToggle}
+        >
             {activities?.length === 0 ? (
                 <ActivitySuggestions />
             ) : (
@@ -123,6 +123,6 @@ export function ActivitiesSection({ cardSx, headingSx }: ActivitiesSectionProps)
                 <Button type="submit" variant="outlined" disabled={!newName.trim()}>Add</Button>
             </Stack>
             {error && <Alert severity="error" sx={{ mt: 1.5 }}>{error}</Alert>}
-        </Box>
+        </SettingsSectionCard>
     );
 }

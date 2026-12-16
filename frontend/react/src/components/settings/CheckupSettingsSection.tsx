@@ -18,7 +18,7 @@ import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { TimePicker } from '@mui/x-date-pickers/TimePicker';
 import { timePopperSx } from '../input/pickerPopperStyles';
 
-import { sectionCardSx, sectionHeadingSx } from './settingsStyles';
+import { SettingsSectionCard, SettingsSectionProps } from './SettingsSectionCard';
 import {
     DEFAULT_CHECKUP_INTERVAL_MINUTES,
     DEFAULT_CHECKUP_START_TIME,
@@ -189,7 +189,7 @@ const CheckupSchedule = memo(function CheckupSchedule({
     );
 });
 
-export const CheckupSettingsSection = memo(function CheckupSettingsSection() {
+export const CheckupSettingsSection = memo(function CheckupSettingsSection({ id, expanded, onToggle }: SettingsSectionProps) {
     const [checkupNotificationsEnabled, setCheckupNotificationsEnabled] = useState(true);
     const [repeatCheckupNotificationsEnabled, setRepeatCheckupNotificationsEnabled] = useState(true);
     const [checkupIntervalMinutes, setCheckupIntervalMinutes] = useState(DEFAULT_CHECKUP_INTERVAL_MINUTES);
@@ -308,13 +308,13 @@ export const CheckupSettingsSection = memo(function CheckupSettingsSection() {
 
     return (
         <>
-            <Box sx={sectionCardSx}>
-                <Box sx={sectionHeadingSx}>
-                    <AccessTimeOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                    <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                        Mental state check-ups
-                    </Typography>
-                </Box>
+            <SettingsSectionCard
+                id={id}
+                title="Mental state check-ups"
+                icon={<AccessTimeOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />}
+                expanded={expanded}
+                onToggle={onToggle}
+            >
 
                 {checkupPreferenceError && (
                     <Alert severity="warning" sx={{ mb: 2 }}>
@@ -351,7 +351,7 @@ export const CheckupSettingsSection = memo(function CheckupSettingsSection() {
                         />
                     </>
                 )}
-            </Box>
+            </SettingsSectionCard>
             <Snackbar
                 key={checkupPreferenceSuccess ?? undefined}
                 open={Boolean(checkupPreferenceSuccess)}

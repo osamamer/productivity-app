@@ -5,9 +5,9 @@ import { useEvening } from '../../hooks/useEvening';
 import { eveningStore } from '../../services/cache/eveningStore';
 import { eveningMinute } from '../evening/eveningClock';
 import { AppTimeField } from '../input/AppPickerFields';
-import { sectionCardSx, sectionHeadingSx } from './settingsStyles';
+import { SettingsSectionCard, SettingsSectionProps } from './SettingsSectionCard';
 
-export function EveningSection() {
+export function EveningSection({ id, expanded, onToggle }: SettingsSectionProps) {
     const { preference } = useEvening();
     const [startsAt, setStartsAt] = useState('20:30');
     const [bedtime, setBedtime] = useState('00:00');
@@ -47,11 +47,13 @@ export function EveningSection() {
     };
 
     return (
-        <Box sx={sectionCardSx}>
-            <Box sx={sectionHeadingSx}>
-                <NightlightOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Evening</Typography>
-            </Box>
+        <SettingsSectionCard
+            id={id}
+            title="Evening"
+            icon={<NightlightOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />}
+            expanded={expanded}
+            onToggle={onToggle}
+        >
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
                 <Box sx={{ textAlign: 'left' }}>
                     <Typography sx={{ fontWeight: 500 }}>Protect my evening</Typography>
@@ -79,6 +81,6 @@ export function EveningSection() {
                 </Box>
             )}
             {message && <Alert severity={message.severity} sx={{ mt: 2 }}>{message.text}</Alert>}
-        </Box>
+        </SettingsSectionCard>
     );
 }

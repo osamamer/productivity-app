@@ -7,7 +7,7 @@ import { nudgeStore } from '../../services/cache/nudgeStore';
 import { desktopUsage } from '../../services/desktop';
 import type { NudgePreference } from '../../types/Nudge';
 import { DriftAppsPicker } from './DriftAppsPicker';
-import { sectionCardSx, sectionHeadingSx } from './settingsStyles';
+import { SettingsSectionCard, SettingsSectionProps } from './SettingsSectionCard';
 
 const LIMITS = [1, 2, 3, 4];
 const KINDS: { key: 'forMe' | 'drift' | 'path' | 'postponed'; label: string; text: string }[] = [
@@ -32,7 +32,7 @@ function SwitchRow({ label, text, checked, disabled, onChange }: {
     );
 }
 
-export function NudgesSection() {
+export function NudgesSection({ id, expanded, onToggle }: SettingsSectionProps) {
     const { date } = useEvening();
     const preference = useNudges(date)?.preference;
     const [saving, setSaving] = useState(false);
@@ -54,11 +54,13 @@ export function NudgesSection() {
     const disabled = !preference || saving;
 
     return (
-        <Box sx={sectionCardSx}>
-            <Box sx={sectionHeadingSx}>
-                <CampaignOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Nudges</Typography>
-            </Box>
+        <SettingsSectionCard
+            id={id}
+            title="Nudges"
+            icon={<CampaignOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />}
+            expanded={expanded}
+            onToggle={onToggle}
+        >
             <Stack spacing={2}>
                 <SwitchRow
                     label="Nudge me during the day"
@@ -83,6 +85,6 @@ export function NudgesSection() {
                 )}
                 {failed && <Alert severity="warning">Could not save your nudges right now.</Alert>}
             </Stack>
-        </Box>
+        </SettingsSectionCard>
     );
 }

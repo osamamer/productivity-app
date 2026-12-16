@@ -1,4 +1,4 @@
-import { AlarmSettings } from '../components/alarms/AlarmSettings';
+import { AlarmsSection } from '../components/alarms/AlarmsSection';
 import { CompactPopover } from '../components/CompactPopover';
 import {
     ChangeEvent,
@@ -43,6 +43,12 @@ import VolumeUpOutlinedIcon from '@mui/icons-material/VolumeUpOutlined';
 import MusicNoteOutlinedIcon from '@mui/icons-material/MusicNoteOutlined';
 import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import AlarmOutlinedIcon from '@mui/icons-material/AlarmOutlined';
+import NotificationsActiveOutlinedIcon from '@mui/icons-material/NotificationsActiveOutlined';
+import AccessTimeOutlinedIcon from '@mui/icons-material/AccessTimeOutlined';
+import NightlightOutlinedIcon from '@mui/icons-material/NightlightOutlined';
+import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
+import CategoryOutlinedIcon from '@mui/icons-material/CategoryOutlined';
 import { PageWrapper } from '../components/PageWrapper.tsx';
 import { useUser } from '../hooks/useUser';
 import { accentColorOptions } from '../contexts/themeOptions';
@@ -108,6 +114,8 @@ import { DefaultTaskTimeSetting } from '../components/settings/DefaultTaskTimeSe
 import { LeftoverDailyTasksSetting } from '../components/settings/LeftoverDailyTasksSetting';
 import { CheckupSettingsSection } from '../components/settings/CheckupSettingsSection';
 import { BrowserNotificationsSection } from '../components/settings/BrowserNotificationsSection';
+import { SettingsSectionCard } from '../components/settings/SettingsSectionCard';
+import { SettingsNavItem, SettingsSectionNav } from '../components/settings/SettingsSectionNav';
 
 const hideCompletedTasksDescription = 'Hide completed tasks on the Tasks page. Calendar uses its own status filter.';
 const excludeTodayCompletedTasksDescription = 'Also hide completed tasks scheduled for today from the Home page.';
@@ -130,6 +138,68 @@ export function SettingsPage() {
         return 0;
     }, [searchParams]);
     const [activeTab, setActiveTab] = useState(initialTab);
+    const behaviorSections = useMemo<SettingsNavItem[]>(() => {
+        const iconSx = { fontSize: 16 };
+        const items: SettingsNavItem[] = [
+            { id: 'home-tasks', label: 'Home & Tasks', icon: <HomeOutlinedIcon sx={iconSx} /> },
+            { id: 'sound-effects', label: 'Sound effects', icon: <VolumeUpOutlinedIcon sx={iconSx} /> },
+            { id: 'mental-threads', label: 'Mental threads', icon: <PsychologyOutlinedIcon sx={iconSx} /> },
+            { id: 'alarms', label: 'Alarms', icon: <AlarmOutlinedIcon sx={iconSx} /> },
+        ];
+        if (!isDesktopApp) {
+            items.push({ id: 'browser-notifications', label: 'Browser notifications', icon: <NotificationsActiveOutlinedIcon sx={iconSx} /> });
+        }
+        items.push(
+            { id: 'checkups', label: 'Mental state check-ups', icon: <AccessTimeOutlinedIcon sx={iconSx} /> },
+            { id: 'evening', label: 'Evening', icon: <NightlightOutlinedIcon sx={iconSx} /> },
+            { id: 'nudges', label: 'Nudges', icon: <CampaignOutlinedIcon sx={iconSx} /> },
+            { id: 'activities', label: 'Activities', icon: <CategoryOutlinedIcon sx={iconSx} /> },
+            { id: 'pomodoro', label: 'Pomodoro', icon: <TimerOutlinedIcon sx={iconSx} /> },
+        );
+        return items;
+    }, []);
+    const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+    const [activeSectionId, setActiveSectionId] = useState('home-tasks');
+    const isSectionExpanded = (id: string) => expandedSections[id] ?? true;
+    const allBehaviorCollapsed = behaviorSections.every(section => !isSectionExpanded(section.id));
+
+    function toggleSection(id: string) {
+        setExpandedSections(previous => ({ ...previous, [id]: !(previous[id] ?? true) }));
+    }
+
+    function toggleAllSections() {
+        const nextOpen = allBehaviorCollapsed;
+        setExpandedSections(Object.fromEntries(behaviorSections.map(section => [section.id, nextOpen])));
+    }
+
+    function jumpToSection(id: string) {
+        setActiveSectionId(id);
+        setExpandedSections(previous => (previous[id] === false ? { ...previous, [id]: true } : previous));
+        requestAnimationFrame(() => {
+            document.getElementById(`settings-section-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+    }
+
+    useEffect(() => {
+        if (activeTab !== 0 || typeof IntersectionObserver === 'undefined') return;
+        const elements = behaviorSections
+            .map(section => document.getElementById(`settings-section-${section.id}`))
+            .filter((el): el is HTMLElement => el !== null);
+        if (!elements.length) return;
+        const observer = new IntersectionObserver(
+            entries => {
+                const visible = entries
+                    .filter(entry => entry.isIntersecting)
+                    .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+                if (visible[0]) {
+                    setActiveSectionId(visible[0].target.id.replace('settings-section-', ''));
+                }
+            },
+            { rootMargin: '-88px 0px -65% 0px', threshold: 0 },
+        );
+        elements.forEach(element => observer.observe(element));
+        return () => observer.disconnect();
+    }, [activeTab, behaviorSections]);
     const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
     const [logoutAnchorPosition, setLogoutAnchorPosition] = useState<{ top: number; left: number } | null>(null);
     const [currentPassword, setCurrentPassword] = useState('');
@@ -613,62 +683,90 @@ export function SettingsPage() {
     return (
         <PageWrapper>
             <Box sx={{ flex: 1, width: '100%' }}>
-                <Box sx={{ maxWidth: 760, width: '100%', mx: 'auto', pt: 10, pb: 8, px: { xs: 2, md: 4 } }}>
-                    <Typography variant="h4" color="text.primary" sx={{ mb: 2, fontWeight: 400, textAlign: 'left' }}>
-                        Settings
-                    </Typography>
+                <Box
+                    sx={{
+                        width: '100%',
+                        pt: 10,
+                        pb: 8,
+                        px: { xs: 2, md: 4 },
+                        display: 'grid',
+                        gridTemplateColumns: { xs: 'minmax(0, 760px)', lg: 'minmax(204px, 1fr) minmax(0, 760px) minmax(0, 1fr)' },
+                        justifyContent: 'center',
+                        columnGap: { xs: 0, lg: 4 },
+                    }}
+                >
+                    <Box sx={{ gridColumn: { xs: 1, lg: 2 } }}>
+                        <Typography variant="h4" color="text.primary" sx={{ mb: 2, fontWeight: 400, textAlign: 'left' }}>
+                            Settings
+                        </Typography>
 
-                    <Tabs
-                        value={activeTab}
-                        onChange={handleTabChange}
-                        variant="scrollable"
-                        allowScrollButtonsMobile
-                        sx={{
-                            mb: 3,
-                            minHeight: 40,
-                            '& .MuiTabs-flexContainer': {
-                                gap: 1,
-                            },
-                            '& .MuiTab-root': {
+                        <Tabs
+                            value={activeTab}
+                            onChange={handleTabChange}
+                            variant="scrollable"
+                            allowScrollButtonsMobile
+                            sx={{
+                                mb: 3,
                                 minHeight: 40,
-                                px: 1.5,
-                                py: 0.75,
-                                borderRadius: 2,
-                                textTransform: 'none',
-                                fontSize: '0.92rem',
-                                fontWeight: 500,
-                                color: 'text.secondary',
-                                alignItems: 'flex-start',
-                            },
-                            '& .Mui-selected': {
-                                color: 'text.primary',
-                                backgroundColor: 'background.paper',
-                            },
-                            '& .MuiTabs-indicator': {
-                                display: 'none',
-                            },
-                        }}
-                    >
-                        <Tab label="Behavior" />
-                        <Tab label="Appearance" />
-                        <Tab label="Account" />
-                    </Tabs>
+                                '& .MuiTabs-flexContainer': {
+                                    gap: 1,
+                                },
+                                '& .MuiTab-root': {
+                                    minHeight: 40,
+                                    px: 1.5,
+                                    py: 0.75,
+                                    borderRadius: 2,
+                                    textTransform: 'none',
+                                    fontSize: '0.92rem',
+                                    fontWeight: 500,
+                                    color: 'text.secondary',
+                                    alignItems: 'flex-start',
+                                },
+                                '& .Mui-selected': {
+                                    color: 'text.primary',
+                                    backgroundColor: 'background.paper',
+                                },
+                                '& .MuiTabs-indicator': {
+                                    display: 'none',
+                                },
+                            }}
+                        >
+                            <Tab label="Behavior" />
+                            <Tab label="Appearance" />
+                            <Tab label="Account" />
+                        </Tabs>
+                    </Box>
 
-                    <Stack spacing={2.5}>
-                        {activeTab === 0 && (
-                            <>
+                    {activeTab === 0 && (
+                        <>
+                            <Box
+                                sx={{
+                                    gridColumn: { xs: 1, lg: 1 },
+                                    gridRow: { lg: 2 },
+                                    justifySelf: { lg: 'end' },
+                                }}
+                            >
+                                <SettingsSectionNav
+                                    items={behaviorSections}
+                                    activeId={activeSectionId}
+                                    allCollapsed={allBehaviorCollapsed}
+                                    onSelect={jumpToSection}
+                                    onToggleAll={toggleAllSections}
+                                />
+                            </Box>
+                            <Stack spacing={2.5} sx={{ gridColumn: { xs: 1, lg: 2 }, gridRow: { lg: 2 }, minWidth: 0 }}>
                                 {userPreferenceError && (
                                     <Alert severity="warning" onClose={() => setUserPreferenceError(null)}>
                                         {userPreferenceError}
                                     </Alert>
                                 )}
-                                <Box sx={sectionCardSx}>
-                                    <Box sx={sectionHeadingSx}>
-                                        <HomeOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                                        <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                                            Home & Tasks
-                                        </Typography>
-                                    </Box>
+                                <SettingsSectionCard
+                                    id="settings-section-home-tasks"
+                                    title="Home & Tasks"
+                                    icon={<HomeOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />}
+                                    expanded={isSectionExpanded('home-tasks')}
+                                    onToggle={() => toggleSection('home-tasks')}
+                                >
 
                                     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
                                         <Box sx={{ textAlign: 'left' }}>
@@ -736,15 +834,15 @@ export function SettingsPage() {
                                             />
                                         </Box>
                                     )}
-                                </Box>
+                                </SettingsSectionCard>
 
-                                <Box sx={sectionCardSx}>
-                                    <Box sx={sectionHeadingSx}>
-                                        <VolumeUpOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                                        <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                                            Sound effects
-                                        </Typography>
-                                    </Box>
+                                <SettingsSectionCard
+                                    id="settings-section-sound-effects"
+                                    title="Sound effects"
+                                    icon={<VolumeUpOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />}
+                                    expanded={isSectionExpanded('sound-effects')}
+                                    onToggle={() => toggleSection('sound-effects')}
+                                >
 
                                     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
                                         <Box sx={{ textAlign: 'left' }}>
@@ -762,15 +860,15 @@ export function SettingsPage() {
                                             inputProps={{ 'aria-label': 'Play sound effects' }}
                                         />
                                     </Box>
-                                </Box>
+                                </SettingsSectionCard>
 
-                                <Box sx={sectionCardSx}>
-                                    <Box sx={sectionHeadingSx}>
-                                        <PsychologyOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                                        <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                                            Mental threads
-                                        </Typography>
-                                    </Box>
+                                <SettingsSectionCard
+                                    id="settings-section-mental-threads"
+                                    title="Mental threads"
+                                    icon={<PsychologyOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />}
+                                    expanded={isSectionExpanded('mental-threads')}
+                                    onToggle={() => toggleSection('mental-threads')}
+                                >
 
                                     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
                                         <Box sx={{ textAlign: 'left' }}>
@@ -788,22 +886,48 @@ export function SettingsPage() {
                                             inputProps={{ 'aria-label': 'Show closed mental threads' }}
                                         />
                                     </Box>
-                                </Box>
+                                </SettingsSectionCard>
 
-                                <AlarmSettings />
-                                {!isDesktopApp && <BrowserNotificationsSection />}
-                                <CheckupSettingsSection />
-                                <EveningSection />
-                                <NudgesSection />
-                                <ActivitiesSection cardSx={sectionCardSx} headingSx={sectionHeadingSx} />
+                                <AlarmsSection
+                                    id="settings-section-alarms"
+                                    expanded={isSectionExpanded('alarms')}
+                                    onToggle={() => toggleSection('alarms')}
+                                />
+                                {!isDesktopApp && (
+                                    <BrowserNotificationsSection
+                                        id="settings-section-browser-notifications"
+                                        expanded={isSectionExpanded('browser-notifications')}
+                                        onToggle={() => toggleSection('browser-notifications')}
+                                    />
+                                )}
+                                <CheckupSettingsSection
+                                    id="settings-section-checkups"
+                                    expanded={isSectionExpanded('checkups')}
+                                    onToggle={() => toggleSection('checkups')}
+                                />
+                                <EveningSection
+                                    id="settings-section-evening"
+                                    expanded={isSectionExpanded('evening')}
+                                    onToggle={() => toggleSection('evening')}
+                                />
+                                <NudgesSection
+                                    id="settings-section-nudges"
+                                    expanded={isSectionExpanded('nudges')}
+                                    onToggle={() => toggleSection('nudges')}
+                                />
+                                <ActivitiesSection
+                                    id="settings-section-activities"
+                                    expanded={isSectionExpanded('activities')}
+                                    onToggle={() => toggleSection('activities')}
+                                />
 
-                                <Box sx={sectionCardSx}>
-                                    <Box sx={sectionHeadingSx}>
-                                        <TimerOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                                        <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                                            Pomodoro
-                                        </Typography>
-                                    </Box>
+                                <SettingsSectionCard
+                                    id="settings-section-pomodoro"
+                                    title="Pomodoro"
+                                    icon={<TimerOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />}
+                                    expanded={isSectionExpanded('pomodoro')}
+                                    onToggle={() => toggleSection('pomodoro')}
+                                >
 
                                     {pomodoroConfigError && (
                                         <Alert severity="warning" sx={{ mb: 2 }}>
@@ -1048,11 +1172,14 @@ export function SettingsPage() {
                                             />
                                         </Button>
                                     </Box>
-                                </Box>
-                            </>
-                        )}
+                                </SettingsSectionCard>
+                            </Stack>
+                        </>
+                    )}
 
-                        {activeTab === 2 && (
+                    {activeTab !== 0 && (
+                        <Stack spacing={2.5} sx={{ gridColumn: { xs: 1, lg: 2 }, minWidth: 0 }}>
+                            {activeTab === 2 && (
                             <Box sx={sectionCardSx}>
                                 <Box sx={sectionHeadingSx}>
                                     <PersonOutlineIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
@@ -1290,8 +1417,9 @@ export function SettingsPage() {
                         </Box>
                         )}
 
-                    </Stack>
-                    <Box sx={{ mt: 4 }}><AppVersionInfo /></Box>
+                        </Stack>
+                    )}
+                    <Box sx={{ mt: 4, gridColumn: { xs: 1, lg: 2 } }}><AppVersionInfo /></Box>
                 </Box>
             </Box>
             <CompactPopover

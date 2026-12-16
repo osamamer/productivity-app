@@ -8,7 +8,7 @@ import {
 import NotificationsActiveOutlinedIcon from '@mui/icons-material/NotificationsActiveOutlined';
 import { notificationService, type WebPushSubscriptionPayload } from '../../services/api/notificationService';
 
-import { sectionCardSx, sectionHeadingSx } from './settingsStyles';
+import { SettingsSectionCard, SettingsSectionProps } from './SettingsSectionCard';
 
 function decodeApplicationServerKey(value: string): Uint8Array {
     const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
@@ -27,7 +27,7 @@ function serializePushSubscription(subscription: PushSubscription): WebPushSubsc
     };
 }
 
-export const BrowserNotificationsSection = memo(function BrowserNotificationsSection() {
+export const BrowserNotificationsSection = memo(function BrowserNotificationsSection({ id, expanded, onToggle }: SettingsSectionProps) {
     const [publicKey, setPublicKey] = useState<string | null>(null);
     const [enabled, setEnabled] = useState(false);
     const [loading, setLoading] = useState(true);
@@ -116,13 +116,13 @@ export const BrowserNotificationsSection = memo(function BrowserNotificationsSec
     }, [publicKey]);
 
     return (
-        <Box sx={sectionCardSx}>
-            <Box sx={sectionHeadingSx}>
-                <NotificationsActiveOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                    Browser notifications
-                </Typography>
-            </Box>
+        <SettingsSectionCard
+            id={id}
+            title="Browser notifications"
+            icon={<NotificationsActiveOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />}
+            expanded={expanded}
+            onToggle={onToggle}
+        >
             {error && <Alert severity="warning" sx={{ mb: 2 }}>{error}</Alert>}
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
                 <Box sx={{ textAlign: 'left' }}>
@@ -151,6 +151,6 @@ export const BrowserNotificationsSection = memo(function BrowserNotificationsSec
                     Notifications are blocked for this site. Change the permission in your browser settings to enable them.
                 </Typography>
             )}
-        </Box>
+        </SettingsSectionCard>
     );
 });
