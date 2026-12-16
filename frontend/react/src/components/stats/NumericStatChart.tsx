@@ -3,6 +3,8 @@ import { Theme } from '@mui/material/styles';
 import { format, parseISO } from 'date-fns';
 import { StatDefinition } from '../../types/Stats';
 import { StatChartPoint, StatChartPointClickEvent } from './statChartTypes';
+import { statChartTooltipSlotProps, statValueChangeTransition } from './statChartStyles';
+import { StatValueAxisLabels } from './StatValueAxisLabels';
 
 interface Props {
     definition: StatDefinition;
@@ -134,23 +136,7 @@ function NumericBar({
         <MuiTooltip
             title={`${format(parseISO(point.date), 'EEEE, MMM d')}: ${formatNumericValue(value, definition)}`}
             arrow
-            slotProps={{
-                tooltip: {
-                    sx: {
-                        bgcolor: 'background.paper',
-                        border: 1,
-                        borderColor: 'divider',
-                        borderRadius: 1,
-                        boxShadow: 4,
-                        color: 'text.primary',
-                        fontSize: 12,
-                        lineHeight: 1.35,
-                        px: 1,
-                        py: 0.75,
-                    },
-                },
-                arrow: { sx: { color: 'background.paper' } },
-            }}
+            slotProps={statChartTooltipSlotProps}
         >
             <Box
                 role={onPointClick ? 'button' : undefined}
@@ -183,8 +169,8 @@ function NumericBar({
                     borderRadius: positive ? '6px 6px 1px 1px' : '1px 1px 6px 6px',
                     bgcolor: color,
                     cursor: onPointClick ? 'pointer' : 'default',
-                    transition: 'filter 120ms ease',
                     '&:hover': { filter: 'brightness(1.16)' },
+                    ...statValueChangeTransition('height'),
                 }}
             />
         </MuiTooltip>
@@ -208,11 +194,12 @@ function SevenDayNumericBars({
     return (
         <Box aria-label={`${definition.name} for the last seven days`}>
             <Box sx={{ display: 'grid', gridTemplateColumns: '52px minmax(0, 1fr)', gap: 1 }}>
-                <Box sx={{ height: 188, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-                    {[...ticks].reverse().map(value => (
-                        <Typography key={value} variant="caption" color="text.secondary">{formatNumericValue(value, definition)}</Typography>
-                    ))}
-                </Box>
+                <StatValueAxisLabels
+                    ticks={ticks}
+                    position={value => valuePosition(value, domain)}
+                    format={value => formatNumericValue(value, definition)}
+                    height={188}
+                />
                 <Box sx={{ position: 'relative', height: 188, borderBottom: 1, borderColor: 'divider' }}>
                     {ticks.map(value => (
                         <Box

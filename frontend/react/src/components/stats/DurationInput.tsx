@@ -1,122 +1,113 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Stack, Typography } from '@mui/material';
+import { Stack } from '@mui/material';
 import { AppNumberField } from '../input/AppNumberField';
+import { durationFromParts, durationParts, stepDurationMinutes, type DurationParts } from './durationInputUtils';
 
 interface Props {
     value: number | null;
     onChange: (value: number | null) => void;
     autoFocus?: boolean;
+    error?: boolean;
+    ariaLabel?: string;
     onFocus?: React.FocusEventHandler<HTMLInputElement | HTMLTextAreaElement>;
     onBlur?: React.FocusEventHandler<HTMLInputElement | HTMLTextAreaElement>;
     onTabFromMinutes?: React.KeyboardEventHandler<HTMLDivElement>;
 }
 
-function durationParts(value: number | null): { hours: string; minutes: string } {
-    if (value == null || !Number.isFinite(value) || value < 0) return { hours: '', minutes: '' };
-    const rounded = Math.round(value);
-    return {
-        hours: String(Math.floor(rounded / 60)),
-        minutes: String(rounded % 60).padStart(2, '0'),
-    };
-}
+const MINUTES_STEP = 5;
 
+/**
+ * Hours and minutes side by side. Minutes may run past 59 while typing (90 is read as 1 h 30 m)
+ * and are tidied into hours once focus leaves the pair.
+ */
 export function DurationInput({
     value,
     onChange,
     autoFocus = false,
+    error = false,
+    ariaLabel = 'Duration',
     onFocus,
     onBlur,
     onTabFromMinutes,
 }: Props) {
-    const initialParts = durationParts(value);
-    const [hours, setHours] = useState(initialParts.hours);
-    const [minutes, setMinutes] = useState(initialParts.minutes);
+    const [parts, setParts] = useState<DurationParts>(() => durationParts(value));
     const lastEmittedValue = useRef<number | null>(value);
+    const hoursInputRef = useRef<HTMLInputElement | null>(null);
     const minutesInputRef = useRef<HTMLInputElement | null>(null);
 
     useEffect(() => {
         if (value === lastEmittedValue.current) return;
         lastEmittedValue.current = value;
-        const parts = durationParts(value);
-        setHours(parts.hours);
-        setMinutes(parts.minutes);
+        setParts(durationParts(value));
     }, [value]);
 
-    const updateValue = (nextHours: string, nextMinutes: string) => {
-        setHours(nextHours);
-        setMinutes(nextMinutes);
-        if (nextHours === '' && nextMinutes === '') {
-            lastEmittedValue.current = null;
-            onChange(null);
-            return;
-        }
-
-        const parsedHours = nextHours === '' ? 0 : Number(nextHours);
-        const parsedMinutes = nextMinutes === '' ? 0 : Number(nextMinutes);
-        const nextValue = Number.isSafeInteger(parsedHours) && parsedHours >= 0
-            && Number.isSafeInteger(parsedMinutes) && parsedMinutes >= 0 && parsedMinutes < 60
-            ? parsedHours * 60 + parsedMinutes
-            : null;
+    const update = (next: DurationParts) => {
+        setParts(next);
+        const nextValue = durationFromParts(next);
         lastEmittedValue.current = nextValue;
         onChange(nextValue);
     };
 
+    const typed = (field: keyof DurationParts) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        if (/^\d*$/.test(event.target.value)) update({ ...parts, [field]: event.target.value });
+    };
+
+    const handleBlur = (event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const next = event.relatedTarget;
+        if (next !== hoursInputRef.current && next !== minutesInputRef.current) {
+            setParts(durationParts(durationFromParts(parts)));
+        }
+        onBlur?.(event);
+    };
+
+    const handleFocus = (event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        event.target.select();
+        onFocus?.(event);
+    };
+
     return (
-        <Stack direction="row" spacing={0.75} alignItems="center">
+        <Stack direction="row" spacing={1} alignItems="center">
             <AppNumberField
                 inputType="text"
                 autoComplete="off"
                 size="small"
                 label="Hours"
-                value={hours}
-                onChange={event => {
-                    if (/^\d*$/.test(event.target.value)) updateValue(event.target.value, minutes);
-                }}
-                onStepValueChange={value => updateValue(String(value), minutes)}
+                value={parts.hours}
+                error={error}
+                onChange={typed('hours')}
+                onStepValueChange={hours => update({ ...parts, hours: String(hours) })}
+                inputRef={hoursInputRef}
                 onKeyDown={event => {
-                    if (event.key !== 'Tab' || event.shiftKey) return;
-                    if (!minutesInputRef.current) return;
+                    if (event.key !== 'Tab' || event.shiftKey || !minutesInputRef.current) return;
                     event.preventDefault();
                     minutesInputRef.current.focus();
                 }}
-                onFocus={event => {
-                    event.target.select();
-                    onFocus?.(event);
-                }}
-                onBlur={onBlur}
+                onFocus={handleFocus}
+                onBlur={handleBlur}
                 min={0}
                 step={1}
-                inputProps={{ inputMode: 'numeric', 'aria-label': 'Duration hours' }}
+                inputProps={{ inputMode: 'numeric', 'aria-label': `${ariaLabel} hours` }}
                 autoFocus={autoFocus}
-                sx={{ width: 92 }}
+                sx={{ width: 88 }}
             />
-            <Typography color="text.secondary">:</Typography>
             <AppNumberField
                 inputType="text"
                 autoComplete="off"
                 size="small"
                 label="Minutes"
-                value={minutes}
-                onChange={event => {
-                    if (/^\d*$/.test(event.target.value)) updateValue(hours, event.target.value);
-                }}
-                onStepValueChange={value => updateValue(hours, String(value))}
+                value={parts.minutes}
+                error={error}
+                onChange={typed('minutes')}
+                onStepValueChange={minutes => update(stepDurationMinutes(parts, minutes))}
                 inputRef={minutesInputRef}
                 onKeyDown={event => {
-                    if (event.key === 'Tab' && !event.shiftKey) {
-                        onTabFromMinutes?.(event);
-                    }
+                    if (event.key === 'Tab' && !event.shiftKey) onTabFromMinutes?.(event);
                 }}
-                onFocus={event => {
-                    event.target.select();
-                    onFocus?.(event);
-                }}
-                onBlur={onBlur}
-                min={0}
-                max={59}
-                step={1}
-                inputProps={{ inputMode: 'numeric', 'aria-label': 'Duration minutes' }}
-                sx={{ width: 100 }}
+                onFocus={handleFocus}
+                onBlur={handleBlur}
+                step={MINUTES_STEP}
+                inputProps={{ inputMode: 'numeric', 'aria-label': `${ariaLabel} minutes` }}
+                sx={{ width: 96 }}
             />
         </Stack>
     );

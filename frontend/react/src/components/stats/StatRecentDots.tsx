@@ -118,37 +118,37 @@ function thresholdGoodnessRatio(def: StatDefinition, value: number): number | nu
         : getThresholdGoodnessRatio(value, def.goodThreshold, morality);
 }
 
-function thresholdColorProgress(def: StatDefinition, value: number): number | null {
-    const goodnessRatio = thresholdGoodnessRatio(def, value);
-    return goodnessRatio == null
-        ? null
-        : Math.min(1, Math.abs(goodnessRatio - 1) / THRESHOLD_COLOR_TRANSITION);
-}
-
-function getThresholdCircleBg(def: StatDefinition, value: number, theme: Theme): string | null {
-    if (isSleepStat(def)) return `hsl(${Math.round(sleepColorHue(def, value))}, 65%, 42%)`;
-
+/**
+ * Where a judged value sits between its target and far off it: progress 0 is at the target,
+ * 1 is well past it, either way (good is true when past it on the good side).
+ */
+function thresholdPlacement(def: StatDefinition, value: number): { good: boolean; progress: number } | null {
+    if (isSleepStat(def) && def.goodThreshold != null) {
+        const position = sleepColorHue(def, value) / 120;
+        return { good: position >= 0.5, progress: Math.min(1, Math.abs(position - 0.5) * 2) };
+    }
     const goodnessRatio = thresholdGoodnessRatio(def, value);
     if (goodnessRatio == null) return null;
+    return {
+        good: goodnessRatio >= 1,
+        progress: Math.min(1, Math.abs(goodnessRatio - 1) / THRESHOLD_COLOR_TRANSITION),
+    };
+}
 
-    const progressFromThreshold = Math.min(
-        1,
-        Math.abs(goodnessRatio - 1) / THRESHOLD_COLOR_TRANSITION,
-    );
-    const directionColor = goodnessRatio >= 1
-        ? theme.palette.success.dark
-        : theme.palette.error.dark;
+// The yellow of "right at the target" is light, so values near it get dark text.
+const DARK_TEXT_PROGRESS = 0.72;
+
+function getThresholdCircleBg(def: StatDefinition, value: number, theme: Theme): string | null {
+    const placement = thresholdPlacement(def, value);
+    if (!placement) return null;
+    const directionColor = placement.good ? theme.palette.success.dark : theme.palette.error.dark;
     const thresholdColor = `color-mix(in srgb, ${theme.palette.info.medium ?? theme.palette.warning.main} 78%, ${theme.palette.common.black} 22%)`;
-    return `color-mix(in srgb, ${directionColor} ${progressFromThreshold * 100}%, ${thresholdColor} ${(1 - progressFromThreshold) * 100}%)`;
+    return `color-mix(in srgb, ${directionColor} ${placement.progress * 100}%, ${thresholdColor} ${(1 - placement.progress) * 100}%)`;
 }
 
 function getCircleTextColor(def: StatDefinition, value: number, theme: Theme): string {
-    if (isSleepStat(def)) {
-        return sleepColorHue(def, value) >= 90 ? theme.palette.common.white : '#111827';
-    }
-
-    const progress = thresholdColorProgress(def, value);
-    if (progress != null && progress < 0.72) return '#111827';
+    const placement = thresholdPlacement(def, value);
+    if (placement && placement.progress < DARK_TEXT_PROGRESS) return theme.palette.grey[900];
     return def.type === 'TIME' || def.type === 'DURATION'
         ? theme.palette.common.white
         : theme.palette.text.primary;
@@ -288,6 +288,7 @@ export const StatRecentDots = React.memo(function StatRecentDots({
     const [editAdditionalValues, setEditAdditionalValues] = useState<Partial<Record<StatType, number>>>({});
     const [editStatus, setEditStatus] = useState<StatEntryStatus>('RECORDED');
     const [saveError, setSaveError] = useState<string | null>(null);
+    const [valueMissing, setValueMissing] = useState(false);
     const [subStatsReady, setSubStatsReady] = useState(subStatDefinitions.length === 0);
     const [saving, setSaving] = useState(false);
     const popoverContentRef = useRef<HTMLDivElement | null>(null);
@@ -344,6 +345,7 @@ export const StatRecentDots = React.memo(function StatRecentDots({
                 : null
         ));
         setSaveError(null);
+        setValueMissing(false);
         setSubStatsReady(subStatDefinitions.length === 0);
         setPopover({ anchorEl: e.currentTarget, date });
     };
@@ -354,6 +356,7 @@ export const StatRecentDots = React.memo(function StatRecentDots({
         setEditAdditionalValues({});
         setEditStatus('RECORDED');
         setSaveError(null);
+        setValueMissing(false);
     };
 
     const saveMainEntry = () => {
@@ -372,7 +375,13 @@ export const StatRecentDots = React.memo(function StatRecentDots({
             ) as Partial<Record<StatType, number>>;
         if (editValue == null && editStatus !== 'NOT_PLANNED'
             && Object.keys(nextAdditionalValues).length > 0) {
+            setValueMissing(true);
             setSaveError(`Choose a value for ${definition.name} before saving its additional inputs.`);
+            return;
+        }
+        // Saving an empty field on a day with nothing logged would do nothing; ask for the value.
+        if (editValue == null && editStatus !== 'NOT_PLANNED' && !previousHadEntry) {
+            setValueMissing(true);
             return;
         }
         // The editor unmounts before the request resolves, so preserve the source circle's position.
@@ -492,12 +501,6 @@ export const StatRecentDots = React.memo(function StatRecentDots({
 
         event.preventDefault();
         void handleSave();
-    };
-
-    const handleDurationBlur = (event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-        const nextTarget = event.relatedTarget;
-        if (nextTarget instanceof Node && popoverContentRef.current?.contains(nextTarget)) return;
-        closePopover();
     };
 
     if (loading) {
@@ -679,8 +682,15 @@ export const StatRecentDots = React.memo(function StatRecentDots({
                                 autoComplete="off"
                                 size="small"
                                 value={editValue ?? ''}
-                                onChange={e => setEditValue(e.target.value === '' ? null : Number(e.target.value))}
-                                onStepValueChange={value => setEditValue(value)}
+                                onChange={e => {
+                                    setEditValue(e.target.value === '' ? null : Number(e.target.value));
+                                    setValueMissing(false);
+                                }}
+                                onStepValueChange={value => {
+                                    setEditValue(value);
+                                    setValueMissing(false);
+                                }}
+                                error={valueMissing}
                                 autoFocus
                                 sx={{ width: 160 }}
                             />
@@ -692,7 +702,9 @@ export const StatRecentDots = React.memo(function StatRecentDots({
                                 value={minutesToTimeValue(editValue)}
                                 onChange={value => {
                                     setEditValue(value ? timeValueToMinutes(value) : null);
+                                    setValueMissing(false);
                                 }}
+                                error={valueMissing}
                                 autoFocus
                                 minutesStep={1}
                                 inputProps={{ 'aria-label': `${definition.name} time` }}
@@ -703,7 +715,12 @@ export const StatRecentDots = React.memo(function StatRecentDots({
                         {definition.type === 'DURATION' && (
                             <DurationInput
                                 value={editValue}
-                                onChange={setEditValue}
+                                onChange={value => {
+                                    setEditValue(value);
+                                    setValueMissing(false);
+                                }}
+                                ariaLabel={definition.name}
+                                error={valueMissing}
                                 autoFocus
                                 onTabFromMinutes={event => {
                                     const saveButton = saveButtonRef.current;
@@ -711,7 +728,6 @@ export const StatRecentDots = React.memo(function StatRecentDots({
                                     event.preventDefault();
                                     saveButton.focus();
                                 }}
-                                onBlur={handleDurationBlur}
                             />
                         )}
 

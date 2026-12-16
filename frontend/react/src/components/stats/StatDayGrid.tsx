@@ -6,6 +6,8 @@ import { StatDefinition } from '../../types/Stats';
 import { formatDurationValue, formatTimeValue } from '../../services/utils/statValues';
 import { StatChartPoint, StatChartPointClickEvent } from './statChartTypes';
 import { dayGridWeeks, durationIntensity, timeShift, type DayGridCell } from './statDayGridUtils';
+import { statChartTooltipSlotProps } from './statChartStyles';
+import { statValueColor } from './statVisualization';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Up to a month each day is a labelled tile; longer ranges become a compact heatmap.
@@ -25,16 +27,19 @@ function formatValue(definition: StatDefinition, value: number): string {
     return definition.type === 'TIME' ? formatTimeValue(value) : formatDurationValue(value);
 }
 
+function isJudged(definition: StatDefinition): boolean {
+    return definition.goodThreshold != null && (definition.morality ?? 'NEUTRAL') !== 'NEUTRAL';
+}
+
+/**
+ * Days take the same colours as the stat's other views: the primary colour, or green and red
+ * against a target when the stat has one. Durations deepen with the time spent.
+ */
 function cellColor(definition: StatDefinition, theme: Theme, value: number | undefined, values: number[]): string {
-    const empty = theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.035)';
-    if (value === undefined) return empty;
-    if (definition.type === 'DURATION') {
-        return alpha(theme.palette.primary.main, 0.14 + 0.62 * durationIntensity(value, values));
-    }
-    const shift = timeShift(definition, value, values);
-    if (shift === 0) return alpha(theme.palette.primary.main, 0.22);
-    const color = shift < 0 ? theme.palette.info.main : theme.palette.warning.main;
-    return alpha(color, 0.2 + 0.5 * Math.abs(shift));
+    if (value === undefined) return theme.palette.action.hover;
+    const color = statValueColor(definition, value, theme);
+    if (definition.type === 'DURATION') return alpha(color, 0.16 + 0.56 * durationIntensity(value, values));
+    return alpha(color, 0.36);
 }
 
 function shiftWords(definition: StatDefinition, value: number, values: number[]): string {
@@ -73,26 +78,20 @@ export function StatDayGrid({ definition, points, lastLoggableDate, theme, onPoi
         return `${day}: ${formatValue(definition, cell.value)}${shiftWords(definition, cell.value, shown)}`;
     };
 
-    const legend = (
+    const legend = isJudged(definition) ? (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1, justifyContent: 'flex-end' }}>
-            {definition.type === 'TIME' ? (
-                <>
-                    <Swatch color={alpha(theme.palette.info.main, 0.6)} />
-                    <Typography variant="caption" color="text.secondary">Earlier</Typography>
-                    <Swatch color={alpha(theme.palette.primary.main, 0.22)} />
-                    <Typography variant="caption" color="text.secondary">Usual</Typography>
-                    <Swatch color={alpha(theme.palette.warning.main, 0.6)} />
-                    <Typography variant="caption" color="text.secondary">Later</Typography>
-                </>
-            ) : (
-                <>
-                    <Typography variant="caption" color="text.secondary">Less</Typography>
-                    {[0.15, 0.4, 0.65, 0.76].map(level => <Swatch key={level} color={alpha(theme.palette.primary.main, level)} />)}
-                    <Typography variant="caption" color="text.secondary">More</Typography>
-                </>
-            )}
+            <Swatch color={alpha(theme.palette.success.main, 0.5)} />
+            <Typography variant="caption" color="text.secondary">On target</Typography>
+            <Swatch color={alpha(theme.palette.error.main, 0.5)} />
+            <Typography variant="caption" color="text.secondary">Off target</Typography>
         </Box>
-    );
+    ) : definition.type === 'DURATION' ? (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1, justifyContent: 'flex-end' }}>
+            <Typography variant="caption" color="text.secondary">Less</Typography>
+            {[0.16, 0.35, 0.54, 0.72].map(level => <Swatch key={level} color={alpha(theme.palette.primary.main, level)} />)}
+            <Typography variant="caption" color="text.secondary">More</Typography>
+        </Box>
+    ) : null;
 
     if (tiles) {
         return (
@@ -122,7 +121,8 @@ export function StatDayGrid({ definition, points, lastLoggableDate, theme, onPoi
                                 display: 'flex',
                                 flexDirection: 'column',
                                 justifyContent: 'space-between',
-                                transition: 'filter 120ms ease',
+                                transition: 'filter 120ms ease, background-color 280ms ease',
+                                '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
                                 '&:hover': cell.date > lastLoggableDate ? undefined : { filter: 'brightness(1.12)' },
                                 '&:hover .stat-day-add': { opacity: 1 },
                             }}
@@ -160,7 +160,7 @@ export function StatDayGrid({ definition, points, lastLoggableDate, theme, onPoi
                 {weeks.map((week, weekIndex) => (
                     <Box key={weekIndex} sx={{ display: 'grid', gridTemplateRows: 'repeat(7, 16px)', gap: '3px', flex: '1 0 12px', maxWidth: 22 }}>
                         {week.map((cell, dayIndex) => cell === null ? <Box key={dayIndex} /> : (
-                            <Tooltip key={cell.date} title={label(cell)} arrow disableInteractive>
+                            <Tooltip key={cell.date} title={label(cell)} arrow disableInteractive slotProps={statChartTooltipSlotProps}>
                                 <Box
                                     role="button"
                                     aria-label={label(cell)}

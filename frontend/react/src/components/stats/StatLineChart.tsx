@@ -3,7 +3,7 @@ import {
     AreaChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip,
     ResponsiveContainer, ReferenceLine, type MouseHandlerDataParam,
 } from 'recharts';
-import { Box, CircularProgress, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Box, CircularProgress, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { format, parseISO, eachDayOfInterval } from 'date-fns';
 import { StatDefinition, StatEntry, StatEntryStatus, StatType } from '../../types/Stats';
@@ -26,8 +26,11 @@ import { SubStatInputFields, SubStatInputFieldsHandle } from './SubStatInputFiel
 import { StatInputField } from './StatInputField';
 import { statInputLabel } from './statInputLabels';
 import { StatEntryHeader, StatInputSection } from './StatEntryInputLayout';
+import { DurationInput } from './DurationInput';
 
 type ChartPoint = StatChartPoint;
+
+type PendingFeedback = { value: number; anchor: DOMRect };
 
 type PendingEntrySave = {
     date: string;
@@ -353,11 +356,15 @@ export const StatLineChart = React.memo(function StatLineChart({
     const [saveError, setSaveError] = useState<string | null>(null);
     const subStatInputsRef = useRef<SubStatInputFieldsHandle | null>(null);
     const hasEmbeddedInputs = subStatDefinitions.length > 0 || (recordDefinition.additionalInputTypes?.length ?? 0) > 0;
-    const editorWidth = hasEmbeddedInputs ? 340 : 140;
+    const editorWidth = hasEmbeddedInputs ? 340 : recordDefinition.type === 'DURATION' ? 216 : 160;
     const editorHeight = 80
         + (recordDefinition.additionalInputTypes?.length ?? 0) * 76
         + (subStatDefinitions.length > 0 ? 132 : 0);
     const chartRef = useRef<HTMLDivElement>(null);
+    const editorRef = useRef<HTMLDivElement>(null);
+    // Where the day being edited was clicked, so a logged value is celebrated there.
+    const editorAnchorRef = useRef<DOMRect | null>(null);
+    const pendingFeedbackRef = useRef<PendingFeedback | null>(null);
     const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const pendingSaveRef = useRef<PendingEntrySave | null>(null);
@@ -524,6 +531,7 @@ export const StatLineChart = React.memo(function StatLineChart({
         clearCloseTimer();
         closeTimerRef.current = setTimeout(() => {
             if (!chartHoveredRef.current && !editorHoveredRef.current) {
+                commitEntry();
                 setHoveredPoint(null);
                 setEditorPosition(null);
             }
@@ -608,11 +616,6 @@ export const StatLineChart = React.memo(function StatLineChart({
         const activeSnapshot = snapshot
             ?? entryMutationSnapshotsRef.current.get(date)
             ?? { value: undefined, status: undefined, additionalValues: undefined };
-        if (parsed.value !== null && status !== 'NOT_PLANNED') {
-            showStatFeedback(recordDefinition, parsed.value, chartRef.current, {
-                color: getStatFeedbackColor(recordDefinition, parsed.value, theme),
-            });
-        }
         const savePromise = statService.recordEntry({
             statDefinitionId: recordDefinition.id,
             date,
@@ -673,6 +676,10 @@ export const StatLineChart = React.memo(function StatLineChart({
         if (parsed.valid) {
             applyLocalEntry(date, parsed.value, status, cleanedAdditionalValues);
         }
+        pendingFeedbackRef.current = parsed.valid && parsed.value !== null && status !== 'NOT_PLANNED'
+            && parsed.value !== snapshot.value && editorAnchorRef.current
+            ? { value: parsed.value, anchor: editorAnchorRef.current }
+            : null;
         pendingSaveRef.current = { date, value, status, additionalValues: cleanedAdditionalValues, mutationVersion, snapshot };
 
         saveTimerRef.current = setTimeout(() => {
@@ -709,16 +716,37 @@ export const StatLineChart = React.memo(function StatLineChart({
         }
     };
 
+    /**
+     * Saves what is typed now and gives the stat's good or bad feedback once, at the day that
+     * was edited. Feedback waits for this (Enter, leaving the editor) so half-typed values
+     * like the 1 of 1:30 never trigger it.
+     */
+    const commitEntry = () => {
+        flushEntrySave();
+        const feedback = pendingFeedbackRef.current;
+        pendingFeedbackRef.current = null;
+        if (!feedback) return;
+        showStatFeedback(recordDefinition, feedback.value, feedback.anchor, {
+            positiveEffect: 'pulse',
+            color: getStatFeedbackColor(recordDefinition, feedback.value, theme),
+        });
+    };
+
+    const commitWhenFocusLeavesEditor = (event: React.FocusEvent) => {
+        if (event.relatedTarget instanceof Node && editorRef.current?.contains(event.relatedTarget)) return;
+        commitEntry();
+    };
+
     const handleEntryEditorKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
         if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
         if ((event.target as HTMLElement).tagName === 'TEXTAREA') return;
-        flushEntrySave();
+        commitEntry();
         void subStatInputsRef.current?.save();
     };
 
     const handleEditorLeave = () => {
         editorHoveredRef.current = false;
-        flushEntrySave();
+        commitEntry();
         void subStatInputsRef.current?.save();
         scheduleEditorClose();
     };
@@ -736,6 +764,8 @@ export const StatLineChart = React.memo(function StatLineChart({
         setHoveredPoint(data[index]);
 
         if (chartRef.current && state.activeCoordinate) {
+            const bounds = chartRef.current.getBoundingClientRect();
+            editorAnchorRef.current = new DOMRect(bounds.left + state.activeCoordinate.x - 6, bounds.top + state.activeCoordinate.y - 6, 12, 12);
             const maxLeft = Math.max(8, chartRef.current.clientWidth - editorWidth - 8);
             const maxTop = Math.max(8, chartRef.current.clientHeight - editorHeight - 8);
             setEditorPosition({
@@ -751,6 +781,7 @@ export const StatLineChart = React.memo(function StatLineChart({
         chartHoveredRef.current = true;
         clearCloseTimer();
         setHoveredPoint(point);
+        editorAnchorRef.current = new DOMRect(event.clientX - 6, event.clientY - 6, 12, 12);
         const bounds = chartRef.current.getBoundingClientRect();
         setEditorPosition({
             left: Math.min(Math.max(8, event.clientX - bounds.left + 10), Math.max(8, bounds.width - editorWidth - 8)),
@@ -775,9 +806,7 @@ export const StatLineChart = React.memo(function StatLineChart({
         ? (
             <TimeStatChart
                 definition={definition}
-                comparisonDefinition={comparisonDefinition}
                 points={data}
-                dateRange={dateRange}
                 theme={theme}
                 onPointClick={openSpecialEditor}
                 onDateContextMenu={onDateContextMenu}
@@ -787,7 +816,6 @@ export const StatLineChart = React.memo(function StatLineChart({
             ? (
                 <DurationStatChart
                     definition={definition}
-                    comparisonDefinition={comparisonDefinition}
                     points={data}
                     dateRange={dateRange}
                     theme={theme}
@@ -835,7 +863,7 @@ export const StatLineChart = React.memo(function StatLineChart({
                     event.stopPropagation();
                     onDateContextMenu(hoveredPoint.date, event);
                 }}
-                sx={{ minHeight: definition.type === 'TIME' && dateRange <= 7 ? 220 : 200, opacity: loading ? 0.55 : 1, transition: 'opacity 120ms ease', pb: ((definition.type === 'DURATION' && !dayGrid) || ((definition.type === 'NUMBER' || definition.type === 'RANGE') && dateRange <= 7 && comparisonHasSameType)) ? 3 : 0 }}
+                sx={{ minHeight: 200, opacity: loading ? 0.55 : 1, transition: 'opacity 120ms ease', pb: (((definition.type === 'NUMBER' || definition.type === 'RANGE') && dateRange <= 7 && comparisonHasSameType)) ? 3 : 0 }}
             >
                 {specialChart ?? <ResponsiveContainer width="100%" height={200}>
                 <AreaChart
@@ -990,6 +1018,7 @@ export const StatLineChart = React.memo(function StatLineChart({
 
             {hoveredThreshold === null && hoveredPoint && hoveredPoint.date <= toStr && editorPosition && dataState.key === dataKey && !isBucketedView && (
                 <Box
+                    ref={editorRef}
                     onKeyDown={handleEntryEditorKeyDown}
                     onMouseEnter={handleEditorEnter}
                     onMouseLeave={handleEditorLeave}
@@ -1044,6 +1073,7 @@ export const StatLineChart = React.memo(function StatLineChart({
                                 setEditStatus(nextStatus);
                                 setEditValue(nextValue);
                                 queueEntrySave(hoveredPoint.date, nextValue, nextStatus);
+                                commitEntry();
                             }}
                             size="small"
                         >
@@ -1074,7 +1104,7 @@ export const StatLineChart = React.memo(function StatLineChart({
                                 setSaveError(null);
                                 queueEntrySave(hoveredPoint.date, value);
                             }}
-                            onBlur={flushEntrySave}
+                            onBlur={commitWhenFocusLeavesEditor}
                             inputProps={{
                                 'aria-label': `${recordDefinition.name} value for ${format(parseISO(hoveredPoint.date), 'MMMM d, yyyy')}`,
                             }}
@@ -1083,30 +1113,18 @@ export const StatLineChart = React.memo(function StatLineChart({
                             sx={{ width: 140 }}
                         />
                     ) : recordDefinition.type === 'DURATION' ? (
-                        <TextField
-                            size="small"
-                            autoComplete="off"
-                            type="text"
-                            value={editValue}
-                            onChange={event => {
-                                const value = event.target.value;
+                        <DurationInput
+                            value={durationValueToMinutes(editValue)}
+                            onChange={minutes => {
+                                const value = minutesToDurationValue(minutes);
                                 setEditValue(value);
                                 setSaveError(null);
                                 queueEntrySave(hoveredPoint.date, value);
                             }}
-                            onBlur={flushEntrySave}
-                            onKeyDown={event => {
-                                if (event.key === 'Enter') event.currentTarget.blur();
-                            }}
-                            inputProps={{
-                                min: 0,
-                                'aria-label': `${recordDefinition.name} value for ${format(parseISO(hoveredPoint.date), 'MMMM d, yyyy')}`,
-                            }}
-                            placeholder="H:MM"
+                            onBlur={commitWhenFocusLeavesEditor}
+                            ariaLabel={`${recordDefinition.name} for ${format(parseISO(hoveredPoint.date), 'MMMM d, yyyy')}`}
                             autoFocus
                             error={Boolean(saveError)}
-                            title={saveError ?? undefined}
-                            sx={{ width: 102 }}
                         />
                     ) : (
                         <AppNumberField
@@ -1125,10 +1143,7 @@ export const StatLineChart = React.memo(function StatLineChart({
                                 setSaveError(null);
                                 queueEntrySave(hoveredPoint.date, nextValue);
                             }}
-                            onBlur={flushEntrySave}
-                            onKeyDown={event => {
-                                if (event.key === 'Enter') event.currentTarget.blur();
-                            }}
+                            onBlur={commitWhenFocusLeavesEditor}
                             min={recordDefinition.type === 'RANGE' ? recordDefinition.minValue : undefined}
                             max={recordDefinition.type === 'RANGE' ? recordDefinition.maxValue : undefined}
                             inputProps={{
@@ -1169,7 +1184,7 @@ export const StatLineChart = React.memo(function StatLineChart({
                         onError={onError}
                         autoSaveOnChange
                         onEnter={() => {
-                            flushEntrySave();
+                            commitEntry();
                             void subStatInputsRef.current?.save();
                         }}
                     />

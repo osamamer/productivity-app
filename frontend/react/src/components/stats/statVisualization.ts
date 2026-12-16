@@ -1,7 +1,7 @@
 import { Theme } from '@mui/material/styles';
 import { StatDefinition } from '../../types/Stats';
 import type { StatType } from '../../types/Stats';
-import { formatTimeCircleValue, isTimeAtOrAfterThreshold, isTimeAtOrBeforeThreshold } from '../../services/utils/statValues';
+import { formatDurationValue, formatTimeCircleValue, isTimeAtOrAfterThreshold, isTimeAtOrBeforeThreshold } from '../../services/utils/statValues';
 
 export function compactTimeValue(value: number, definition?: StatDefinition): string {
     return formatTimeCircleValue(definition ?? {}, value);
@@ -32,12 +32,6 @@ export function statNumericValueLabel(value: number, unit?: string | null): stri
 
 export function statValueLabel(definition: StatDefinition, value: number, type: StatType = definition.type): string {
     if (type === 'TIME') return compactTimeValue(value, definition);
-    if (type === 'DURATION') {
-        const rounded = Math.max(0, Math.round(value));
-        const hours = Math.floor(rounded / 60);
-        const minutes = rounded % 60;
-        if (hours === 0) return `${minutes}m`;
-        return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`;
-    }
+    if (type === 'DURATION') return formatDurationValue(Math.max(0, value));
     return statNumericValueLabel(value, type === 'NUMBER' ? definition.unit : null);
 }
