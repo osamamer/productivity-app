@@ -21,7 +21,7 @@ it('uses the account delay only when escalation is enabled and keeps the scope l
             })),
             http.put(base + '/tasks/t1', async ({ request }) => {
                 saved = await request.json();
-                return HttpResponse.json(saved);
+                return new HttpResponse(null, { status: 204 });
             }),
         ],
     });
