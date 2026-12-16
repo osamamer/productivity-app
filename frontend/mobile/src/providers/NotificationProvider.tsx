@@ -1,3 +1,4 @@
+import { useDeviceAlarms } from '@/services/deviceAlarms';
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
@@ -52,7 +53,8 @@ function isMissingFirebaseConfiguration(cause: unknown): boolean {
 }
 
 export function NotificationProvider({ children }: PropsWithChildren) {
-  const { loading: authLoading, isAuthenticated } = useAuth();
+  const { loading: authLoading, isAuthenticated, user } = useAuth();
+  useDeviceAlarms(user?.id, authLoading);
   const acknowledgedRef = useRef(new Set<string>());
   const pushRegistrationInFlightRef = useRef<Promise<void> | null>(null);
   const timeZoneSyncInFlightRef = useRef<Promise<void> | null>(null);

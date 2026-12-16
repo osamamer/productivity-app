@@ -1,3 +1,4 @@
+import { AlarmAccess } from '@/components/settings/AlarmAccess';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { useState } from 'react';
@@ -265,6 +266,8 @@ export default function SettingsScreen() {
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <SettingRow label="Show today’s events" detail="Display the scheduled events card on Today." value={showTodayEvents} disabled={!homeDisplayPreferencesReady} onChange={setShowTodayEvents} />
       </Card>
+
+      <AlarmAccess />
 
       <Card style={styles.section}>
         <View style={styles.sectionHeading}><Ionicons name="time-outline" size={20} color={colors.textMuted} /><AppText variant="heading">Mental state check-ups</AppText></View>

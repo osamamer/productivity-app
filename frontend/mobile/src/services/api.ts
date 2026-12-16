@@ -116,6 +116,10 @@ function taskPeriodPath(period: 'PAST' | 'FUTURE', limit?: number, offset = 0, c
 }
 
 export const api = {
+  alarms: {
+    upcoming: () => apiRequest<{ alarms: unknown[] }>('/api/v1/alarms/upcoming?days=7'),
+    dismiss: (key: string) => json<void>('/api/v1/alarms/handled', 'POST', { key, action: 'DISMISSED' }),
+  },
   calendars: {
     all: async () => (await apiRequest<CalendarResponsePayload[]>('/api/v1/calendars')).map(normalizeCalendar),
     create: async (input: CalendarInput) => normalizeCalendar(await json<CalendarResponsePayload>('/api/v1/calendars', 'POST', input)),
