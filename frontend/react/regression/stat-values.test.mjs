@@ -53,7 +53,7 @@ test('parses multi-hour durations and rejects invalid minutes', () => {
   assert.equal(durationValueToMinutes('-1:00'), null);
   assert.equal(minutesToDurationValue(1_507), '25:07');
   assert.equal(minutesToDurationValue(-1), '');
-  assert.equal(formatDurationValue(90), '1.5H');
+  assert.equal(formatDurationValue(90), '1h 30m');
 });
 
 test('formats midnight and rejects values outside the displayed day', () => {

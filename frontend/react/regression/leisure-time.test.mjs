@@ -4,6 +4,7 @@ import { formatClock, timeByActivity } from '../src/components/leisure/leisureTi
 
 const H = 3_600_000;
 const day = Date.UTC(2026, 10, 18);
+const today = { start: day, end: day + 24 * H };
 const session = (activityId, from, to, extra = {}) => ({
   id: `${activityId}-${from}`, activityId, eventId: null, title: '', pausedMillis: 0, pausedAt: null,
   targetEndAt: null, elapsedSeconds: 0, active: to === null, paused: false,
@@ -11,12 +12,12 @@ const session = (activityId, from, to, extra = {}) => ({
 });
 
 test('timed hours add up per activity, a running timer counting up to now', () => {
-  const totals = timeByActivity([session('focus', 9, 10), session('leisure', 19, null), session('focus', 14, 15.5)], day + 20 * H);
+  const totals = timeByActivity([session('focus', 9, 10), session('leisure', 19, null), session('focus', 14, 15.5)], today, day + 20 * H);
   assert.deepEqual(totals.map(t => [t.activityId, t.ms / H]), [['focus', 2.5], ['leisure', 1]]);
 });
 
 test('paused time is left out of the totals', () => {
-  const totals = timeByActivity([session('focus', 9, 11, { pausedMillis: 0.5 * H })], day + 12 * H);
+  const totals = timeByActivity([session('focus', 9, 11, { pausedMillis: 0.5 * H })], today, day + 12 * H);
   assert.equal(totals[0].ms, 1.5 * H);
 });
 
