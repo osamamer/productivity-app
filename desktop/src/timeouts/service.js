@@ -9,6 +9,8 @@ const { Launchers, OWN_DESKTOP_IDS } = require('./core/launchers');
 const { installedLaunchers } = require('./core/installedApps');
 const { iconDataUrl } = require('./core/icons');
 const { shrinkIcon } = require('./shrinkIcon');
+const { WindowsIcons, iconSources } = require('./core/windowsIcons');
+const { fileIconDataUrl } = require('./windowsFileIcon');
 const { SiteIcons } = require('./siteIcons');
 const { launchOriginal, spawnDetached } = require('./core/launchOriginal');
 const { activeSession, expireBrowser, readSession, urlSecondsToday } = require('./core/browserSession');
@@ -71,6 +73,7 @@ class TimeoutService {
         this.countdowns = new Map();
         this.lastWindowsAppProcesses = new Map();
         this.iconCache = new Map();
+        this.windowsIcons = isWindows ? new WindowsIcons({ load: fileIconDataUrl, onChange: onStatusChange }) : null;
         this.siteIcons = new SiteIcons({ file: this.paths.siteIconsFile, mayFetch: mayFetchIcons, onChange: onStatusChange });
         this.countdownDisplay = new CountdownDisplay({ notify, mode: () => this.countdownDisplayMode(), onChange: onStatusChange });
         const DesktopWindows = isWindows ? WindowsWindowControl : WindowControl;
@@ -304,6 +307,12 @@ class TimeoutService {
         return this.iconCache.get(name);
     }
 
+    /** Linux launchers name an icon in their .desktop file; Windows apps get theirs from the executable. */
+    appIcon(launcher) {
+        if (this.windowsIcons) return this.windowsIcons.get(iconSources(launcher));
+        return launcher.icon ? this.icon(launcher.icon) : null;
+    }
+
     appGroups(config) {
         if (isWindows) return this.launchers.groupedApps(config);
         const launchers = installedLaunchers();
@@ -321,7 +330,7 @@ class TimeoutService {
             return {
                 id: representative.id,
                 name: representative.name,
-                icon: representative.icon ? this.icon(representative.icon) : null,
+                icon: this.appIcon(representative),
                 aliases: members.map(member => member.id),
                 settings: entry && {
                     delaySeconds: entry.delaySeconds,

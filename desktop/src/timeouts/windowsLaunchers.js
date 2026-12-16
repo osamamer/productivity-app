@@ -67,7 +67,7 @@ class WindowsLaunchers {
             const systemRoot = (process.env.SystemRoot || 'C:\\Windows').toLowerCase() + path.sep;
             if (!executable || executable === executablePath(this.selfCommand[0]) || executable.startsWith(systemRoot)) return null;
             const id = crypto.createHash('sha256').update(executable).digest('hex').slice(0, 20);
-            return { id, file, name: path.basename(file, path.extname(file)), executable };
+            return { id, file, name: path.basename(file, path.extname(file)), executable, shortcutIcon: details.icon || null };
         } catch {
             return null;
         }
