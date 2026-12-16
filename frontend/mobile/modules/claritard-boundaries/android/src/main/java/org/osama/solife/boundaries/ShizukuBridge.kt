@@ -67,7 +67,7 @@ object ShizukuBridge {
             .daemon(false)
             .processNameSuffix("boundaries_shell")
             .debuggable(false)
-            .version(3) // Bump whenever the AIDL changes so Shizuku restarts a stale service.
+            .version(4) // Bump whenever the AIDL changes so Shizuku restarts a stale service.
     }
 
     private val connection = object : ServiceConnection {
@@ -197,18 +197,26 @@ object ShizukuBridge {
      * background executor and reports back through [onResult] (true = enabled), so the caller
      * never blocks. Binds the user service first if needed, waiting a few seconds at most.
      */
-    fun enableAccessibilityService(flattenedComponent: String, onResult: (Boolean) -> Unit) =
+    fun enableAccessibilityService(flattenedComponent: String, onResult: (Boolean?) -> Unit) =
         withBoundService(onResult) { it.enableAccessibilityService(flattenedComponent) }
 
+    /** The step-aside mirror of [enableAccessibilityService]; true = removed from the enabled list. */
+    fun disableAccessibilityService(flattenedComponent: String, onResult: (Boolean?) -> Unit) =
+        withBoundService(onResult) { it.disableAccessibilityService(flattenedComponent) }
+
     /** Allows the media listener, reporting through [onResult] like [enableAccessibilityService]. */
-    fun allowNotificationListener(flattenedComponent: String, onResult: (Boolean) -> Unit) =
+    fun allowNotificationListener(flattenedComponent: String, onResult: (Boolean?) -> Unit) =
         withBoundService(onResult) { it.allowNotificationListener(flattenedComponent) }
 
-    private fun withBoundService(onResult: (Boolean) -> Unit, call: (IBoundariesShellService) -> Boolean) {
+    /** The focused package per the Shizuku shell process; null when unknown or Shizuku is down. */
+    fun getFocusedPackage(onResult: (String?) -> Unit) =
+        withBoundService(onResult) { it.getFocusedPackage().takeIf { pkg -> pkg.isNotEmpty() } }
+
+    private fun <T> withBoundService(onResult: (T?) -> Unit, call: (IBoundariesShellService) -> T?) {
         ioExecutor.execute {
-            val ok = try {
+            val result = try {
                 if (!isPermissionGrantedBlocking()) {
-                    false
+                    null
                 } else {
                     ensureBound()
                     var service = userService
@@ -217,14 +225,14 @@ object ShizukuBridge {
                         Thread.sleep(100)
                         service = userService
                     }
-                    service?.let(call) ?: false
+                    service?.let(call)
                 }
             } catch (e: Throwable) {
                 Log.d(TAG, "Shizuku shell call failed", e)
                 userService = null
-                false
+                null
             }
-            onResult(ok)
+            onResult(result)
         }
     }
 

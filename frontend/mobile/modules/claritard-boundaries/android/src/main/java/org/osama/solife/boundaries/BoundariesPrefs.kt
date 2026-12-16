@@ -121,6 +121,89 @@ object BoundariesPrefs {
         get(context).edit().putBoolean(KEY_INDEFINITELY_DISABLED, disabled).apply()
     }
 
+    // ---- Step aside (banks that distrust any enabled accessibility service) ----
+
+    private const val KEY_STEP_ASIDE_PKGS = "step_aside_pkgs_json"
+    private const val KEY_STEP_ASIDE_STATE = "step_aside_state"
+    private const val KEY_STEP_ASIDE_PKG = "step_aside_pkg"
+    private const val KEY_STEP_ASIDE_AWAY = "step_aside_away"
+    private const val KEY_STEP_ASIDE_PENDING_SINCE = "step_aside_pending_since"
+
+    const val STEP_ASIDE_NONE = ""
+    const val STEP_ASIDE_PENDING = "pending"
+    const val STEP_ASIDE_ACTIVE = "active"
+
+    /** Packages that make Boundaries step aside; see StepAsideController. Cached: the service checks this per event. */
+    @Volatile private var stepAsideCache: Set<String>? = null
+
+    fun getStepAsidePackages(context: Context): Set<String> {
+        stepAsideCache?.let { return it }
+        synchronized(this) {
+            stepAsideCache?.let { return it }
+            val json = get(context).getString(KEY_STEP_ASIDE_PKGS, null)
+            val result = if (json == null) emptySet() else try {
+                val arr = org.json.JSONArray(json)
+                (0 until arr.length()).mapTo(HashSet()) { arr.getString(it) }
+            } catch (e: Exception) {
+                android.util.Log.e("BoundariesPrefs", "Stored step-aside list is unreadable; treating as none", e)
+                emptySet()
+            }
+            return result.also { stepAsideCache = it }
+        }
+    }
+
+    fun setStepAsidePackages(context: Context, packages: Collection<String>) {
+        synchronized(this) {
+            val arr = org.json.JSONArray()
+            packages.sorted().forEach(arr::put)
+            get(context).edit().putString(KEY_STEP_ASIDE_PKGS, arr.toString()).apply()
+            stepAsideCache = packages.toHashSet()
+        }
+    }
+
+    /**
+     * The step-aside state machine: "" = off, "pending" = the service-off write is in flight or
+     * being retried, "active" = confirmed off. Only ACTIVE skips enforcement (the service is
+     * still on and enforcing while PENDING); see StepAsideController.
+     */
+    fun getStepAsideState(context: Context): String =
+        get(context).getString(KEY_STEP_ASIDE_STATE, STEP_ASIDE_NONE) ?: STEP_ASIDE_NONE
+
+    fun isSteppedAside(context: Context): Boolean = getStepAsideState(context) == STEP_ASIDE_ACTIVE
+
+    fun setStepAsideState(context: Context, state: String) {
+        get(context).edit().putString(KEY_STEP_ASIDE_STATE, state).apply()
+    }
+
+    /** The package that triggered the current step-aside; "" when none. */
+    fun getStepAsidePkg(context: Context): String = get(context).getString(KEY_STEP_ASIDE_PKG, "") ?: ""
+
+    fun setStepAsidePkg(context: Context, pkg: String) {
+        get(context).edit().putString(KEY_STEP_ASIDE_PKG, pkg).apply()
+    }
+
+    /** Consecutive focus polls without a step-aside app in front; a resume needs a streak of 3. */
+    fun getStepAsideAway(context: Context): Int = get(context).getInt(KEY_STEP_ASIDE_AWAY, 0)
+
+    fun setStepAsideAway(context: Context, away: Int) {
+        get(context).edit().putInt(KEY_STEP_ASIDE_AWAY, away).apply()
+    }
+
+    fun getStepAsidePendingSince(context: Context): Long = get(context).getLong(KEY_STEP_ASIDE_PENDING_SINCE, 0L)
+
+    fun setStepAsidePendingSince(context: Context, since: Long) {
+        get(context).edit().putLong(KEY_STEP_ASIDE_PENDING_SINCE, since).apply()
+    }
+
+    fun clearStepAside(context: Context) {
+        get(context).edit()
+            .putString(KEY_STEP_ASIDE_STATE, STEP_ASIDE_NONE)
+            .putString(KEY_STEP_ASIDE_PKG, "")
+            .putInt(KEY_STEP_ASIDE_AWAY, 0)
+            .putLong(KEY_STEP_ASIDE_PENDING_SINCE, 0L)
+            .apply()
+    }
+
     /**
      * Whether enforcement should run right now. Self-heals an expired pause (the AlarmManager
      * callback is the normal path back to active; this is a fallback in case the alarm was

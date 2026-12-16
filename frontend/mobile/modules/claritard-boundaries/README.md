@@ -43,6 +43,19 @@ Autolinked as a local Expo module; there is no iOS or web implementation (`Bound
   binding are retried briefly. Without Shizuku permission, Android only permits a best-effort
   background-process kill. Shizuku can also turn the accessibility service on where Android marks it "restricted" for
   sideloaded apps. Shizuku's server must be restarted after every reboot on unrooted phones.
+- **Step aside** (`StepAsideController`, `StepAsideAlarm`, `StepAsideReceiver`,
+  `StepAsideNotification`, `FocusedPackageParser`) is for banking apps that distrust any enabled
+  accessibility service: while an app on the user-picked list (the "Step aside for these apps"
+  screen) is in the foreground, the service removes itself from
+  `Settings.Secure enabled_accessibility_services` through the Shizuku shell process, all
+  boundaries pause, and everything comes back after three consecutive focus polls (10s apart)
+  without a step-aside app in front. Step-aside apps are never blocked, even if they have a rule.
+  The state machine is persisted (`pending` → `active` → back to none); `pending` never disables
+  enforcement, and a `pending` that cannot be confirmed within a minute is dropped. Re-checking
+  runs on an alarm, on unlock (`USER_PRESENT`) and on boot; while the service is off, the focus
+  is read with `dumpsys window` in the shell process (no usage-access permission needed). Needs
+  Shizuku for the automatic off/on; without it the apps are still never blocked, but their
+  warning may appear.
 - `BoundariesAdminReceiver` (device admin) and the service's uninstall guard add friction to
   uninstalling Claritard. Neither is a guarantee: ADB, safe mode or a factory reset still work.
 - The accessibility service posts a countdown notification for each app with an active limit: a bar

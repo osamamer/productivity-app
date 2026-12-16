@@ -13,6 +13,10 @@ export interface EnforcementState {
   indefinitelyDisabled: boolean;
   /** Epoch ms a pause ends at, or 0 when not paused. */
   pausedUntil: number;
+  /** True while the accessibility service is off because a step-aside app is in front. */
+  steppedAside: boolean;
+  /** The package that triggered the step-aside; empty when not stepped aside. */
+  steppedAsidePkg: string;
 }
 
 export interface BoundariesNativeModule {
@@ -29,6 +33,15 @@ export interface BoundariesNativeModule {
   setRules(json: string): Promise<boolean>;
   /** JSON object of {[pkg]: AppUsage}. */
   getUsageToday(): Promise<string>;
+
+  /**
+   * JSON array of package names Boundaries steps aside for: while one is in the foreground,
+   * the accessibility service turns itself off automatically (banks distrust it) and boundaries
+   * pause until the app is left. Needs Shizuku for the automatic part.
+   */
+  getStepAsidePackages(): Promise<string>;
+  /** Replaces the step-aside list. Needs the unlock password (checked in the UI). */
+  setStepAsidePackages(json: string): Promise<boolean>;
 
   getEnforcementState(): Promise<EnforcementState>;
   /** Resolves with the epoch ms enforcement resumes at. */

@@ -15,4 +15,14 @@ interface IBoundariesShellService {
 
     // Same as `adb shell cmd notification allow_listener <component>`. Returns true on success.
     boolean allowNotificationListener(String flattenedComponent) = 3;
+
+    // Removes the given flattened component from Settings.Secure enabled_accessibility_services
+    // (keeping every other service on) so apps that distrust any enabled accessibility service
+    // stop seeing it. Returns true if the setting reads back without the component afterwards.
+    boolean disableAccessibilityService(String flattenedComponent) = 4;
+
+    // The package owning the current focus, read from `dumpsys window` (falling back to
+    // `dumpsys activity`). Empty string when it can't be determined (screen off, lockscreen,
+    // dumpsys shape changed).
+    String getFocusedPackage() = 5;
 }
