@@ -355,3 +355,5 @@ databaseChangeLog:
       file: db/changelog/changes/112-alarms.yaml
   - include:
       file: db/changelog/changes/113-evening-alarm-options.yaml
+  - include:
+      file: db/changelog/changes/114-record-no-for-missed-tasks.yaml

@@ -1,6 +1,7 @@
 const path = require('node:path');
 
 const RETRY_AFTER_MS = 10 * 60_000;
+const ANNOUNCE_AFTER_MS = 750;
 const ICON_EXTENSIONS = new Set(['.exe', '.ico', '.dll']);
 
 /**
@@ -18,15 +19,18 @@ function iconSources({ executable, shortcutIcon } = {}) {
 
 /**
  * Icons for Windows apps, found without blocking the settings page: `get` answers from what is
- * known and starts a lookup for the rest, calling `onChange` when one arrives so the page asks again.
+ * known and starts a lookup for the rest, calling `onChange` when some arrived so the page asks again.
+ * Icons arriving close together are announced once, since every announcement reloads the whole page state.
  * `load(file)` resolves a data URL, or null when the file has no usable icon; it may also reject.
  * A failed lookup is tried again only after `retryAfterMs`. Not safe to share between processes.
  */
 class WindowsIcons {
-    constructor({ load, onChange = () => {}, retryAfterMs = RETRY_AFTER_MS, now = Date.now }) {
+    constructor({ load, onChange = () => {}, retryAfterMs = RETRY_AFTER_MS, announceAfterMs = ANNOUNCE_AFTER_MS, now = Date.now }) {
         this.load = load;
         this.onChange = onChange;
         this.retryAfterMs = retryAfterMs;
+        this.announceAfterMs = announceAfterMs;
+        this.announcement = null;
         this.now = now;
         this.entries = new Map();
     }
@@ -48,8 +52,16 @@ class WindowsIcons {
             entry.url = url;
             entry.failedAt = this.now();
             entry.pending = false;
-            if (url) this.onChange();
+            if (url) this.announce();
         });
+    }
+
+    announce() {
+        this.announcement ??= setTimeout(() => {
+            this.announcement = null;
+            this.onChange();
+        }, this.announceAfterMs);
+        this.announcement.unref?.();
     }
 
     async lookUp(sources) {

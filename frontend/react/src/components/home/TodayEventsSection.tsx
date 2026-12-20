@@ -14,7 +14,7 @@ import {
     MenuItem,
     Popover,
     Stack,
-    Switch,
+    Checkbox,
     TextField,
     Tooltip,
     Typography,
@@ -935,7 +935,7 @@ export function TodayEventsSection({ dayStart }: { dayStart: Date }) {
                                         >
                                             <Stack direction="column" spacing={1.25} sx={{ p: 1.5, minWidth: 260 }}>
                                                 <FormControlLabel
-                                                    control={<Switch
+                                                    control={<Checkbox
                                                         checked={newEventAllDay}
                                                         onChange={changeEvent => setNewEventAllDay(changeEvent.target.checked)}
                                                     />}

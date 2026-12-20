@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { AppCheckbox } from '@/components/ui/AppCheckbox';
 import { AppInput } from '@/components/ui/AppInput';
 import { AppText } from '@/components/ui/AppText';
 import { ChoiceChips } from '@/components/ui/ChoiceChips';
 import { DEFAULT_DELAY_MESSAGE, formatDelay } from '@/lib/boundaryRules';
-import { useAppTheme } from '@/providers/ThemeProvider';
 
 const PRESETS = [0, 10, 30, 60, 120, 300];
 const CUSTOM = -1;
@@ -25,7 +25,6 @@ interface Props {
 
 /** "Pause before opening": the countdown shown over the app before each unlock. */
 export function DelayEditor({ appName, draft, onChange }: Props) {
-  const { colors } = useAppTheme();
   const seconds = Number(draft.seconds) || 0;
   const [custom, setCustom] = useState(!PRESETS.includes(seconds));
   const preset = custom ? CUSTOM : seconds;
@@ -75,11 +74,9 @@ export function DelayEditor({ appName, draft, onChange }: Props) {
               <AppText variant="label">Open automatically</AppText>
               <AppText variant="caption" color="muted">Off: you still choose to open {appName} after the countdown.</AppText>
             </View>
-            <Switch
+            <AppCheckbox accessibilityLabel="Open automatically"
               value={draft.autoOpen}
               onValueChange={autoOpen => set({ autoOpen })}
-              trackColor={{ true: colors.accent, false: colors.border }}
-              thumbColor={colors.surface}
             />
           </View>
         </>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeTask } from '../../test/fakeBackend';
-import { taskWindow, windowCoversDay, windowDaysLeft, windowLength, windowWaitsOn } from '../../../../shared/taskWindow.ts';
+import { taskWindow, windowCoversDay, windowDays, windowDaysLeft, windowLength, windowWaitsOn } from '../../../../shared/taskWindow.ts';
 import { splitTasksByDate } from './taskDateBuckets';
 import { windowBadgeText } from '../../components/task-row/taskWindowText';
 
@@ -15,6 +15,12 @@ describe('task date windows', () => {
     it('an open ranged task belongs to every day of its window and no other', () => {
         expect(['2026-12-06', '2026-12-07', '2026-12-09', '2026-12-10', '2026-12-11'].map(day => windowCoversDay(passport, day)))
             .toEqual([false, true, true, true, false]);
+    });
+
+    it('the calendar shows it on each day of its window that is in view, and once done only on that day', () => {
+        expect(windowDays(passport, '2026-12-09', '2026-12-31')).toEqual(['2026-12-09', '2026-12-10']);
+        const done = { ...passport, completed: true, completionDateTime: '2026-12-08T15:00:00' };
+        expect(windowDays(done, '2026-12-01', '2026-12-31')).toEqual(['2026-12-08']);
     });
 
     it('a done ranged task stays only on the day it was done, clamped into the window', () => {

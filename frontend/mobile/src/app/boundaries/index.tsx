@@ -1,7 +1,8 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, StyleSheet, Switch, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 
+import { AppCheckbox } from '@/components/ui/AppCheckbox';
 import { useBoundariesAccess } from '@/components/boundaries/BoundariesGate';
 import { BoundariesLockCard } from '@/components/boundaries/BoundariesLock';
 import { BoundaryStatusCard } from '@/components/boundaries/BoundaryStatusCard';
@@ -14,7 +15,6 @@ import { Screen } from '@/components/ui/Screen';
 import { SkeletonCards, SkeletonPulse } from '@/components/ui/Skeleton';
 import { SilentPressable } from '@/components/ui/SilentPressable';
 import { useAppPopup } from '@/providers/PopupProvider';
-import { useAppTheme } from '@/providers/ThemeProvider';
 import { cachedInstalledAppsMap, loadInstalledApps } from '@/lib/boundaryAppsCache';
 import { readPage } from '@/lib/pageCache';
 import { boundaryStatusRows } from '@/lib/boundaryStatus';
@@ -30,7 +30,6 @@ function formatCountdown(ms: number): string {
 }
 
 export default function BoundariesHome() {
-  const { colors } = useAppTheme();
   const popup = useAppPopup();
   const { editable } = useBoundariesAccess();
   const [apps, setApps] = useState<Map<string, InstalledApp>>(() => cachedInstalledAppsMap());
@@ -130,12 +129,10 @@ export default function BoundariesHome() {
             <AppText variant="caption" color="muted">Boundaries</AppText>
             <AppText variant="title">{statusLabel}</AppText>
           </View>
-          <Switch
+          <AppCheckbox accessibilityLabel="Boundaries"
             value={enforcement?.active ?? false}
             disabled={Boolean(enforcement?.active) && !editable}
             onValueChange={value => (value ? void turnOn() : setPrompt('pause'))}
-            trackColor={{ true: colors.accent, false: colors.border }}
-            thumbColor={colors.surface}
           />
         </View>
         {enforcement?.indefinitelyDisabled ? (

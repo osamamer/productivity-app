@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, Switch, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
+import { AppCheckbox } from '@/components/ui/AppCheckbox';
 import { useBoundariesAccess } from '@/components/boundaries/BoundariesGate';
 import { BoundariesLockCard } from '@/components/boundaries/BoundariesLock';
 import { DelayEditor, type DelayDraft } from '@/components/boundaries/DelayEditor';
@@ -218,7 +219,7 @@ export default function BoundaryRuleEditor() {
                       <AppText variant="label">Count time in the background</AppText>
                       <AppText variant="caption" color="muted">Off: time per open pauses while the app is not in front.</AppText>
                     </View>
-                    <Switch value={countBackground} onValueChange={setCountBackground} />
+                    <AppCheckbox accessibilityLabel="Count time in the background" value={countBackground} onValueChange={setCountBackground} />
                   </View>
                 )}
                 <AppText variant="caption" color="muted">

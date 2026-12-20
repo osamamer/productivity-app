@@ -73,18 +73,32 @@ describe('StatLineChart for a duration stat over a week', () => {
         expect(await screen.findByLabelText('Thursday, Nov 26: 2h')).toBeInTheDocument();
     });
 
-    it('gives its good-day feedback once the value is entered, not while it is still being typed', async () => {
+    it('changes the day, saves and gives feedback once the value is entered, not while it is still being typed', async () => {
         const goal = { ...reading, morality: 'GOOD', goodThreshold: 60 } as StatDefinition;
         const recorded = await renderWeek(goal, []);
 
         await userEvent.click(await screen.findByLabelText('Thursday, Nov 26: not logged, click to log'));
         const hours = screen.getByRole('textbox', { name: 'Reading for November 26, 2026 hours' });
         await userEvent.type(hours, '2');
-        await waitFor(() => expect(recorded).toHaveLength(1));
-        expect(document.querySelector('.stat-good-feedback')).toBeNull();
+        await new Promise(resolve => setTimeout(resolve, 600));
+        expect(recorded).toHaveLength(0);
+        expect(screen.getByLabelText('Thursday, Nov 26: not logged, click to log')).toBeInTheDocument();
+        expect(document.querySelector('.stat-value-pulse')).toBeNull();
 
         fireEvent.keyDown(hours, { key: 'Enter' });
 
-        expect(document.querySelectorAll('.stat-good-feedback')).toHaveLength(1);
+        await waitFor(() => expect(document.querySelectorAll('.stat-value-pulse')).toHaveLength(1));
+        await waitFor(() => expect(recorded).toHaveLength(1));
+        expect(await screen.findByLabelText('Thursday, Nov 26: 2h')).toBeInTheDocument();
+    });
+
+    it('saves what was typed when the field is left by clicking elsewhere', async () => {
+        const recorded = await renderWeek(reading, []);
+
+        await userEvent.click(await screen.findByLabelText('Thursday, Nov 26: not logged, click to log'));
+        await userEvent.type(screen.getByRole('textbox', { name: 'Reading for November 26, 2026 hours' }), '2');
+        await userEvent.click(document.body);
+
+        await waitFor(() => expect(recorded).toEqual([expect.objectContaining({ date: '2026-11-26', value: 120 })]));
     });
 });

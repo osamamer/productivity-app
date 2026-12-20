@@ -3,20 +3,10 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadConfig, saveConfig } = require('./core/config');
+const { ShortcutScan } = require('./core/shortcutScan');
 const { processesFor } = require('../platform/windows');
 
-function shortcutFiles(directory) {
-    try {
-        return fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
-            const file = path.join(directory, entry.name);
-            if (entry.isDirectory()) return shortcutFiles(file);
-            return entry.isFile() && path.extname(file).toLowerCase() === '.lnk' ? [file] : [];
-        });
-    } catch (error) {
-        if (error.code !== 'ENOENT' && error.code !== 'EACCES') throw error;
-        return [];
-    }
-}
+const RECHECK_AFTER_MS = 5 * 60_000;
 
 function executablePath(target) {
     if (!path.isAbsolute(target) || path.extname(target).toLowerCase() !== '.exe') return null;
@@ -27,10 +17,32 @@ function executablePath(target) {
     }
 }
 
+async function executablePathSoon(target) {
+    if (!path.isAbsolute(target) || path.extname(target).toLowerCase() !== '.exe') return null;
+    try {
+        return (await fs.promises.realpath(target)).toLowerCase();
+    } catch {
+        return null;
+    }
+}
+
 class WindowsLaunchers {
-    constructor({ paths, selfCommand }) {
+    constructor({ paths, selfCommand, onChange }) {
         this.paths = paths;
         this.selfCommand = selfCommand;
+        this.onChange = onChange;
+        this.uninstalled = new Set();
+        this.checkedAt = new Map();
+        this.scan = new ShortcutScan({
+            roots: () => [
+                paths.applicationsDir,
+                app.getPath('desktop'),
+                process.env.ProgramData && path.join(process.env.ProgramData, 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+            ].filter(Boolean),
+            ignore: file => file.startsWith(paths.managedShortcutsDir + path.sep),
+            read: file => this.readShortcutSoon(file),
+            onChange,
+        });
     }
 
     load() {
@@ -41,36 +53,56 @@ class WindowsLaunchers {
         saveConfig(this.paths.configFile, config);
     }
 
+    /** Answers from the last scan; an app with rules is listed even before the first one finishes. */
     groupedApps(config) {
-        const allUsers = process.env.ProgramData && path.join(process.env.ProgramData, 'Microsoft', 'Windows', 'Start Menu', 'Programs');
-        const roots = [this.paths.applicationsDir, app.getPath('desktop'), allUsers].filter(Boolean);
-        const found = new Map();
-        for (const root of roots) {
-            for (const file of shortcutFiles(root)) {
-                if (file.startsWith(this.paths.managedShortcutsDir + path.sep)) continue;
-                const launcher = this.readShortcut(file);
-                if (launcher && !found.has(launcher.id)) found.set(launcher.id, launcher);
-            }
-        }
+        const found = new Map(this.scan.list().map(launcher => [launcher.id, launcher]));
         for (const [id, entry] of Object.entries(config.apps)) {
-            if (!found.has(id) && executablePath(entry.executable ?? '')) found.set(id, { ...entry, id, file: entry.source });
+            if (!found.has(id) && entry.executable && this.seemsInstalled(entry.executable)) found.set(id, { ...entry, id, file: entry.source });
         }
         return [...found.values()]
             .sort((a, b) => a.name.localeCompare(b.name))
             .map(representative => ({ representative, members: [representative] }));
     }
 
+    /** Answers from the last check and looks again in the background, as the disk may be slow to answer. */
+    seemsInstalled(executable) {
+        if (Date.now() - (this.checkedAt.get(executable) ?? 0) >= RECHECK_AFTER_MS) {
+            this.checkedAt.set(executable, Date.now());
+            void executablePathSoon(executable).then(found => {
+                if (Boolean(found) !== this.uninstalled.has(executable)) return;
+                if (found) this.uninstalled.delete(executable);
+                else this.uninstalled.add(executable);
+                this.onChange?.();
+            });
+        }
+        return !this.uninstalled.has(executable);
+    }
+
     readShortcut(file) {
         try {
             const details = shell.readShortcutLink(file);
-            const executable = executablePath(details.target);
-            const systemRoot = (process.env.SystemRoot || 'C:\\Windows').toLowerCase() + path.sep;
-            if (!executable || executable === executablePath(this.selfCommand[0]) || executable.startsWith(systemRoot)) return null;
-            const id = crypto.createHash('sha256').update(executable).digest('hex').slice(0, 20);
-            return { id, file, name: path.basename(file, path.extname(file)), executable, shortcutIcon: details.icon || null };
+            return this.launcherOf(file, details, executablePath(details.target));
         } catch {
             return null;
         }
+    }
+
+    /** Resolves the target off the main thread; only the short read of the shortcut itself blocks. */
+    async readShortcutSoon(file) {
+        try {
+            const details = shell.readShortcutLink(file);
+            return this.launcherOf(file, details, await executablePathSoon(details.target));
+        } catch {
+            return null;
+        }
+    }
+
+    launcherOf(file, details, executable) {
+        this.selfExecutable ??= executablePath(this.selfCommand[0]);
+        const systemRoot = (process.env.SystemRoot || 'C:\\Windows').toLowerCase() + path.sep;
+        if (!executable || executable === this.selfExecutable || executable.startsWith(systemRoot)) return null;
+        const id = crypto.createHash('sha256').update(executable).digest('hex').slice(0, 20);
+        return { id, file, name: path.basename(file, path.extname(file)), executable, shortcutIcon: details.icon || null };
     }
 
     lockReason(appId, file) {

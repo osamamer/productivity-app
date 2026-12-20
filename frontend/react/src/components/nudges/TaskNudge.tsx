@@ -119,7 +119,7 @@ export function TaskNudge({ nudge }: { nudge: Nudge }) {
         ? `“${task.name}” was planned for ${task.scheduledPerformDateTime?.slice(11, 16) ?? 'now'}`
         : kind === 'FOR_ME' ? `“${task.name}” is still waiting` : `“${task.name}” keeps moving`;
     return (
-        <NudgeCardShell title={title} why={REASONS[kind]} failed={failed}>
+        <NudgeCardShell title={title} why={REASONS[kind]} failed={failed} onClose={() => nudgeStore.dismiss(nudge.date, nudge.kind)}>
             {kind === 'POSTPONED'
                 ? <PostponedButtons task={task} update={update} actions={actions} />
                 : <StartButtons task={task} kind={kind} date={nudge.date} update={update} actions={actions} />}

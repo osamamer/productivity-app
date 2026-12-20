@@ -37,6 +37,31 @@ describe('SmartTaskInput !d', () => {
         }));
     });
 
+    it('confirms the popup with Enter, right away or after picking a day', async () => {
+        const user = userEvent.setup();
+        const onSubmit = renderInput();
+        const input = screen.getByPlaceholderText('Add a task...');
+
+        await user.type(input, 'Pay rent !d');
+        await user.click(await screen.findByRole('button', { name: 'Tomorrow' }));
+        await user.keyboard('{Enter}');
+
+        await vi.waitFor(() => expect(input).toHaveFocus());
+        expect(onSubmit).not.toHaveBeenCalled();
+        await user.type(input, '!d');
+        await screen.findByRole('tab', { name: 'Date and time' });
+        await user.keyboard('{Enter}');
+        await vi.waitFor(() => expect(input).toHaveFocus());
+        await user.type(input, '{Enter}');
+
+        const tomorrow = format(addDays(new Date(), 1), 'yyyy-MM-dd');
+        expect(onSubmit).toHaveBeenCalledTimes(1);
+        expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+            name: 'Pay rent',
+            scheduledPerformDateTime: expect.stringContaining(tomorrow),
+        }));
+    });
+
     it('creates the task without a date when the popup is cancelled', async () => {
         const user = userEvent.setup();
         const onSubmit = renderInput();

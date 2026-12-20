@@ -69,7 +69,7 @@ class TimeoutService {
         this.notify = notify;
         this.onIdleChange = onIdleChange;
         const LauncherManager = isWindows ? WindowsLaunchers : Launchers;
-        this.launchers = new LauncherManager({ paths: this.paths, selfCommand: command });
+        this.launchers = new LauncherManager({ paths: this.paths, selfCommand: command, onChange: onStatusChange });
         this.countdowns = new Map();
         this.lastWindowsAppProcesses = new Map();
         this.iconCache = new Map();

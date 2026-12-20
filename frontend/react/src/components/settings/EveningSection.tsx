@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { Alert, Box, Button, Stack, Switch, Typography } from '@mui/material';
+import { Alert, Box, Button, Stack, Checkbox, Typography } from '@mui/material';
 import NightlightOutlinedIcon from '@mui/icons-material/NightlightOutlined';
 import { useEvening } from '../../hooks/useEvening';
 import { eveningStore } from '../../services/cache/eveningStore';
@@ -61,7 +61,7 @@ export function EveningSection({ id, expanded, onToggle }: SettingsSectionProps)
                         Asks how the day was half an hour before, then puts tasks and check-ups away. Your own task and event reminders still arrive.
                     </Typography>
                 </Box>
-                <Switch
+                <Checkbox
                     checked={preference?.enabled ?? false}
                     disabled={!preference || saving}
                     onChange={event => void save(event.target.checked, savedStart ?? startsAt, savedBedtime ?? bedtime)}

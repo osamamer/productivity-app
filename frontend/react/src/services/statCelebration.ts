@@ -41,6 +41,74 @@ export function celebrateStatLogged(anchor?: CelebrationAnchor | null): void {
     });
 }
 
+const PULSE_MS = 1300;
+const PULSE_REACH = 11;
+const PAINT_WAIT_LIMIT_MS = 150;
+
+/**
+ * Runs `start` once the change just made is on screen. Logging a value redraws its whole calendar, and
+ * feedback started during that work loses its first frames while its sound plays on.
+ */
+export function afterNextPaint(start: () => void): void {
+    let started = false;
+    const startOnce = () => {
+        if (started) return;
+        started = true;
+        start();
+    };
+    requestAnimationFrame(() => requestAnimationFrame(startOnce));
+    // A hidden window draws no frames, but its sound should still play.
+    window.setTimeout(startOnce, PAINT_WAIT_LIMIT_MS);
+}
+
+function pulseLayer(style: Partial<CSSStyleDeclaration>): HTMLDivElement {
+    const layer = document.createElement('div');
+    Object.assign(layer.style, {
+        position: 'absolute', inset: '0', boxSizing: 'border-box', borderRadius: 'inherit', opacity: '0', ...style,
+    });
+    return layer;
+}
+
+/**
+ * Feedback for values that are not a yes or a no: the day's own shape lights up and lets go of two
+ * outlines in the colour the day now has. No check or cross, which say nothing about a time.
+ * Only transform and opacity move, so it stays smooth while the page is busy saving.
+ */
+export function pulseStatLogged(anchor?: CelebrationAnchor | null, color = 'currentColor'): void {
+    if (!anchor || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const element = 'getBoundingClientRect' in anchor ? anchor : null;
+    const rect = element?.getBoundingClientRect() ?? anchor as DOMRect;
+    if (rect.width === 0 || rect.height === 0) return;
+
+    const pulse = document.createElement('div');
+    pulse.className = 'stat-value-pulse';
+    pulse.setAttribute('aria-hidden', 'true');
+    Object.assign(pulse.style, {
+        position: 'fixed',
+        left: `${rect.left}px`,
+        top: `${rect.top}px`,
+        width: `${rect.width}px`,
+        height: `${rect.height}px`,
+        borderRadius: element ? getComputedStyle(element).borderRadius : '50%',
+        zIndex: '1500',
+        pointerEvents: 'none',
+    });
+    const glow = pulseLayer({ backgroundColor: '#fff' });
+    const rings = [0, 1].map(() => pulseLayer({ border: `3px solid ${color}` }));
+    pulse.append(glow, ...rings);
+    document.body.appendChild(pulse);
+    window.setTimeout(() => pulse.remove(), PULSE_MS);
+
+    glow.animate?.([{ opacity: 0 }, { opacity: 0.4, offset: 0.2 }, { opacity: 0 }], { duration: PULSE_MS * 0.6, easing: 'ease-out' });
+    const spread = `scale(${1 + 2 * PULSE_REACH / rect.width}, ${1 + 2 * PULSE_REACH / rect.height})`;
+    rings.forEach((ring, index) => ring.animate?.([
+        { transform: 'scale(1)', opacity: 0 },
+        { opacity: 0.95, offset: 0.12 },
+        { opacity: 0.7, offset: 0.55 },
+        { transform: spread, opacity: 0 },
+    ], { duration: PULSE_MS * 0.75, delay: index * PULSE_MS * 0.25, easing: 'cubic-bezier(0.3, 0.5, 0.4, 1)' }));
+}
+
 let goodFeedbackStylesAdded = false;
 
 function ensureGoodFeedbackStyles(): void {

@@ -182,19 +182,13 @@ function SideNavSubItem({
     );
 }
 
-type MetricTone = 'bad' | 'caution' | 'good' | 'goodMuted' | 'neutral';
+type MetricTone = 'bad' | 'caution' | 'good' | 'neutral';
 
-function getMetricToneStyles(theme: Theme, tone: MetricTone) {
-    const accent = tone === 'bad'
-        ? theme.palette.error.main
-        : tone === 'caution'
-            ? theme.palette.warning.main
-            : tone === 'good'
-                ? theme.palette.success.main
-                : tone === 'goodMuted'
-                    ? getMentalStateColor('Almost Ready', theme)
-                : theme.palette.text.secondary;
-    return { accent };
+function getMetricToneColor(theme: Theme, tone: MetricTone): string {
+    if (tone === 'bad') return theme.palette.error.main;
+    if (tone === 'caution') return theme.palette.warning.main;
+    if (tone === 'good') return theme.palette.success.main;
+    return theme.palette.text.secondary;
 }
 
 function getOpenTaskTone(count: number | null): MetricTone {
@@ -213,18 +207,14 @@ function getFocusTone(seconds: number | null): MetricTone {
     return 'good';
 }
 
-function getMentalStateTone(state: string | null): MetricTone {
-    if (!state) return 'neutral';
-    const stateName = state.split(' · ')[0];
-    if (stateName === 'Ready' || stateName === 'Engaged') return 'good';
-    if (stateName === 'Almost Ready') return 'goodMuted';
-    if (stateName === 'Mixed' || stateName === 'Stimulation-Seeking') return 'caution';
-    return 'bad';
-}
-
-function SnapshotMetric({ value, label, tone }: { value: string; label: string; tone: MetricTone }) {
+function SnapshotMetric({ value, label, tone = 'neutral', color }: {
+    value: string;
+    label: string;
+    tone?: MetricTone;
+    /** Replaces the tone's colour. */
+    color?: string;
+}) {
     const theme = useTheme();
-    const styles = getMetricToneStyles(theme, tone);
 
     return (
         <Box
@@ -237,7 +227,7 @@ function SnapshotMetric({ value, label, tone }: { value: string; label: string; 
                 noWrap
                 variant="body2"
                 sx={{
-                    color: styles.accent,
+                    color: color ?? getMetricToneColor(theme, tone),
                     fontWeight: 700,
                 }}
             >
@@ -252,7 +242,7 @@ function SnapshotMetric({ value, label, tone }: { value: string; label: string; 
 
 function TodaySnapshotCard({ snapshot, onNavigate }: { snapshot: TodaySnapshot | null; onNavigate?: (targetPage: string) => void }) {
     const navigate = useNavigate();
-    const mentalStateTone = getMentalStateTone(snapshot?.mentalState ?? null);
+    const theme = useTheme();
     const openTaskLabel = snapshot?.openTaskCount === null || snapshot === null
         ? '—'
         : String(snapshot.openTaskCount);
@@ -297,7 +287,7 @@ function TodaySnapshotCard({ snapshot, onNavigate }: { snapshot: TodaySnapshot |
                             onClick={openMentalState}
                             sx={{ display: 'block', width: '100%', minHeight: 52, textAlign: 'inherit', borderRadius: 1 }}
                         >
-                            <SnapshotMetric value={snapshot.mentalState} label="Mental state" tone={mentalStateTone} />
+                            <SnapshotMetric value={snapshot.mentalState} label="Mental state" color={getMentalStateColor(snapshot.mentalState, theme)} />
                         </ButtonBase>
                     ) : (
                         <Box>

@@ -348,6 +348,7 @@ export interface UserPreferences {
   /** `HH:mm` a task gets when it is given a day but no time */
   defaultTaskTime?: string;
   autoDeleteLeftoverDailyTasks?: boolean;
+  recordNoForMissedTasks?: boolean;
   includeUnloggedNumericDaysAsZero: boolean;
   checkupNotificationsEnabled: boolean;
   repeatCheckupNotificationsEnabled: boolean;

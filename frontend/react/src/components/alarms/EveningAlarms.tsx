@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, Checkbox, Chip, FormControlLabel, Stack, Switch, Typography } from '@mui/material';
+import { Alert, Box, Button, Checkbox, Chip, FormControlLabel, Stack, Typography } from '@mui/material';
 import { Alarm, AlarmPreferences, alarms } from '../../services/api/alarms';
 import { AppTimeField } from '../input/AppPickerFields';
 import { Options } from './Options';
@@ -22,7 +22,7 @@ export function EveningAlarms({ prefs, change }: { prefs: AlarmPreferences; chan
                     <Typography variant="body1" sx={{ fontWeight: 500 }}>{title}</Typography>
                     <Typography variant="body2" color="text.secondary">{description}</Typography>
                 </Box>
-                <Switch
+                <Checkbox
                     checked={enabled}
                     onChange={(_, on) => change({
                         ...prefs, [`${kind}Enabled`]: on, timeZone: kind === 'wake' && on ? zone : prefs.timeZone,

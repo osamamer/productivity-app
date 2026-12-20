@@ -16,8 +16,25 @@ const listeners = new Set<() => void>();
 // A load that started before a save would bring the old answers back.
 let saves = 0;
 
+// Nudges closed on this device stay closed even when saving that failed, until the app reloads.
+const closed = new Set<string>();
+
+function closedKey(date: string, kind: NudgeKind): string {
+    return `${getAuthCacheScope()}:${date}:${kind}`;
+}
+
+function withoutClosed(data: NudgeState): NudgeState {
+    if (closed.size === 0) return data;
+    return {
+        ...data,
+        recent: data.recent.map(nudge => (nudge.response === null && closed.has(closedKey(nudge.date, nudge.kind))
+            ? { ...nudge, response: 'SKIPPED' }
+            : nudge)),
+    };
+}
+
 function publish(data: NudgeState): void {
-    state = { scope: getAuthCacheScope(), data };
+    state = { scope: getAuthCacheScope(), data: withoutClosed(data) };
     listeners.forEach(listener => listener());
 }
 
@@ -53,6 +70,15 @@ export const nudgeStore = {
     show: (date: string, kind: NudgeKind, subject: string) => saved(nudgeService.show(date, kind, subject)),
 
     answer: (date: string, kind: NudgeKind, response: string) => saved(nudgeService.answer(date, kind, response)),
+
+    /** Closes a nudge at once and saves that behind it. */
+    dismiss(date: string, kind: NudgeKind): void {
+        closed.add(closedKey(date, kind));
+        const data = nudgeStore.snapshot().data;
+        if (data) publish(data);
+        nudgeStore.answer(date, kind, 'SKIPPED')
+            .catch(error => console.error('Could not save a closed nudge:', error));
+    },
 
     async savePreference(preference: NudgePreference): Promise<void> {
         const result = await nudgeService.savePreference(preference);

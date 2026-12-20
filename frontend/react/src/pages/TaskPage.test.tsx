@@ -78,6 +78,28 @@ describe('Tasks page highlighted box place', () => {
 });
 
 describe('Tasks page subtasks', () => {
+    it('comes back with the highlighted task\'s subtasks scrolled where they were', async () => {
+        const forgetScrollPositions = keepScrollPositions();
+        window.sessionStorage.clear();
+        const user = userEvent.setup();
+        const parent = makeTask({ name: 'Bravo', scheduledPerformDateTime: `${TODAY}T10:00:00` });
+        const tasks = [parent, makeTask({ name: 'Sub one', parentId: parent.taskId })];
+        const list = async () => {
+            await screen.findByRole('button', { name: 'Delete Bravo' });
+            return document.querySelector<HTMLElement>('[data-subtask-list]')!;
+        };
+        await renderTasks(tasks);
+        await user.click(await screen.findByText('Bravo'));
+        (await list()).scrollTop = 90;
+        fireEvent.scroll(await list());
+        cleanup();
+
+        await renderTasks(tasks);
+
+        await waitFor(async () => expect((await list()).scrollTop).toBe(90));
+        forgetScrollPositions();
+    });
+
     it('keeps the new subtask where it was added when the server stamps it with an earlier time', async () => {
         const user = userEvent.setup();
         const parent = makeTask({ name: 'Bravo', scheduledPerformDateTime: `${TODAY}T10:00:00` });

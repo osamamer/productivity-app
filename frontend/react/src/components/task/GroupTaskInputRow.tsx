@@ -1,3 +1,4 @@
+import { MAX_TASK_NAME_LINES, taskNameEditorSx } from './taskNameLines';
 import React, { useState } from 'react';
 import { Box, Checkbox } from '@mui/material';
 import { keyframes } from '@mui/system';
@@ -85,7 +86,7 @@ export const GroupTaskInputRow = React.forwardRef<HTMLDivElement, GroupTaskInput
                         showMetadataChips={false}
                         multiline
                         minRows={1}
-                        maxRows={4}
+                        maxRows={MAX_TASK_NAME_LINES}
                         inputProps={{
                             draggable: false,
                             maxLength,
@@ -104,9 +105,7 @@ export const GroupTaskInputRow = React.forwardRef<HTMLDivElement, GroupTaskInput
                                 fontSize: '1.05rem',
                                 lineHeight: 1.5,
                                 whiteSpace: 'pre-wrap',
-                                maxHeight: '100%',
-                                overflowY: 'auto',
-                                overflowX: 'hidden',
+                                ...taskNameEditorSx,
                                 overflowWrap: 'anywhere',
                                 wordBreak: 'break-word',
                                 hyphens: 'auto',

@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Button, IconButton } from '@mui/material';
-import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
+import { Box, Button } from '@mui/material';
 import { addDays, addMinutes, format, parseISO } from 'date-fns';
 import { useGlobalTasks } from '../../../hooks/useGlobalTasks';
 import { useDefaultTaskTime } from '../../../hooks/useDefaultTaskTime';
@@ -134,11 +133,8 @@ export function HomeAttention({ waiting, nudges }: { waiting: boolean; nudges: N
                 text={text}
                 why={why}
                 failed={failed}
-                aside={(
-                    <IconButton size="small" aria-label="Hide all for today" title="Hide all for today" onClick={close} sx={{ mt: -0.5, mr: -1 }}>
-                        <CloseRoundedIcon fontSize="small" />
-                    </IconButton>
-                )}
+                onClose={close}
+                closeLabel="Hide all for today"
             >
                 {actions()}
                 {queue.length > 1 && (

@@ -90,6 +90,18 @@ describe('Nudges', () => {
         await waitFor(() => expect(state.recent).toMatchObject([{ kind: 'FOR_ME', response: 'STARTED' }]));
     });
 
+    it('closes at once with the close button and stays closed when saving that fails', async () => {
+        const user = userEvent.setup();
+        const task = makeTask({ name: 'Play guitar', scheduledPerformDateTime: `${TODAY}T00:00:00` });
+        await renderNudges('15:10', { morning: { taskId: task.taskId } }, [task], [
+            http.put(`${API}/api/v1/nudges/:date/:kind/response`, () => new HttpResponse(null, { status: 500 })),
+        ]);
+
+        await screen.findByText('“Play guitar” is still waiting', {}, LOADED);
+        await user.click(screen.getByRole('button', { name: 'Close' }));
+        expect(screen.queryByRole('button', { name: 'Not today' })).not.toBeInTheDocument();
+    });
+
     it('helps shrink a task that keeps moving', async () => {
         const user = userEvent.setup();
         const task = makeTask({ name: 'Tax papers', scheduledPerformDateTime: `${TODAY}T00:00:00` });

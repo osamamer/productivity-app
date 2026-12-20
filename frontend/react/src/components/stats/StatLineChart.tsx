@@ -8,7 +8,7 @@ import { useTheme } from '@mui/material/styles';
 import { format, parseISO, eachDayOfInterval } from 'date-fns';
 import { StatDefinition, StatEntry, StatEntryStatus, StatType } from '../../types/Stats';
 import { statService } from '../../services/api/statService';
-import { getBooleanChoiceColor, getBooleanChoiceTextColor, getStatFeedbackColor, showStatFeedback } from '../../services/statFeedback';
+import { getBooleanChoiceColor, getBooleanChoiceTextColor, showStatFeedback } from '../../services/statFeedback';
 import {
     durationValueToMinutes, formatDurationValue, formatTimeValue,
     minutesToDurationValue, minutesToTimeValue, timeValueToMinutes,
@@ -17,6 +17,7 @@ import { DurationStatChart } from './DurationStatChart';
 import { NumericStatChart } from './NumericStatChart';
 import { TimeStatChart } from './TimeStatChart';
 import { StatDayGrid } from './StatDayGrid';
+import { statFeedbackColor } from './statDayColor';
 import { StatChartPoint, StatChartPointClickEvent } from './statChartTypes';
 import { AppTimeField } from '../input/AppPickerFields';
 import { AppNumberField } from '../input/AppNumberField';
@@ -30,7 +31,7 @@ import { DurationInput } from './DurationInput';
 
 type ChartPoint = StatChartPoint;
 
-type PendingFeedback = { value: number; anchor: DOMRect };
+type PendingFeedback = { date: string; value: number; anchor: DOMRect };
 
 type PendingEntrySave = {
     date: string;
@@ -378,6 +379,14 @@ export const StatLineChart = React.memo(function StatLineChart({
     const previousDataKeyRef = useRef(dataKey);
     const chartHoveredRef = useRef(false);
     const editorHoveredRef = useRef(false);
+    const editorFocusedRef = useRef(false);
+    // A time or duration is typed in pieces, so its day changes only once the entry is finished
+    // (Enter or leaving the field), never to the colour of a half-typed value.
+    const waitsForFinish = recordDefinition.type === 'TIME' || recordDefinition.type === 'DURATION';
+    // Closing the editor removes the focused field without a blur event.
+    useEffect(() => { if (!editorPosition) editorFocusedRef.current = false; }, [editorPosition]);
+    const flushOnUnmountRef = useRef<() => void>(() => {});
+    useEffect(() => () => flushOnUnmountRef.current(), []);
 
     useEffect(() => {
         if (!loading) setAnimateChart(false);
@@ -530,7 +539,7 @@ export const StatLineChart = React.memo(function StatLineChart({
     const scheduleEditorClose = () => {
         clearCloseTimer();
         closeTimerRef.current = setTimeout(() => {
-            if (!chartHoveredRef.current && !editorHoveredRef.current) {
+            if (!chartHoveredRef.current && !editorHoveredRef.current && !(waitsForFinish && editorFocusedRef.current)) {
                 commitEntry();
                 setHoveredPoint(null);
                 setEditorPosition(null);
@@ -673,15 +682,17 @@ export const StatLineChart = React.memo(function StatLineChart({
             };
         entryMutationVersionsRef.current.set(date, mutationVersion);
         entryMutationSnapshotsRef.current.set(date, { version: mutationVersion, ...snapshot });
-        if (parsed.valid) {
+        const held = waitsForFinish && status !== 'NOT_PLANNED';
+        if (parsed.valid && !held) {
             applyLocalEntry(date, parsed.value, status, cleanedAdditionalValues);
         }
         pendingFeedbackRef.current = parsed.valid && parsed.value !== null && status !== 'NOT_PLANNED'
             && parsed.value !== snapshot.value && editorAnchorRef.current
-            ? { value: parsed.value, anchor: editorAnchorRef.current }
+            ? { date, value: parsed.value, anchor: editorAnchorRef.current }
             : null;
         pendingSaveRef.current = { date, value, status, additionalValues: cleanedAdditionalValues, mutationVersion, snapshot };
 
+        if (held) return;
         saveTimerRef.current = setTimeout(() => {
             const pendingSave = pendingSaveRef.current;
             pendingSaveRef.current = null;
@@ -705,6 +716,10 @@ export const StatLineChart = React.memo(function StatLineChart({
         const pendingSave = pendingSaveRef.current;
         pendingSaveRef.current = null;
         if (pendingSave) {
+            const parsed = parseEntryValue(pendingSave.value);
+            if (waitsForFinish && parsed.valid) {
+                applyLocalEntry(pendingSave.date, parsed.value, pendingSave.status, pendingSave.additionalValues);
+            }
             void saveEntry(
                 pendingSave.date,
                 pendingSave.value,
@@ -715,6 +730,7 @@ export const StatLineChart = React.memo(function StatLineChart({
             );
         }
     };
+    flushOnUnmountRef.current = flushEntrySave;
 
     /**
      * Saves what is typed now and gives the stat's good or bad feedback once, at the day that
@@ -726,26 +742,41 @@ export const StatLineChart = React.memo(function StatLineChart({
         const feedback = pendingFeedbackRef.current;
         pendingFeedbackRef.current = null;
         if (!feedback) return;
-        showStatFeedback(recordDefinition, feedback.value, feedback.anchor, {
+        // The day's own box or dot when the chart draws one, else where the editor was opened.
+        const day = chartRef.current?.querySelector<HTMLElement>(`[data-stat-day="${feedback.date}"]`);
+        showStatFeedback(recordDefinition, feedback.value, day ?? feedback.anchor, {
             positiveEffect: 'pulse',
-            color: getStatFeedbackColor(recordDefinition, feedback.value, theme),
+            color: statFeedbackColor(recordDefinition, feedback.value, theme),
         });
     };
 
-    const commitWhenFocusLeavesEditor = (event: React.FocusEvent) => {
-        if (event.relatedTarget instanceof Node && editorRef.current?.contains(event.relatedTarget)) return;
-        commitEntry();
+    // The clock picker opens outside the editor's box but its focus events still arrive here,
+    // so wait a moment to see whether focus only moved there.
+    const commitWhenFocusLeavesEditor = () => {
+        editorFocusedRef.current = false;
+        setTimeout(() => {
+            if (editorFocusedRef.current) return;
+            commitEntry();
+            if (waitsForFinish) scheduleEditorClose();
+        }, 0);
     };
 
     const handleEntryEditorKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
         if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
         if ((event.target as HTMLElement).tagName === 'TEXTAREA') return;
+        event.preventDefault();
         commitEntry();
-        void subStatInputsRef.current?.save();
+        void (subStatInputsRef.current?.save() ?? Promise.resolve(true)).then(saved => {
+            if (!saved) return;
+            editorFocusedRef.current = false;
+            setHoveredPoint(null);
+            setEditorPosition(null);
+        });
     };
 
     const handleEditorLeave = () => {
         editorHoveredRef.current = false;
+        if (waitsForFinish && editorFocusedRef.current) return;
         commitEntry();
         void subStatInputsRef.current?.save();
         scheduleEditorClose();
@@ -1020,6 +1051,8 @@ export const StatLineChart = React.memo(function StatLineChart({
                 <Box
                     ref={editorRef}
                     onKeyDown={handleEntryEditorKeyDown}
+                    onFocus={() => { editorFocusedRef.current = true; }}
+                    onBlur={commitWhenFocusLeavesEditor}
                     onMouseEnter={handleEditorEnter}
                     onMouseLeave={handleEditorLeave}
                     onMouseDown={event => event.stopPropagation()}
@@ -1104,7 +1137,6 @@ export const StatLineChart = React.memo(function StatLineChart({
                                 setSaveError(null);
                                 queueEntrySave(hoveredPoint.date, value);
                             }}
-                            onBlur={commitWhenFocusLeavesEditor}
                             inputProps={{
                                 'aria-label': `${recordDefinition.name} value for ${format(parseISO(hoveredPoint.date), 'MMMM d, yyyy')}`,
                             }}
@@ -1121,7 +1153,6 @@ export const StatLineChart = React.memo(function StatLineChart({
                                 setSaveError(null);
                                 queueEntrySave(hoveredPoint.date, value);
                             }}
-                            onBlur={commitWhenFocusLeavesEditor}
                             ariaLabel={`${recordDefinition.name} for ${format(parseISO(hoveredPoint.date), 'MMMM d, yyyy')}`}
                             autoFocus
                             error={Boolean(saveError)}
@@ -1143,7 +1174,6 @@ export const StatLineChart = React.memo(function StatLineChart({
                                 setSaveError(null);
                                 queueEntrySave(hoveredPoint.date, nextValue);
                             }}
-                            onBlur={commitWhenFocusLeavesEditor}
                             min={recordDefinition.type === 'RANGE' ? recordDefinition.minValue : undefined}
                             max={recordDefinition.type === 'RANGE' ? recordDefinition.maxValue : undefined}
                             inputProps={{

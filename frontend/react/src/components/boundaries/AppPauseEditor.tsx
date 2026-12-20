@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-    Alert, Avatar, Box, Button, FormControlLabel, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography,
+    Alert, Avatar, Box, Button, FormControlLabel, Checkbox, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import LockClockRoundedIcon from '@mui/icons-material/LockClockRounded';
 import { AppNumberField } from '../input/AppNumberField';
@@ -162,7 +162,7 @@ export function AppPauseEditor({ app, timeouts, locked, windowControl, onSaved, 
             />
 
             <FormControlLabel
-                control={<Switch checked={autoOpen} disabled={!editable} onChange={event => setAutoOpen(event.target.checked)} />}
+                control={<Checkbox checked={autoOpen} disabled={!editable} onChange={event => setAutoOpen(event.target.checked)} />}
                 label={
                     <Box>
                         <Typography variant="body2" fontWeight={600}>Open automatically when time is up</Typography>
@@ -171,7 +171,7 @@ export function AppPauseEditor({ app, timeouts, locked, windowControl, onSaved, 
                         </Typography>
                     </Box>
                 }
-                sx={SWITCH_ROW_SX}
+                sx={CHECKBOX_ROW_SX}
             />
 
             {timed && (
@@ -220,7 +220,7 @@ export function AppPauseEditor({ app, timeouts, locked, windowControl, onSaved, 
 }
 
 // A switch with a title and an explanation under it, its knob level with the title.
-const SWITCH_ROW_SX = { alignItems: 'flex-start', ml: 0, gap: 1, '& .MuiSwitch-root': { mt: -0.5 } } as const;
+const CHECKBOX_ROW_SX = { alignItems: 'flex-start', ml: 0, gap: 1, '& .MuiCheckbox-root': { mt: -1 } } as const;
 
 interface TimeUpOptionsProps {
     onTimeUp: AppTimeUpAction;
@@ -237,7 +237,7 @@ function TimeUpOptions({ onTimeUp, windowControl, disabled, setOnTimeUp, countMi
             {windowControl && (
                 <FormControlLabel
                     control={(
-                        <Switch
+                        <Checkbox
                             checked={countMinimized}
                             disabled={disabled}
                             onChange={event => setCountMinimized(event.target.checked)}
@@ -251,7 +251,7 @@ function TimeUpOptions({ onTimeUp, windowControl, disabled, setOnTimeUp, countMi
                             </Typography>
                         </Box>
                     }
-                    sx={SWITCH_ROW_SX}
+                    sx={CHECKBOX_ROW_SX}
                 />
             )}
             <Box>

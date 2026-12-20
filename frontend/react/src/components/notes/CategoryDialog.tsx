@@ -53,9 +53,6 @@ export function CategoryDialog({ open, category, onClose, onSave }: CategoryDial
                     label="Name"
                     value={name}
                     onChange={event => setName(event.target.value)}
-                    onKeyDown={event => {
-                        if (event.key === 'Enter') void handleSave();
-                    }}
                     margin="dense"
                 />
                 {saveError && <Alert severity="error" sx={{ mt: 1.5 }}>Could not save this category.</Alert>}

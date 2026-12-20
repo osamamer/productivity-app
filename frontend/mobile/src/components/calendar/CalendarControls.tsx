@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { AppCheckbox } from '@/components/ui/AppCheckbox';
 import type { Calendar, CalendarColor, CalendarInput, CalendarSource } from '@/types/models';
 import { AppButton } from '../ui/AppButton';
 import { AppInput } from '../ui/AppInput';
@@ -149,13 +150,12 @@ export function CalendarManagementContent({
                   </AppText>
                 )}
               </View>
-              <Switch
+              <AppCheckbox
                 accessibilityLabel={`Show ${calendar.name} in calendar`}
                 value={calendar.visible}
                 disabled={workingId === calendar.id}
                 onValueChange={visible => void toggleVisibility(calendar, visible)}
-                trackColor={{ false: colors.border, true: colors.accentSoft }}
-                thumbColor={calendar.visible ? calendarColorHex(calendar.color, colors.accent) : colors.textMuted} />
+              />
               <SilentPressable accessibilityRole="button" accessibilityLabel={`Edit ${calendar.name}`} onPress={() => onEdit(calendar)} style={styles.iconButton}>
                 <Ionicons name="pencil-outline" size={18} color={colors.textMuted} />
               </SilentPressable>

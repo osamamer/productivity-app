@@ -1,8 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { AppState, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 
+import { AppCheckbox } from '@/components/ui/AppCheckbox';
+import { taskWindow, windowDays, windowDaysLeft, windowLength } from '../../../../shared/taskWindow.ts';
 import { CalendarDayActionSheet, type CalendarCreateTab } from '@/components/calendar/CalendarDayActionSheet';
 import { CalendarStatCheckInSheet } from '@/components/calendar/CalendarStatCheckInSheet';
 import { CalendarTaskGroupSheet } from '@/components/calendar/CalendarTaskGroupSheet';
@@ -399,17 +401,25 @@ export function MonthCalendar({
           });
           return;
         }
-        addCalendarItem(items, {
-          id: task.taskId,
+        const timeLabel = formatCalendarTime(task.scheduledPerformDateTime);
+        const scheduled = new Date(task.scheduledPerformDateTime);
+        // A ranged task may be done on any of its days, so it is on all of them.
+        const days = taskWindow(task)
+          ? windowDays(task, localDate(range.start), localDate(new Date(range.end.getTime() - 1)))
+          : [date];
+        days.forEach(day => addCalendarItem(items, {
+          id: days.length > 1 ? `${task.taskId}-${day}` : task.taskId,
           sourceId: task.taskId,
-          date,
+          date: day,
           title: task.name || 'Untitled task',
           kind: 'task',
-          startMinute: new Date(task.scheduledPerformDateTime).getHours() * 60 + new Date(task.scheduledPerformDateTime).getMinutes(),
-          timeLabel: formatCalendarTime(task.scheduledPerformDateTime),
+          startMinute: scheduled.getHours() * 60 + scheduled.getMinutes(),
+          timeLabel: taskWindow(task)
+            ? `${timeLabel} · day ${windowLength(task) - windowDaysLeft(task, day) + 1} of ${windowLength(task)}`
+            : timeLabel,
           completed: task.completed,
           calendarColor: calendarColorHex(calendarsById.get(task.calendarId)?.color, colors.accent),
-        });
+        }));
       });
     }
 
@@ -582,21 +592,21 @@ export function MonthCalendar({
           <AppText color="muted">Choose what appears in the calendar.</AppText>
           <View style={styles.switchRow}>
             <AppText variant="label">Show tasks</AppText>
-            <Switch value={preferences.showTasks} onValueChange={value => updatePreferences(previous => ({ ...previous, showTasks: value }))} trackColor={{ false: colors.border, true: colors.accentSoft }} thumbColor={preferences.showTasks ? colors.accent : colors.textMuted} />
+            <AppCheckbox accessibilityLabel="Show tasks" value={preferences.showTasks} onValueChange={value => updatePreferences(previous => ({ ...previous, showTasks: value }))} />
           </View>
           {preferences.showTasks && (
             <View style={styles.switchRow}>
               <AppText variant="label">Show daily repeating tasks</AppText>
-              <Switch value={preferences.showDailyRecurringTasks} onValueChange={value => updatePreferences(previous => ({ ...previous, showDailyRecurringTasks: value }))} trackColor={{ false: colors.border, true: colors.accentSoft }} thumbColor={preferences.showDailyRecurringTasks ? colors.accent : colors.textMuted} />
+              <AppCheckbox accessibilityLabel="Show daily repeating tasks" value={preferences.showDailyRecurringTasks} onValueChange={value => updatePreferences(previous => ({ ...previous, showDailyRecurringTasks: value }))} />
             </View>
           )}
           <View style={styles.switchRow}>
             <AppText variant="label">Show statistics</AppText>
-            <Switch value={preferences.showStats} onValueChange={value => updatePreferences(previous => ({ ...previous, showStats: value }))} trackColor={{ false: colors.border, true: colors.accentSoft }} thumbColor={preferences.showStats ? colors.accent : colors.textMuted} />
+            <AppCheckbox accessibilityLabel="Show statistics" value={preferences.showStats} onValueChange={value => updatePreferences(previous => ({ ...previous, showStats: value }))} />
           </View>
           <View style={styles.switchRow}>
             <AppText variant="label">Show planned chunks</AppText>
-            <Switch value={preferences.showChunks} onValueChange={value => updatePreferences(previous => ({ ...previous, showChunks: value }))} trackColor={{ false: colors.border, true: colors.accentSoft }} thumbColor={preferences.showChunks ? colors.accent : colors.textMuted} />
+            <AppCheckbox accessibilityLabel="Show planned chunks" value={preferences.showChunks} onValueChange={value => updatePreferences(previous => ({ ...previous, showChunks: value }))} />
           </View>
 
           {preferences.showTasks && (

@@ -7,7 +7,7 @@ import { formatDurationValue, formatTimeValue } from '../../services/utils/statV
 import { StatChartPoint, StatChartPointClickEvent } from './statChartTypes';
 import { dayGridWeeks, durationIntensity, timeShift, type DayGridCell } from './statDayGridUtils';
 import { statChartTooltipSlotProps } from './statChartStyles';
-import { statValueColor } from './statVisualization';
+import { statDayColor, statDayTextColor } from './statDayColor';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Up to a month each day is a labelled tile; longer ranges become a compact heatmap.
@@ -32,14 +32,18 @@ function isJudged(definition: StatDefinition): boolean {
 }
 
 /**
- * Days take the same colours as the stat's other views: the primary colour, or green and red
- * against a target when the stat has one. Durations deepen with the time spent.
+ * Days take the colour of the stat's recent circles. Only durations without a target differ: they
+ * deepen with the time spent.
  */
-function cellColor(definition: StatDefinition, theme: Theme, value: number | undefined, values: number[]): string {
-    if (value === undefined) return theme.palette.action.hover;
-    const color = statValueColor(definition, value, theme);
-    if (definition.type === 'DURATION') return alpha(color, 0.16 + 0.56 * durationIntensity(value, values));
-    return alpha(color, 0.36);
+function cellColors(definition: StatDefinition, theme: Theme, value: number | undefined, values: number[]): { bgcolor: string; color: string } {
+    if (value === undefined) return { bgcolor: theme.palette.action.hover, color: theme.palette.text.secondary };
+    if (definition.type === 'DURATION' && !isJudged(definition)) {
+        return {
+            bgcolor: alpha(theme.palette.primary.main, 0.16 + 0.56 * durationIntensity(value, values)),
+            color: theme.palette.text.primary,
+        };
+    }
+    return { bgcolor: statDayColor(definition, value, theme), color: statDayTextColor(definition, value, theme) };
 }
 
 function shiftWords(definition: StatDefinition, value: number, values: number[]): string {
@@ -80,9 +84,11 @@ export function StatDayGrid({ definition, points, lastLoggableDate, theme, onPoi
 
     const legend = isJudged(definition) ? (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1, justifyContent: 'flex-end' }}>
-            <Swatch color={alpha(theme.palette.success.main, 0.5)} />
+            <Swatch color={theme.palette.success.dark} />
             <Typography variant="caption" color="text.secondary">On target</Typography>
-            <Swatch color={alpha(theme.palette.error.main, 0.5)} />
+            <Swatch color={statDayColor(definition, definition.goodThreshold!, theme)} />
+            <Typography variant="caption" color="text.secondary">Close to it</Typography>
+            <Swatch color={theme.palette.error.dark} />
             <Typography variant="caption" color="text.secondary">Off target</Typography>
         </Box>
     ) : definition.type === 'DURATION' ? (
@@ -105,6 +111,7 @@ export function StatDayGrid({ definition, points, lastLoggableDate, theme, onPoi
                     {weeks.flat().map((cell, index) => cell === null ? <Box key={`empty-${index}`} /> : (
                         <Box
                             key={cell.date}
+                            data-stat-day={cell.date}
                             role="button"
                             aria-label={label(cell)}
                             title={label(cell)}
@@ -115,7 +122,7 @@ export function StatDayGrid({ definition, points, lastLoggableDate, theme, onPoi
                                 borderRadius: 1.5,
                                 px: 0.75,
                                 py: 0.5,
-                                bgcolor: cellColor(definition, theme, cell.value, shown),
+                                ...cellColors(definition, theme, cell.value, shown),
                                 opacity: cell.date > lastLoggableDate ? 0.4 : 1,
                                 cursor: cell.date > lastLoggableDate ? 'default' : 'pointer',
                                 display: 'flex',
@@ -127,7 +134,7 @@ export function StatDayGrid({ definition, points, lastLoggableDate, theme, onPoi
                                 '&:hover .stat-day-add': { opacity: 1 },
                             }}
                         >
-                            <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.2 }}>
+                            <Typography variant="caption" color="inherit" sx={{ lineHeight: 1.2, opacity: 0.8 }}>
                                 {format(parseISO(cell.date), 'd')}
                             </Typography>
                             {cell.value !== undefined ? (
@@ -162,13 +169,14 @@ export function StatDayGrid({ definition, points, lastLoggableDate, theme, onPoi
                         {week.map((cell, dayIndex) => cell === null ? <Box key={dayIndex} /> : (
                             <Tooltip key={cell.date} title={label(cell)} arrow disableInteractive slotProps={statChartTooltipSlotProps}>
                                 <Box
+                                    data-stat-day={cell.date}
                                     role="button"
                                     aria-label={label(cell)}
                                     onClick={event => open(cell, event)}
                                     onContextMenu={contextMenu(cell)}
                                     sx={{
                                         borderRadius: '3px',
-                                        bgcolor: cellColor(definition, theme, cell.value, shown),
+                                        ...cellColors(definition, theme, cell.value, shown),
                                         opacity: cell.date > lastLoggableDate ? 0.4 : 1,
                                         cursor: cell.date > lastLoggableDate ? 'default' : 'pointer',
                                         '&:hover': cell.date > lastLoggableDate ? undefined : { outline: `1px solid ${theme.palette.text.secondary}` },

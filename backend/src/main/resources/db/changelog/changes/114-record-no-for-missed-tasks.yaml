@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 114-record-no-for-missed-tasks
+      author: osama
+      comment: Whether removing a missed daily task records No on its linked stats
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE app_user
+              ADD COLUMN record_no_for_missed_tasks BOOLEAN NOT NULL DEFAULT FALSE;
+      rollback:
+        - dropColumn:
+            tableName: app_user
+            columnName: record_no_for_missed_tasks

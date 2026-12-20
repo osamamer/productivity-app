@@ -7,7 +7,7 @@ import {
     Typography,
     Alert,
     FormControlLabel,
-    Switch,
+    Checkbox,
     Stack,
     IconButton,
     DialogTitle,
@@ -1738,7 +1738,7 @@ export function StatsPage() {
                         <Stack direction="row" alignItems="center" justifyContent="flex-end" flexWrap="wrap" columnGap={2} sx={{ mr: { sm: 1 } }}>
                             <FormControlLabel
                                 control={(
-                                    <Switch
+                                    <Checkbox
                                         size="small"
                                         checked={secretStatsEnabled}
                                         onChange={handleSecretVisibilityChange}
@@ -1751,7 +1751,7 @@ export function StatsPage() {
                             {(showArchived || hasArchivedStats(definitions)) && (
                                 <FormControlLabel
                                     control={(
-                                        <Switch
+                                        <Checkbox
                                             size="small"
                                             checked={showArchived}
                                             onChange={event => setShowArchived(event.target.checked)}

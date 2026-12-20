@@ -1,5 +1,5 @@
 import { useRef, useState, type MouseEvent } from 'react';
-import { Alert, Button, FormControlLabel, Stack, Switch, Typography } from '@mui/material';
+import { Alert, Button, FormControlLabel, Stack, Checkbox, Typography } from '@mui/material';
 import { statService } from '../../services/api/statService';
 import {
     StatDefinition, StatRecurringTaskDraft,
@@ -151,7 +151,7 @@ export function MeditationPracticeOptions({ definitions, onDefinitionUpdated }: 
             >
                 <FormControlLabel
                     control={(
-                        <Switch
+                        <Checkbox
                             size="small"
                             checked={Boolean(definitions.meditated.showOnStatsPage)}
                             onChange={event => handleStatsVisibilityChange(event.target.checked)}

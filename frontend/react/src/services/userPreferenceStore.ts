@@ -7,6 +7,7 @@ export type RuntimeUserPreferences = {
     homeDayEndHour: number;
     defaultTaskTime: string;
     autoDeleteLeftoverDailyTasks: boolean;
+    recordNoForMissedTasks: boolean;
     showClosedMentalThreads: boolean;
     soundEffectsEnabled: boolean;
     whiteNoiseEnabled: boolean;
@@ -31,6 +32,7 @@ const DEFAULT_RUNTIME_PREFERENCES: RuntimeUserPreferences = {
     homeDayEndHour: 0,
     defaultTaskTime: DEFAULT_TASK_TIME,
     autoDeleteLeftoverDailyTasks: false,
+    recordNoForMissedTasks: false,
     showClosedMentalThreads: false,
     soundEffectsEnabled: true,
     whiteNoiseEnabled: true,
@@ -82,6 +84,7 @@ export function applyUserPreferences(scope: string, preferences: UserPreferences
         defaultTaskTime: preferences.defaultTaskTime?.slice(0, 5) ?? DEFAULT_RUNTIME_PREFERENCES.defaultTaskTime,
         autoDeleteLeftoverDailyTasks: preferences.autoDeleteLeftoverDailyTasks
             ?? DEFAULT_RUNTIME_PREFERENCES.autoDeleteLeftoverDailyTasks,
+        recordNoForMissedTasks: preferences.recordNoForMissedTasks ?? DEFAULT_RUNTIME_PREFERENCES.recordNoForMissedTasks,
         showClosedMentalThreads: preferences.showClosedMentalThreads ?? DEFAULT_RUNTIME_PREFERENCES.showClosedMentalThreads,
         soundEffectsEnabled: preferences.soundEffectsEnabled ?? DEFAULT_RUNTIME_PREFERENCES.soundEffectsEnabled,
         whiteNoiseEnabled: preferences.whiteNoiseEnabled ?? DEFAULT_RUNTIME_PREFERENCES.whiteNoiseEnabled,

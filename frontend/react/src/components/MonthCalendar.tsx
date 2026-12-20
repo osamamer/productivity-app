@@ -4,7 +4,7 @@ import {
     Alert, Box, Button, Checkbox, Chip, Collapse, DialogActions, DialogContent,
     DialogContentText, DialogTitle, Divider, FormControlLabel, FormGroup, List, ListItem,
     ListItemButton, ListItemText, Popover, Snackbar, IconButton, Fade, Skeleton, Stack,
-    Switch, Tabs, Tab, InputBase, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography, Menu,
+    Tabs, Tab, InputBase, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography, Menu,
     LinearProgress,
     MenuItem, ListItemIcon,
 } from "@mui/material";
@@ -14,7 +14,9 @@ import FullCalendar from "@fullcalendar/react";
 import React, { useMemo, useState, useCallback, useRef } from "react";
 import { createPortal } from 'react-dom';
 import { alpha } from '@mui/material/styles';
-import { taskWindow } from '../../../shared/taskWindow.ts';
+import { taskWindow, windowDays, windowDaysLeft, windowLength } from '../../../shared/taskWindow.ts';
+import { clampedTaskNameSx } from './task/taskNameLines';
+import { TaskWindowDays } from './task-row/TaskWindowDays';
 import { Task, TaskUpdate } from "../types/Task.tsx";
 import { useTheme } from "@mui/material";
 import {
@@ -199,7 +201,7 @@ export function MonthCalendar({
                 color: `${textColor} !important`,
             }],
             [`& .fc .${className} .fc-event-main`, { color: `${textColor} !important` }],
-            [`& .fc .${taskClassName}`, { borderLeftColor: `${color} !important` }],
+            [`& .fc .${taskClassName}`, { '--task-edge-color': color, borderLeftColor: `${color} !important` }],
             [`& .fc .${className}.calendar-tentative-event`, {
                 backgroundColor: `${color}70 !important`,
             }],
@@ -761,7 +763,7 @@ export function MonthCalendar({
         const taskEvents = showTasks
             ? calendarDisplayTasks
                 .filter(task => !taskGroupByTaskId.has(task.taskId) || singletonOriginTaskIds.has(task.taskId))
-                .map(task => {
+                .flatMap(task => {
                     const taskName = task.name || 'Untitled Task';
                     const taskCalendar = calendars.find(calendar => calendar.id === task.calendarId);
                     const calendarColor = calendarColorHex(
@@ -769,37 +771,7 @@ export function MonthCalendar({
                         theme.palette.primary.main
                     );
                     const window = taskWindow(task);
-                    if (window) {
-                        // Any day of the window will do: drawn as a task whose track runs through the
-                        // window, fading toward a solid cap on the last day.
-                        const until = format(new Date(`${window.end}T12:00:00`), 'EEE d');
-                        return {
-                            id: task.taskId,
-                            title: taskName,
-                            start: window.start,
-                            end: format(addDays(new Date(`${window.end}T12:00:00`), 1), 'yyyy-MM-dd'),
-                            allDay: true,
-                            display: 'block',
-                            backgroundColor: 'transparent',
-                            borderColor: calendarColor,
-                            textColor: theme.palette.text.primary,
-                            editable: false,
-                            classNames: [
-                                'calendar-task-event',
-                                'calendar-task-window',
-                                `calendar-task-color-${taskCalendar?.color ?? 'accent'}`,
-                            ],
-                            extendedProps: {
-                                eventType: 'task',
-                                eventTypeOrder: 1,
-                                fullDescription: `${taskName}, any day until ${until}`,
-                                completed: task.completed,
-                                windowColor: calendarColor,
-                                windowUntil: until,
-                            },
-                        };
-                    }
-                    return {
+                    const entry = {
                         id: task.taskId,
                         title: taskName,
                         start: task.scheduledPerformDateTime!,
@@ -820,11 +792,34 @@ export function MonthCalendar({
                         ],
                         extendedProps: {
                             eventType: 'task',
+                            taskId: task.taskId,
                             eventTypeOrder: 1,
                             fullDescription: taskName,
                             completed: task.completed,
                         },
                     };
+                    if (!window) return [entry];
+                    // Any of these days will do, so it is on all of them; which day to move would be a guess.
+                    const until = format(new Date(`${window.end}T12:00:00`), 'EEE d MMM');
+                    return windowDays(
+                        task,
+                        format(calendarRange.start, 'yyyy-MM-dd'),
+                        format(subDays(calendarRange.end, 1), 'yyyy-MM-dd'),
+                    ).map(day => ({
+                        ...entry,
+                        // FullCalendar keeps only one entry per id.
+                        id: `${task.taskId}@${day}`,
+                        start: `${day}${task.scheduledPerformDateTime!.slice(10)}`,
+                        editable: false,
+                        startEditable: false,
+                        classNames: [...entry.classNames, 'calendar-ranged-task'],
+                        extendedProps: {
+                            ...entry.extendedProps,
+                            fullDescription: `${taskName}, any day until ${until}`,
+                            windowDay: windowLength(task) - windowDaysLeft(task, day) + 1,
+                            windowLength: windowLength(task),
+                        },
+                    }));
                 })
             : [];
 
@@ -910,10 +905,11 @@ export function MonthCalendar({
                 <Box component="span" className="calendar-event-title">
                     {arg.event.title || 'Untitled'}
                 </Box>
-                {typeof arg.event.extendedProps.windowUntil === 'string' && arg.isStart && (
-                    <Box component="span" className="calendar-task-window-until">
-                        until {arg.event.extendedProps.windowUntil}
-                    </Box>
+                {typeof arg.event.extendedProps.windowLength === 'number' && (
+                    <TaskWindowDays
+                        day={arg.event.extendedProps.windowDay}
+                        length={arg.event.extendedProps.windowLength}
+                    />
                 )}
                 {isTimedEntry && !arg.event.allDay && arg.event.start && (
                     <Box component="span" className="calendar-event-time">
@@ -931,8 +927,6 @@ export function MonthCalendar({
         info.el.style.cursor = 'pointer';
         const chunkColor = info.event.extendedProps.chunkColor;
         if (typeof chunkColor === 'string') info.el.style.setProperty('--chunk-color', chunkColor);
-        const windowColor = info.event.extendedProps.windowColor;
-        if (typeof windowColor === 'string') info.el.style.setProperty('--window-color', windowColor);
         watchEventSize(info.el);
 
         const eventType = info.event.extendedProps.eventType;
@@ -946,7 +940,7 @@ export function MonthCalendar({
             if (eventType === 'task') {
                 setCalendarItemContextMenu({
                     eventType,
-                    taskId: info.event.id,
+                    taskId: info.event.extendedProps.taskId,
                     top: event.clientY,
                     left: event.clientX,
                 });
@@ -1185,7 +1179,7 @@ export function MonthCalendar({
     const moveExpandedCalendarItemToDate = useCallback(async (eventApi: EventApi, targetDate: Date) => {
         const eventType = eventApi.extendedProps.eventType;
         if (eventType === 'task') {
-            const task = tasks.find(item => item.taskId === eventApi.id);
+            const task = tasks.find(item => item.taskId === eventApi.extendedProps.taskId);
             if (!task?.scheduledPerformDateTime) return false;
 
             const scheduledPerformDateTime = taskDateTimeOnDate(task.scheduledPerformDateTime, targetDate);
@@ -1482,7 +1476,7 @@ export function MonthCalendar({
             return;
         }
 
-        const task = tasks.find(item => item.taskId === arg.event.id);
+        const task = tasks.find(item => item.taskId === arg.event.extendedProps.taskId);
         if (!task) return;
 
         openTaskEditor(task, { top: arg.jsEvent.clientY, left: arg.jsEvent.clientX });
@@ -1491,7 +1485,7 @@ export function MonthCalendar({
     const handleEventDrop = useCallback((arg: EventDropArg) => {
         const eventType = arg.event.extendedProps.eventType;
         if (eventType === 'task') {
-            const task = tasks.find(item => item.taskId === arg.event.id);
+            const task = tasks.find(item => item.taskId === arg.event.extendedProps.taskId);
             if (!task?.scheduledPerformDateTime || !arg.event.start) {
                 arg.revert();
                 return;
@@ -1591,7 +1585,7 @@ export function MonthCalendar({
             }
             return;
         }
-        const task = props?.eventType === 'task' ? tasks.find(candidate => candidate.taskId === item.id) : undefined;
+        const task = props?.eventType === 'task' ? tasks.find(candidate => candidate.taskId === props.taskId) : undefined;
         if (task) openTaskEditor(task, anchor);
     }, [openCalendarEventEditor, openTaskEditor, tasks]);
     const movePlannerItem = useCallback(async (item: CalendarItem, target: TimeSpan) => {
@@ -1716,7 +1710,7 @@ export function MonthCalendar({
             return;
         }
 
-        const task = tasks.find(item => item.taskId === eventApi.id);
+        const task = tasks.find(item => item.taskId === eventApi.extendedProps.taskId);
         if (task) openTaskEditor(task, anchorPosition);
     }, [openCalendarEventEditor, openTaskEditor, tasks]);
 
@@ -1730,7 +1724,7 @@ export function MonthCalendar({
         if (eventType === 'task') {
             setCalendarItemContextMenu({
                 eventType,
-                taskId: eventApi.id,
+                taskId: eventApi.extendedProps.taskId,
                 top: mouseEvent.clientY,
                 left: mouseEvent.clientX,
             });
@@ -1983,7 +1977,8 @@ export function MonthCalendar({
         const completed = eventApi.extendedProps.completed === true;
         const isTask = eventType === 'task';
         const calendarEventId = eventApi.extendedProps.calendarEventId;
-        const isDraggable = isTask || (eventType === 'calendarEvent'
+        const windowLengthInDays = eventApi.extendedProps.windowLength as number | undefined;
+        const isDraggable = (isTask && !windowLengthInDays) || (eventType === 'calendarEvent'
             && typeof calendarEventId === 'string'
             && !events.find(event => event.id === calendarEventId)?.sourceId);
         const isCancelled = eventApi.classNames.includes('calendar-cancelled-event');
@@ -2029,6 +2024,7 @@ export function MonthCalendar({
                     backgroundColor: eventApi.backgroundColor || 'transparent',
                     border: `1px ${isCancelled ? 'dotted' : isTentative ? 'dashed' : 'solid'} ${isTask ? theme.palette.divider : eventApi.borderColor || theme.palette.divider}`,
                     borderLeft: isTask ? `3px solid ${taskColor}` : undefined,
+                    ...(windowLengthInDays && { '--task-edge-color': taskColor, borderBottom: 0 }),
                     borderRadius: isTask ? '0 6px 6px 0' : 1.5,
                     color: eventTextColor,
                     cursor: isDraggable ? 'grab' : 'pointer',
@@ -2040,6 +2036,7 @@ export function MonthCalendar({
                     minWidth: 0,
                     overflow: 'hidden',
                     padding: '4px 8px',
+                    position: 'relative',
                     textAlign: 'left',
                     textDecoration: isCancelled ? 'line-through' : 'none',
                     opacity: isCancelled ? 0.75 : undefined,
@@ -2060,6 +2057,7 @@ export function MonthCalendar({
                 <Box component="span" sx={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {eventApi.title || 'Untitled'}
                 </Box>
+                {windowLengthInDays && <TaskWindowDays day={eventApi.extendedProps.windowDay} length={windowLengthInDays} />}
                 {isTimedEntry && !eventApi.allDay && eventApi.start && eventStartsOnDate && (
                     <Box component="span" sx={{ flex: '0 0 auto', fontSize: '0.72rem', fontWeight: 700, ml: 'auto', pl: 0.5 }}>
                         {calendarEventTimeLabel(eventApi.start)}
@@ -2271,27 +2269,27 @@ export function MonthCalendar({
                         <Typography variant="subtitle2" sx={{ mb: 1 }}>What should appear?</Typography>
                         <FormGroup>
                             <FormControlLabel
-                                control={<Switch checked={showTasks} onChange={event => updateDisplayPreferences({ showTasks: event.target.checked })} />}
+                                control={<Checkbox checked={showTasks} onChange={event => updateDisplayPreferences({ showTasks: event.target.checked })} />}
                                 label="Show tasks"
                             />
                             {showTasks && (
                                 <FormControlLabel
-                                    control={<Switch checked={showDailyRecurringTasks} onChange={event => updateDisplayPreferences({ showDailyRecurringTasks: event.target.checked })} />}
+                                    control={<Checkbox checked={showDailyRecurringTasks} onChange={event => updateDisplayPreferences({ showDailyRecurringTasks: event.target.checked })} />}
                                     label="Show daily repeating tasks"
                                 />
                             )}
                             {showTasks && (
                                 <FormControlLabel
-                                    control={<Switch checked={showStatTasks} onChange={event => updateDisplayPreferences({ showStatTasks: event.target.checked })} />}
+                                    control={<Checkbox checked={showStatTasks} onChange={event => updateDisplayPreferences({ showStatTasks: event.target.checked })} />}
                                     label="Show stat-linked tasks"
                                 />
                             )}
                             <FormControlLabel
-                                control={<Switch checked={showStats} onChange={event => updateDisplayPreferences({ showStats: event.target.checked })} />}
+                                control={<Checkbox checked={showStats} onChange={event => updateDisplayPreferences({ showStats: event.target.checked })} />}
                                 label="Show statistics"
                             />
                             <FormControlLabel
-                                control={<Switch checked={showChunks} onChange={event => updateDisplayPreferences({ showChunks: event.target.checked })} />}
+                                control={<Checkbox checked={showChunks} onChange={event => updateDisplayPreferences({ showChunks: event.target.checked })} />}
                                 label="Show planned chunks"
                             />
                         </FormGroup>
@@ -2612,12 +2610,15 @@ export function MonthCalendar({
                             textOverflow: 'clip',
                             whiteSpace: 'normal',
                         },
+                        // The time moves under a name too long to share its line.
+                        '& .fc-dayGridWeek-view .calendar-event-content': { flexWrap: 'wrap', rowGap: 0 },
                         '& .fc-dayGridWeek-view .calendar-event-title': {
-                            overflow: 'visible',
-                            textOverflow: 'clip',
+                            ...clampedTaskNameSx,
                             whiteSpace: 'normal',
                             overflowWrap: 'anywhere',
                         },
+                        // Leaves room for the icon, or a long name would drop to the line below it.
+                        '& .fc-dayGridWeek-view svg + .calendar-event-title': { maxWidth: 'calc(100% - 20px)' },
                         '& .fc-daygrid-day-top': {
                             flexDirection: 'row',
                             justifyContent: 'flex-start',
@@ -2732,33 +2733,6 @@ export function MonthCalendar({
                             borderColor: `${theme.palette.divider} !important`,
                             color: `${theme.palette.text.primary} !important`,
                         },
-                        // A task stretched over the days it may be done on: the task's own accent bar
-                        // where it starts, a track fading through the window and a cap on its last day.
-                        '& .fc .calendar-task-window': {
-                            background: 'linear-gradient(90deg, color-mix(in srgb, var(--window-color) 18%, transparent), color-mix(in srgb, var(--window-color) 5%, transparent)) !important',
-                        },
-                        '& .fc .calendar-task-window:not(.fc-event-start)': {
-                            borderLeftWidth: '1px !important',
-                            borderLeftStyle: 'dashed !important',
-                            borderLeftColor: `${theme.palette.divider} !important`,
-                        },
-                        '& .fc .calendar-task-window.fc-event-end': {
-                            borderRightWidth: '3px !important',
-                            borderRightColor: 'var(--window-color) !important',
-                            borderTopRightRadius: '6px !important',
-                            borderBottomRightRadius: '6px !important',
-                        },
-                        '& .fc .calendar-task-window:not(.fc-event-end)': {
-                            borderTopRightRadius: '0 !important',
-                            borderBottomRightRadius: '0 !important',
-                        },
-                        '& .fc .calendar-task-window-until': {
-                            color: theme.palette.text.secondary,
-                            fontSize: '0.72rem',
-                            flexShrink: 0,
-                            ml: 0.75,
-                            whiteSpace: 'nowrap',
-                        },
                         '& .fc .calendar-task-event:hover': {
                             backgroundColor: `${theme.palette.action.hover} !important`,
                         },
@@ -2769,6 +2743,12 @@ export function MonthCalendar({
                             borderLeftWidth: '3px !important',
                             borderTopLeftRadius: '0 !important',
                             borderBottomLeftRadius: '0 !important',
+                        },
+                        // Without a bottom border the left edge runs straight into the range bar.
+                        '& .fc .fc-daygrid-event.calendar-ranged-task': {
+                            borderBottomWidth: '0 !important',
+                            overflow: 'hidden',
+                            paddingBottom: '6px',
                         },
                         '& .fc-daygrid-event .fc-event-main': {
                             display: 'flex',

@@ -38,9 +38,10 @@ export function PathNudge({ nudge }: { nudge: Nudge }) {
             text={`${gap.daysLeft} days are left, so this week can still be saved.`}
             why="the path is behind for this point in the week."
             failed={failed}
+            onClose={() => nudgeStore.dismiss(nudge.date, nudge.kind)}
         >
             <Button size="small" variant="outlined" disabled={busy} onClick={() => void run(plan)}>Plan it for tomorrow</Button>
-            <Button size="small" disabled={busy} onClick={() => void run(() => answer('SKIPPED'))}>Let it go this week</Button>
+            <Button size="small" disabled={busy} onClick={() => nudgeStore.dismiss(nudge.date, nudge.kind)}>Let it go this week</Button>
         </NudgeCardShell>
     );
 }

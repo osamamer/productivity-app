@@ -34,13 +34,14 @@ public record UserPreferenceUpdates(
         String meditationSound,
         Integer homeDayEndHour,
         LocalTime defaultTaskTime,
-        Boolean autoDeleteLeftoverDailyTasks
+        Boolean autoDeleteLeftoverDailyTasks,
+        Boolean recordNoForMissedTasks
 ) {
     public static UserPreferenceUpdates forPomodoroSound(String pomodoroSoundId) {
         return new UserPreferenceUpdates(
                 null, null, null, null, null, null, null, pomodoroSoundId,
                 null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null);
     }
 
     public boolean isEmpty() {
@@ -72,6 +73,7 @@ public record UserPreferenceUpdates(
                 && meditationSound == null
                 && homeDayEndHour == null
                 && defaultTaskTime == null
-                && autoDeleteLeftoverDailyTasks == null;
+                && autoDeleteLeftoverDailyTasks == null
+                && recordNoForMissedTasks == null;
     }
 }

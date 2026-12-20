@@ -93,6 +93,7 @@ function WeekDurationBars({ definition, points, theme, onPointClick, onDateConte
                                         >
                                             <Box
                                                 data-testid={`duration-bar-${point.date}`}
+                                                data-stat-day={point.date}
                                                 sx={[
                                                     {
                                                         width: 'clamp(3px, 14%, 6px)',

@@ -23,7 +23,7 @@ import {
     LinearProgress,
     MenuItem,
     Stack,
-    Switch,
+    Checkbox,
     Tab,
     Tabs,
     TextField,
@@ -777,7 +777,7 @@ export function SettingsPage() {
                                                 {hideCompletedTasksDescription}
                                             </Typography>
                                         </Box>
-                                        <Switch
+                                        <Checkbox
                                             checked={hideCompletedTasks}
                                             onChange={handleHomeCompletedTasksChange}
                                             disabled={userPreferencesLoading}
@@ -826,7 +826,7 @@ export function SettingsPage() {
                                                 </Typography>
 
                                             </Box>
-                                            <Switch
+                                            <Checkbox
                                                 checked={excludeTodayCompletedTasks}
                                                 onChange={handleExcludeTodayCompletedTasksChange}
                                                 disabled={userPreferencesLoading}
@@ -853,7 +853,7 @@ export function SettingsPage() {
                                                 {soundEffectsDescription}
                                             </Typography>
                                         </Box>
-                                        <Switch
+                                        <Checkbox
                                             checked={soundEffectsEnabled}
                                             onChange={handleSoundEffectsChange}
                                             disabled={userPreferencesLoading}
@@ -879,7 +879,7 @@ export function SettingsPage() {
                                                 {showClosedMentalThreadsDescription}
                                             </Typography>
                                         </Box>
-                                        <Switch
+                                        <Checkbox
                                             checked={showClosedMentalThreads}
                                             onChange={handleShowClosedMentalThreadsChange}
                                             disabled={userPreferencesLoading}
@@ -943,7 +943,7 @@ export function SettingsPage() {
                                                 {pomodoroAutoStartDescription}
                                             </Typography>
                                         </Box>
-                                        <Switch
+                                        <Checkbox
                                             checked={autoStartPomodoroSessions}
                                             onChange={handleAutoStartPomodoroSessionsChange}
                                             disabled={userPreferencesLoading || pomodoroPreferenceSaving}
@@ -1016,7 +1016,7 @@ export function SettingsPage() {
                                                 {pomodoroSecondsModeDescription}
                                             </Typography>
                                         </Box>
-                                        <Switch
+                                        <Checkbox
                                             checked={pomodoroSecondsMode}
                                             onChange={handlePomodoroSecondsModeChange}
                                             disabled={pomodoroConfigLoading || userPreferencesLoading}
@@ -1043,7 +1043,7 @@ export function SettingsPage() {
                                                     {muteFocusNoiseDuringBreaksDescription}
                                                 </Typography>
                                             </Box>
-                                            <Switch
+                                            <Checkbox
                                                 checked={muteFocusNoiseDuringBreaks}
                                                 onChange={handleMuteFocusNoiseDuringBreaksChange}
                                                 disabled={userPreferencesLoading}

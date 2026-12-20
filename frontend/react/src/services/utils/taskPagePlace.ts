@@ -5,6 +5,9 @@ export type TaskPagePlace = {
     /** How far the highlighted task's box was scrolled, for the task it names. */
     panelScrollTop?: number;
     panelTaskId?: string | null;
+    /** How far that task's subtasks were scrolled, for the task it names. */
+    subtasksScrollTop?: number;
+    subtasksTaskId?: string;
     /** How many upcoming and leftover tasks "show more" had brought up. */
     upcomingLimit?: number;
     leftoverLimit?: number;

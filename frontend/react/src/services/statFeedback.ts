@@ -3,7 +3,9 @@ import type { Theme } from '@mui/material/styles';
 import { playAudioFeedback } from './audioFeedback';
 import {
     affirmStatLogged,
+    afterNextPaint,
     celebrateStatLogged,
+    pulseStatLogged,
     reprimandStatLogged,
     type StatFeedbackMark,
 } from './statCelebration';
@@ -114,21 +116,28 @@ export function showStatFeedback(
     options: StatFeedbackOptions = {},
 ): void {
     const feedback = getStatFeedback(definition, value);
+    const mark = getStatFeedbackMark(definition, value);
+    const pulseWithSound = (sound: 'statGood' | 'statBad') => afterNextPaint(() => {
+        playAudioFeedback(sound);
+        pulseStatLogged(anchor, options.color);
+    });
     if (feedback === 'CELEBRATE') {
-        playAudioFeedback('statGood');
-        const mark = getStatFeedbackMark(definition, value);
-        if (options.positiveEffect === 'pulse') {
-            affirmStatLogged(anchor, { mark, color: options.color });
+        if (options.positiveEffect === 'pulse' && !mark) {
+            pulseWithSound('statGood');
+            return;
         }
+        playAudioFeedback('statGood');
+        if (options.positiveEffect === 'pulse' && mark) affirmStatLogged(anchor, { mark, color: options.color });
         else celebrateStatLogged(anchor);
     }
     const morality = effectiveStatMorality(definition);
     const nicePreference = morality === 'NICE_TO_HAVE' || morality === 'NICE_TO_AVOID';
     if (feedback === 'SAD' && !nicePreference) {
+        if (!mark) {
+            pulseWithSound('statBad');
+            return;
+        }
         playAudioFeedback('statBad');
-        reprimandStatLogged(anchor, {
-            mark: getStatFeedbackMark(definition, value),
-            color: options.color,
-        });
+        reprimandStatLogged(anchor, { mark, color: options.color });
     }
 }

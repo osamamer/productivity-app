@@ -1,4 +1,4 @@
-import { FormControlLabel, Stack, Switch, Typography } from '@mui/material';
+import { FormControlLabel, Stack, Checkbox, Typography } from '@mui/material';
 import { UsageSettings } from '../../services/desktop';
 
 interface ScreenTimeTogglesProps {
@@ -12,7 +12,7 @@ function Toggle({ checked, onChange, label, help, disabled }: { checked: boolean
     return (
         <FormControlLabel
             disabled={disabled}
-            control={<Switch checked={checked} onChange={event => onChange(event.target.checked)} />}
+            control={<Checkbox checked={checked} onChange={event => onChange(event.target.checked)} />}
             sx={{ alignItems: 'flex-start', m: 0, gap: 1 }}
             label={(
                 <Stack sx={{ pt: 0.75, textAlign: 'left' }}>

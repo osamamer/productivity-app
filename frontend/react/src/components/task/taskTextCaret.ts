@@ -19,3 +19,8 @@ export function getTextOffsetAtPoint(element: HTMLElement, x: number, y: number)
     textRange.setEnd(node, offset);
     return textRange.toString().length;
 }
+
+/** A trailing line break takes no height in a block of text, but does in the field laid over it. */
+export function textWithLastLine(text: string): string {
+    return text.endsWith('\n') ? `${text}\u200b` : text;
+}

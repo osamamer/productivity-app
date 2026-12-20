@@ -14,12 +14,16 @@ import keycloak, {
     AUTH_SESSION_STORAGE_KEY,
 } from './services/keycloak';
 import { isRejectedRefreshError } from './services/auth/authFailures';
+import { finishesWithin, STARTUP_AUTH_WAIT_MS } from './services/auth/startupWait';
+import { installEnterConfirm } from './services/enterConfirm';
 import { prepareAudioFeedback } from './services/audioFeedback';
 import { isLocalDesktopMode } from './services/desktop';
 
 // Unlock Web Audio during a user gesture so a later API response can play its cue.
 window.addEventListener('pointerdown', prepareAudioFeedback, { capture: true });
 window.addEventListener('keydown', prepareAudioFeedback, { capture: true });
+
+installEnterConfirm();
 
 const authSession = readAuthSession();
 
@@ -157,9 +161,27 @@ async function recoverFromInitializationFailure(error: unknown): Promise<boolean
     return false;
 }
 
+/**
+ * Starts on the saved session while keycloak-js is still waiting. Its late failure drops the
+ * tokens, so they are put back unless the identity server really rejected them.
+ */
+function continueWithSavedSession() {
+    console.warn('The identity server is slow to answer; starting with the saved session');
+    restoreAuthSession(authSession);
+    void initialization.catch(async error => {
+        if (await isRejectedRefreshError(error)) {
+            redirectToSignIn();
+            return;
+        }
+        restoreAuthSession(readAuthSession());
+        console.warn('The identity server could not be reached at startup', error);
+    });
+}
+
 async function bootstrap() {
     try {
-        await initialization;
+        if (!authSession.refreshToken) await initialization;
+        else if (!await finishesWithin(initialization, STARTUP_AUTH_WAIT_MS)) continueWithSavedSession();
     } catch (error) {
         if (!await recoverFromInitializationFailure(error)) return;
     }

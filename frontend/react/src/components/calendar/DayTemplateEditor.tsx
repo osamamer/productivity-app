@@ -1,5 +1,5 @@
 import {
-    Box, Button, Chip, Divider, FormControlLabel, IconButton, MenuItem, Stack, Switch, TextField, Typography,
+    Box, Button, Chip, Divider, FormControlLabel, IconButton, MenuItem, Stack, Checkbox, TextField, Typography,
 } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
@@ -111,7 +111,7 @@ export function DayTemplateEditor({
                         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} alignItems={{ sm: 'center' }}>
                             <FormControlLabel
                                 control={
-                                    <Switch
+                                    <Checkbox
                                         checked={event.allDay}
                                         onChange={inputEvent => {
                                             const allDay = inputEvent.target.checked;

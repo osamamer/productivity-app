@@ -6,7 +6,8 @@ import { useTheme } from '@mui/material/styles';
 import { format } from 'date-fns';
 import { StatDefinition, StatEntryStatus, StatType } from '../../types/Stats';
 import { statService } from '../../services/api/statService';
-import { getStatFeedbackColor, showStatFeedback } from '../../services/statFeedback';
+import { showStatFeedback } from '../../services/statFeedback';
+import { statFeedbackColor } from './statDayColor';
 import { readStatInputPreference, saveStatInputPreference } from '../../services/utils/inputPreferences';
 import { StatInputField } from './StatInputField';
 import { statInputLabel } from './statInputLabels';
@@ -116,7 +117,7 @@ export function TodayCheckIn({ definitions, onSaved }: Props) {
                 const value = values[definition.id];
                 if (value !== null && value !== undefined && statuses[definition.id] !== 'NOT_PLANNED') {
                     showStatFeedback(definition, value, feedbackAnchorRef.current, {
-                        color: getStatFeedbackColor(definition, value, theme),
+                        color: statFeedbackColor(definition, value, theme),
                     });
                 }
             });

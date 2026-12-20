@@ -2,7 +2,7 @@ import { ChangeEvent, memo, useCallback, useEffect, useState } from 'react';
 import {
     Alert,
     Box,
-    Switch,
+    Checkbox,
     Typography,
 } from '@mui/material';
 import NotificationsActiveOutlinedIcon from '@mui/icons-material/NotificationsActiveOutlined';
@@ -133,7 +133,7 @@ export const BrowserNotificationsSection = memo(function BrowserNotificationsSec
                         Receive reminders on this browser when Claritard is closed. Pomodoro transition alerts play and appear locally while the app is open.
                     </Typography>
                 </Box>
-                <Switch
+                <Checkbox
                     checked={enabled}
                     onChange={handleChange}
                     disabled={loading || saving || unavailable

@@ -7,7 +7,7 @@ import {
     MenuItem,
     Snackbar,
     Stack,
-    Switch,
+    Checkbox,
     TextField,
     Typography,
 } from '@mui/material';
@@ -96,7 +96,7 @@ const CheckupToggleRow = memo(function CheckupToggleRow({
                     {description}
                 </Typography>
             </Box>
-            <Switch
+            <Checkbox
                 checked={checked}
                 onChange={onChange}
                 disabled={disabled}

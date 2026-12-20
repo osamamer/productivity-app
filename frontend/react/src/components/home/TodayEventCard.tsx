@@ -13,7 +13,7 @@ import {
     MenuItem,
     Popover,
     Stack,
-    Switch,
+    Checkbox,
     TextField,
     Tooltip,
     Typography,
@@ -920,7 +920,7 @@ export function TodayEventCard({
                 >
                     <Stack direction="column" spacing={1.25} sx={{ p: 1.5, minWidth: 260 }}>
                         <FormControlLabel
-                            control={<Switch
+                            control={<Checkbox
                                 checked={allDayDraft}
                                 onChange={event => {
                                     setAllDayDraft(event.target.checked);

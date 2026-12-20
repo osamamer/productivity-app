@@ -1,3 +1,4 @@
+import { CONFIRMS_POPUP } from '../../services/enterConfirm';
 import { Box, Button, CircularProgress, Popover, Typography } from '@mui/material';
 import { requestHasRecurringTasks } from '../../services/utils/taskDeletionScope';
 import type { DeleteRequest, DeleteScope } from './homeTypes';
@@ -65,6 +66,7 @@ export function HomeDeletePopover({ request, submitting, onClose, onConfirm, onU
                             }}
                         >
                             <Button
+                                {...CONFIRMS_POPUP}
                                 size="small"
                                 onClick={() => onConfirm('occurrence')}
                                 disabled={submitting}

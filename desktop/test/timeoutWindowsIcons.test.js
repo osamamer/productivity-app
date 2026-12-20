@@ -24,14 +24,18 @@ test('an icon is not known on first ask, then is answered from the cache and ann
     const icons = new WindowsIcons({
         load: async file => { loaded.push(file); return 'data:image/png;base64,AAA'; },
         onChange: () => { changes += 1; },
+        announceAfterMs: 20,
     });
 
     assert.equal(icons.get(['C:\\a.exe']), null);
     await settle();
-    assert.equal(changes, 1);
+    assert.equal(changes, 0, 'announced a moment later');
+    icons.get(['C:\\b.exe']);
+    await new Promise(resolve => setTimeout(resolve, 60));
+    assert.equal(changes, 1, 'icons arriving together are announced once');
     assert.equal(icons.get(['C:\\a.exe']), 'data:image/png;base64,AAA');
     assert.equal(icons.get(['C:\\a.exe']), 'data:image/png;base64,AAA');
-    assert.deepEqual(loaded, ['C:\\a.exe']);
+    assert.deepEqual(loaded, ['C:\\a.exe', 'C:\\b.exe']);
 });
 
 test('while a lookup is under way it is not started again', async () => {

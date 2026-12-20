@@ -205,6 +205,7 @@ public class UserService {
         if (updates.autoDeleteLeftoverDailyTasks() != null) {
             user.setAutoDeleteLeftoverDailyTasks(updates.autoDeleteLeftoverDailyTasks());
         }
+        if (updates.recordNoForMissedTasks() != null) user.setRecordNoForMissedTasks(updates.recordNoForMissedTasks());
         if (updates.showClosedMentalThreads() != null) user.setShowClosedMentalThreads(updates.showClosedMentalThreads());
         if (updates.soundEffectsEnabled() != null) user.setSoundEffectsEnabled(updates.soundEffectsEnabled());
         if (updates.whiteNoiseEnabled() != null) user.setWhiteNoiseEnabled(updates.whiteNoiseEnabled());

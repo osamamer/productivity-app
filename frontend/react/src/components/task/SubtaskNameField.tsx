@@ -1,5 +1,6 @@
 import React from 'react';
 import { Box, TextField } from '@mui/material';
+import { clampedTaskNameSx, MAX_TASK_NAME_LINES, taskNameEditorSx } from './taskNameLines';
 import { STRIKE_DURATION_MS, strikeThroughSx } from './taskCompletionMotion';
 
 const nameTextSx = {
@@ -9,34 +10,38 @@ const nameTextSx = {
     letterSpacing: 'inherit',
     lineHeight: 1.45,
     whiteSpace: 'pre-wrap',
-    maxHeight: '4.35em',
     overflowWrap: 'anywhere',
     wordBreak: 'break-word',
     textAlign: 'left',
 } as const;
 
 /**
- * The strikethrough over the field: a textarea's own text has no inline box to draw it on, so an invisible copy of
- * the name that wraps the same way carries it. It does not follow the text of a name scrolled past three lines.
+ * The name at rest, drawn over the field, whose own text is hidden meanwhile: a textarea can neither end its text in
+ * dots nor draw the strikethrough. The field below still takes the click, so the cursor lands where it was clicked.
  */
-function SubtaskStrike({ name, completed }: { name: string; completed: boolean }) {
+function SubtaskNameText({ name, completed }: { name: string; completed: boolean }) {
     return (
         <Box
             aria-hidden="true"
-            data-name={name}
             sx={theme => ({
                 ...nameTextSx,
+                ...clampedTaskNameSx,
                 position: 'absolute',
-                inset: 0,
-                overflow: 'hidden',
+                top: 0,
+                left: 0,
+                right: 0,
                 pointerEvents: 'none',
-                color: 'transparent',
-                '&::before': {
+                color: completed ? 'text.disabled' : 'text.primary',
+                transition: `color ${STRIKE_DURATION_MS}ms`,
+                '& > span': { display: 'block' },
+                '& > span::before': {
                     content: 'attr(data-name)',
                     ...strikeThroughSx(completed, theme.palette.text.disabled),
                 },
             })}
-        />
+        >
+            <span data-name={name} />
+        </Box>
     );
 }
 
@@ -70,10 +75,13 @@ export const SubtaskNameField = React.memo(function SubtaskNameField({
                 fullWidth
                 multiline
                 minRows={1}
-                maxRows={3}
+                maxRows={MAX_TASK_NAME_LINES}
                 variant="standard"
                 onChange={onChange}
-                onBlur={onBlur}
+                onBlur={event => {
+                    event.currentTarget.scrollTop = 0;
+                    onBlur(event);
+                }}
                 onKeyDown={onKeyDown}
                 InputProps={{ disableUnderline: true, readOnly }}
                 inputProps={{
@@ -84,18 +92,16 @@ export const SubtaskNameField = React.memo(function SubtaskNameField({
                 sx={{
                     '& .MuiInputBase-root': { alignItems: 'flex-start', padding: 0 },
                     '& .MuiInputBase-input': {
-                        color: completed ? 'text.disabled' : 'text.primary',
+                        color: readOnly ? 'transparent' : completed ? 'text.disabled' : 'text.primary',
                         textDecoration: completed && !readOnly ? 'line-through' : 'none',
-                        transition: `color ${STRIKE_DURATION_MS}ms`,
                         ...nameTextSx,
-                        overflowY: 'auto',
-                        overflowX: 'hidden',
+                        ...taskNameEditorSx,
                         padding: 0,
                         cursor: 'text',
                     },
                 }}
             />
-            {readOnly && <SubtaskStrike name={value} completed={completed} />}
+            {readOnly && <SubtaskNameText name={value} completed={completed} />}
         </Box>
     );
 });

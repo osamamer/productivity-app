@@ -1,3 +1,4 @@
+import { CONFIRMS_POPUP } from '../../services/enterConfirm';
 import { CompactPopover } from '../CompactPopover';
 import React from 'react';
 import { useFormik } from 'formik';
@@ -784,6 +785,7 @@ export function CreateStatForm({
                         {disconnecting ? 'Disconnecting…' : 'Disconnect'}
                     </Button>
                     <Button
+                        {...CONFIRMS_POPUP}
                         color="error"
                         variant="outlined"
                         onClick={() => { void deleteFutureRecurringTasks(); }}

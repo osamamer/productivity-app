@@ -3,7 +3,7 @@ import { CompactPopover } from '../CompactPopover';
 import {
     Alert, Box, Button, Checkbox, Chip, DialogActions, InputBase, ListItemIcon,
     DialogContent, DialogContentText, DialogTitle, FormControlLabel,
-    Menu, MenuItem, Stack, Switch,
+    Menu, MenuItem, Stack,
     TextField, Typography,
 } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
@@ -453,7 +453,7 @@ export function CalendarEventForm({
 
             <Stack direction="row" alignItems="center" justifyContent="space-between">
                 <FormControlLabel
-                    control={<Switch checked={allDay} onChange={e => { markAutoSaveDirty(); setAllDay(e.target.checked); }} />}
+                    control={<Checkbox checked={allDay} onChange={e => { markAutoSaveDirty(); setAllDay(e.target.checked); }} />}
                     label="All day"
                 />
                 <Chip

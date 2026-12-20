@@ -22,7 +22,7 @@ import java.util.List;
 /**
  * Removes the missed days of daily repeating tasks for users who asked for it: an unfinished
  * occurrence goes once its day is over, since the next one has taken its place. A stat linked to it
- * records No for a day nothing was logged on, as deleting the occurrence by hand would.
+ * records No for a day nothing was logged on only if the user also asked for that.
  *
  * Limitation: runs every few minutes, so a missed task can linger that long after the day ends.
  */
@@ -84,7 +84,9 @@ public class LeftoverDailyTaskCleanup {
                     // Two cleanups of one series take turns, and each sees what the other removed.
                     seriesRepository.lockBySeriesIdAndUserId(series.getSeriesId(), user.getId());
                     leftovers(series, user.getId(), today).stream().filter(this::stillUnfinished).forEach(task -> {
-                        statTaskLinkService.recordMissedTask(task, user.getId());
+                        if (Boolean.TRUE.equals(user.getRecordNoForMissedTasks())) {
+                            statTaskLinkService.recordMissedTask(task, user.getId());
+                        }
                         taskService.deleteTaskOccurrence(task.getTaskId(), user.getId(), false);
                     });
                 });

@@ -202,7 +202,8 @@ public class UserController {
             Integer homeDayEndHour,
             @JsonFormat(pattern = "HH:mm")
             LocalTime defaultTaskTime,
-            Boolean autoDeleteLeftoverDailyTasks
+            Boolean autoDeleteLeftoverDailyTasks,
+            Boolean recordNoForMissedTasks
     ) {
         UserPreferenceUpdates toUpdates() {
             return new UserPreferenceUpdates(autoStartPomodoroSessions,
@@ -214,7 +215,7 @@ public class UserController {
                     pomodoroTimeAdjustmentMinutes,
                     themeMode, accentColor,
                     meditationDurationMinutes, meditationIntervalBells, meditationSound, homeDayEndHour,
-                    defaultTaskTime, autoDeleteLeftoverDailyTasks);
+                    defaultTaskTime, autoDeleteLeftoverDailyTasks, recordNoForMissedTasks);
         }
     }
 
@@ -249,7 +250,8 @@ public class UserController {
             int homeDayEndHour,
             @JsonFormat(pattern = "HH:mm")
             LocalTime defaultTaskTime,
-            boolean autoDeleteLeftoverDailyTasks
+            boolean autoDeleteLeftoverDailyTasks,
+            boolean recordNoForMissedTasks
     ) {
         static UserPreferencesResponse from(User user) {
             return new UserPreferencesResponse(
@@ -282,7 +284,8 @@ public class UserController {
                     user.getHomeDayEndHour() == null ? 0 : user.getHomeDayEndHour(),
                     user.getDefaultTaskTime() == null ? User.DEFAULT_TASK_TIME : user.getDefaultTaskTime()
             ,
-                    Boolean.TRUE.equals(user.getAutoDeleteLeftoverDailyTasks()));
+                    Boolean.TRUE.equals(user.getAutoDeleteLeftoverDailyTasks()),
+                    Boolean.TRUE.equals(user.getRecordNoForMissedTasks()));
         }
     }
 }

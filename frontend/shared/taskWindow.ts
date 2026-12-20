@@ -32,6 +32,20 @@ export function windowCoversDay(task: WindowedTask, dayKey: string): boolean {
     return dayKey === shownOn;
 }
 
+/** The days of a ranged task's window it belongs to, kept within `from`..`to` (both included). */
+export function windowDays(task: WindowedTask, from: string, to: string): string[] {
+    const window = taskWindow(task);
+    if (!window) return [];
+    const last = window.end < to ? window.end : to;
+    const days: string[] = [];
+    const day = new Date(`${window.start > from ? window.start : from}T12:00:00Z`);
+    for (let key = day.toISOString().slice(0, 10); key <= last; key = day.toISOString().slice(0, 10)) {
+        if (windowCoversDay(task, key)) days.push(key);
+        day.setUTCDate(day.getUTCDate() + 1);
+    }
+    return days;
+}
+
 /**
  * Whether a ranged task is still open on `dayKey` with later days of its window to come: it may be
  * done that day but does not have to be, so it does not keep the day from being done.

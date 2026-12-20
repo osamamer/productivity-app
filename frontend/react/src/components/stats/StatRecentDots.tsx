@@ -4,7 +4,7 @@ import {
     ToggleButton, ToggleButtonGroup, Slider, Button,
     Alert,
 } from '@mui/material';
-import { useTheme, Theme } from '@mui/material/styles';
+import { useTheme } from '@mui/material/styles';
 import CheckIcon from '@mui/icons-material/Check';
 import CloseIcon from '@mui/icons-material/Close';
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
@@ -13,11 +13,8 @@ import { StatDefinition, StatEntry, StatEntryStatus, StatType } from '../../type
 import { getLastMonthWindow, statService } from '../../services/api/statService';
 import { KeyboardEvent } from 'react';
 import {
-    effectiveStatMorality,
     getBooleanChoiceColor,
     getBooleanChoiceTextColor,
-    getStatFeedback,
-    getStatFeedbackColor,
     showStatFeedback,
 } from '../../services/statFeedback';
 import {
@@ -25,11 +22,11 @@ import {
     formatTimeValue,
     minutesToTimeValue,
     timeValueToMinutes,
-    timeValueToScale,
 } from '../../services/utils/statValues';
 import { DurationInput } from './DurationInput';
 import { readStatInputPreference, saveStatInputPreference } from '../../services/utils/inputPreferences';
-import { statNumericValueLabel, statValueColor, statValueLabel } from './statVisualization';
+import { statDayColor, statDayTextColor, statFeedbackColor } from './statDayColor';
+import { statNumericValueLabel, statValueLabel } from './statVisualization';
 import { AppTimeField } from '../input/AppPickerFields';
 import { AppNumberField } from '../input/AppNumberField';
 import { StatInputField } from './StatInputField';
@@ -39,166 +36,6 @@ import { StatEntryHeader, StatInputSection } from './StatEntryInputLayout';
 import { canEarnGold, GOLD_FEEDBACK_COLOR, GOLD_MARK_COLOR, goldStatCircleSx, isGoldStatAnswer } from './goldStatCircle';
 
 const CIRCLE_SIZE = 24;
-const THRESHOLD_COLOR_TRANSITION = 0.75;
-const SLEEP_GREEN_BAND_MINUTES = 60;
-const SLEEP_BAD_COLOR_RANGE_MINUTES = 3 * 60;
-
-function isSleepStat(def: StatDefinition): boolean {
-    return def.systemKey === 'sleep_hours'
-        || def.systemKey === 'sleep_time'
-        || def.systemKey === 'wake_up_time';
-}
-
-function sleepGoodDirectionImprovement(def: StatDefinition, value: number): number {
-    return def.type === 'TIME'
-        ? (effectiveStatMorality(def) === 'BAD' ? -1 : 1)
-            * (timeValueToScale(def, def.goodThreshold!) - timeValueToScale(def, value))
-        : value - def.goodThreshold!;
-}
-
-function sleepColorHue(def: StatDefinition, value: number): number {
-    const improvement = sleepGoodDirectionImprovement(def, value);
-    if (improvement >= -SLEEP_GREEN_BAND_MINUTES) {
-        const greenProgress = Math.min(
-            1,
-            (improvement + SLEEP_GREEN_BAND_MINUTES) / (2 * SLEEP_GREEN_BAND_MINUTES),
-        );
-        return 90 + greenProgress * 30;
-    }
-
-    const redProgress = Math.min(
-        1,
-        (-improvement - SLEEP_GREEN_BAND_MINUTES) / SLEEP_BAD_COLOR_RANGE_MINUTES,
-    );
-    return 90 * (1 - redProgress);
-}
-
-function getThresholdGoodnessRatio(
-    value: number,
-    threshold: number,
-    morality: 'GOOD' | 'BAD',
-): number {
-    if (threshold > 0) {
-        if (morality === 'GOOD') return value / threshold;
-        return value <= 0 ? 3 : threshold / value;
-    }
-
-    const improvement = morality === 'GOOD'
-        ? value - threshold
-        : threshold - value;
-    return 1 + improvement / Math.max(Math.abs(threshold), 1);
-}
-
-function getTimeThresholdGoodnessRatio(
-    def: StatDefinition,
-    value: number,
-    threshold: number,
-    morality: 'GOOD' | 'BAD',
-): number {
-    const scaledThreshold = timeValueToScale(def, threshold);
-    const scaledValue = timeValueToScale(def, value);
-    if (morality === 'BAD') return scaledThreshold === 0 ? 2 : scaledValue / scaledThreshold;
-    return scaledThreshold === 0
-        ? scaledValue === 0 ? 2 : 0
-        : scaledThreshold / Math.max(scaledValue, 1);
-}
-
-function thresholdGoodnessRatio(def: StatDefinition, value: number): number | null {
-    if ((def.type !== 'NUMBER' && def.type !== 'RANGE' && def.type !== 'TIME' && def.type !== 'DURATION')
-        || def.goodThreshold == null
-        || !Number.isFinite(def.goodThreshold)) {
-        return null;
-    }
-
-    const morality = effectiveStatMorality(def);
-    if (morality !== 'GOOD' && morality !== 'BAD') return null;
-
-    return def.type === 'TIME'
-        ? getTimeThresholdGoodnessRatio(def, value, def.goodThreshold, morality)
-        : getThresholdGoodnessRatio(value, def.goodThreshold, morality);
-}
-
-/**
- * Where a judged value sits between its target and far off it: progress 0 is at the target,
- * 1 is well past it, either way (good is true when past it on the good side).
- */
-function thresholdPlacement(def: StatDefinition, value: number): { good: boolean; progress: number } | null {
-    if (isSleepStat(def) && def.goodThreshold != null) {
-        const position = sleepColorHue(def, value) / 120;
-        return { good: position >= 0.5, progress: Math.min(1, Math.abs(position - 0.5) * 2) };
-    }
-    const goodnessRatio = thresholdGoodnessRatio(def, value);
-    if (goodnessRatio == null) return null;
-    return {
-        good: goodnessRatio >= 1,
-        progress: Math.min(1, Math.abs(goodnessRatio - 1) / THRESHOLD_COLOR_TRANSITION),
-    };
-}
-
-// The yellow of "right at the target" is light, so values near it get dark text.
-const DARK_TEXT_PROGRESS = 0.72;
-
-function getThresholdCircleBg(def: StatDefinition, value: number, theme: Theme): string | null {
-    const placement = thresholdPlacement(def, value);
-    if (!placement) return null;
-    const directionColor = placement.good ? theme.palette.success.dark : theme.palette.error.dark;
-    const thresholdColor = `color-mix(in srgb, ${theme.palette.info.medium ?? theme.palette.warning.main} 78%, ${theme.palette.common.black} 22%)`;
-    return `color-mix(in srgb, ${directionColor} ${placement.progress * 100}%, ${thresholdColor} ${(1 - placement.progress) * 100}%)`;
-}
-
-function getCircleTextColor(def: StatDefinition, value: number, theme: Theme): string {
-    const placement = thresholdPlacement(def, value);
-    if (placement && placement.progress < DARK_TEXT_PROGRESS) return theme.palette.grey[900];
-    return def.type === 'TIME' || def.type === 'DURATION'
-        ? theme.palette.common.white
-        : theme.palette.text.primary;
-}
-
-function getCircleBg(
-    def: StatDefinition,
-    value: number | undefined,
-    theme: Theme,
-    status: StatEntryStatus = 'RECORDED',
-): string {
-    if (value === undefined) return theme.palette.action.disabledBackground;
-    if (def.type === 'BOOLEAN') {
-        return theme.palette[getBooleanChoiceColor(def, value === 1 ? 1 : 0, status)].main;
-    }
-
-    const thresholdCircleBg = getThresholdCircleBg(def, value, theme);
-    if (thresholdCircleBg) return thresholdCircleBg;
-
-    const feedback = getStatFeedback(def, value);
-    if (feedback === 'CELEBRATE') return theme.palette.success.main;
-    if (feedback === 'SAD') return theme.palette.error.main;
-
-    if (effectiveStatMorality(def) === 'NEUTRAL') {
-        switch (def.type) {
-            case 'RANGE': {
-                const t = Math.max(0, Math.min(1, (value - def.minValue!) / (def.maxValue! - def.minValue!)));
-                return `color-mix(in srgb, ${theme.palette.secondary.main} ${(1 - t) * 100}%, ${theme.palette.primary.main} ${t * 100}%)`;
-            }
-            default:
-                break;
-        }
-    }
-
-    switch (def.type) {
-        case 'RANGE': {
-            const t = Math.max(0, Math.min(1, (value - def.minValue!) / (def.maxValue! - def.minValue!)));
-            return `hsl(${Math.round(t * 120)}, 65%, 42%)`;
-        }
-        case 'TIME':
-        case 'DURATION':
-            return statValueColor(def, value, theme);
-        case 'NUMBER':
-        default:
-            return theme.palette.mode === 'dark'
-                ? 'rgba(255,255,255,0.08)'
-                : 'rgba(0,0,0,0.07)';
-    }
-}
-
 function formatCircleValue(value: number): string {
     if (Math.abs(value) >= 10000) return `${Math.round(value / 1000)}k`;
     if (Math.abs(value) >= 1000) return `${(value / 1000).toFixed(1)}k`;
@@ -384,8 +221,7 @@ export const StatRecentDots = React.memo(function StatRecentDots({
             setValueMissing(true);
             return;
         }
-        // The editor unmounts before the request resolves, so preserve the source circle's position.
-        const feedbackAnchor = activePopover.anchorEl.getBoundingClientRect();
+        const feedbackAnchor = activePopover.anchorEl;
         const mutationVersion = (entryMutationVersionsRef.current.get(activePopover.date) ?? 0) + 1;
         entryMutationVersionsRef.current.set(activePopover.date, mutationVersion);
         const nextValue = editStatus === 'NOT_PLANNED' ? 0 : editValue;
@@ -430,7 +266,7 @@ export const StatRecentDots = React.memo(function StatRecentDots({
                 positiveEffect: 'pulse',
                 color: isGoldStatAnswer(definition, editValue, editStatus, isScheduled(activePopover.date))
                     ? GOLD_FEEDBACK_COLOR
-                    : getStatFeedbackColor(definition, editValue, theme),
+                    : statFeedbackColor(definition, editValue, theme),
             });
         }
         const request = {
@@ -514,7 +350,7 @@ export const StatRecentDots = React.memo(function StatRecentDots({
                     const value = valueMap.get(date);
                     const hasEntry = value !== undefined;
                     const status = statusMap.get(date) ?? 'RECORDED';
-                    const bg = getCircleBg(definition, value, theme, status);
+                    const bg = statDayColor(definition, value, theme, status);
                     const hasVisibleValue = definition.type === 'NUMBER'
                         || definition.type === 'TIME'
                         || definition.type === 'DURATION';
@@ -593,7 +429,7 @@ export const StatRecentDots = React.memo(function StatRecentDots({
                                                 ? label.length > 5 ? 7 : 8
                                                 : label.length > 5 ? 6 : label.length > 3 ? 7 : 9,
                                             fontWeight: 700,
-                                            color: getCircleTextColor(definition, value!, theme),
+                                            color: statDayTextColor(definition, value!, theme),
                                             lineHeight: 1,
                                             userSelect: 'none',
                                         }}

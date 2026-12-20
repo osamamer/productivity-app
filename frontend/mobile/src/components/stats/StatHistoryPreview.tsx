@@ -35,39 +35,8 @@ const PLOT_HORIZONTAL_INSET = 7;
 const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const DURATION_TICK_STEPS = [15, 30, 60, 120, 180, 240, 360, 480, 720, 960, 1440];
 const THRESHOLD_COLOR_TRANSITION = 0.75;
-const SLEEP_GREEN_BAND_MINUTES = 60;
-const SLEEP_BAD_COLOR_RANGE_MINUTES = 3 * 60;
 const MATURE_GOOD = { light: '#376A4F', dark: '#578469' };
 const MATURE_BAD = { light: '#9B4443', dark: '#B76561' };
-function isSleepStat(definition: StatDefinition): boolean {
-  return definition.systemKey === 'sleep_hours'
-    || definition.systemKey === 'sleep_time'
-    || definition.systemKey === 'wake_up_time';
-}
-
-function sleepGoodDirectionImprovement(definition: StatDefinition, value: number): number {
-  return definition.type === 'TIME'
-    ? (effectiveMorality(definition) === 'BAD' ? -1 : 1)
-      * (timeValueToScale(definition, definition.goodThreshold!) - timeValueToScale(definition, value))
-    : value - definition.goodThreshold!;
-}
-
-function sleepColorHue(definition: StatDefinition, value: number): number {
-  const improvement = sleepGoodDirectionImprovement(definition, value);
-  if (improvement >= -SLEEP_GREEN_BAND_MINUTES) {
-    const greenProgress = Math.min(
-      1,
-      (improvement + SLEEP_GREEN_BAND_MINUTES) / (2 * SLEEP_GREEN_BAND_MINUTES),
-    );
-    return 90 + greenProgress * 30;
-  }
-
-  const redProgress = Math.min(
-    1,
-    (-improvement - SLEEP_GREEN_BAND_MINUTES) / SLEEP_BAD_COLOR_RANGE_MINUTES,
-  );
-  return 90 * (1 - redProgress);
-}
 
 type NumericDomain = [number, number];
 interface ChartPoint { x: number; y: number; value: number; }
@@ -263,8 +232,6 @@ function thresholdCircleColor(
   dangerDark: string,
   thresholdColor: string,
 ): string | null {
-  if (isSleepStat(definition)) return `hsl(${Math.round(sleepColorHue(definition, value))}, 65%, 42%)`;
-
   const goodnessRatio = thresholdGoodnessRatio(definition, value);
   if (goodnessRatio == null) return null;
 
@@ -282,8 +249,6 @@ function getCircleTextColor(
   value: number,
   colors: ReturnType<typeof useAppTheme>['colors'],
 ): string {
-  if (isSleepStat(definition)) return sleepColorHue(definition, value) >= 90 ? '#FFFFFF' : '#111827';
-
   const progress = thresholdColorProgress(definition, value);
   if (progress != null) return progress < 0.72 ? '#111827' : '#FFFFFF';
   return definition.type === 'TIME' || definition.type === 'DURATION'

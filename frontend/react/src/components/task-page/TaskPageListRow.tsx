@@ -1,7 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { alpha, Box, TextField, Typography, useTheme } from '@mui/material';
 import { Task } from '../../types/Task';
-import { getTextOffsetAtPoint } from '../task/taskTextCaret';
+import { getTextOffsetAtPoint, textWithLastLine } from '../task/taskTextCaret';
+import { clampedTaskNameSx, MAX_TASK_NAME_LINES, taskNameEditorSx } from '../task/taskNameLines';
 import { StrikeThroughText } from '../task/StrikeThroughText';
 import { TaskCheckbox } from '../task/TaskCheckbox';
 import { STRIKE_DURATION_MS } from '../task/taskCompletionMotion';
@@ -164,9 +165,6 @@ export const TaskPageListRow = React.memo(function TaskPageListRow({
                         flex: 1,
                         minWidth: 0,
                         position: 'relative',
-                        maxHeight: '6.3em',
-                        overflowY: editing ? 'hidden' : 'auto',
-                        overflowX: 'hidden',
                         overflowWrap: 'anywhere',
                         wordBreak: 'break-word',
                         textAlign: 'left',
@@ -200,7 +198,7 @@ export const TaskPageListRow = React.memo(function TaskPageListRow({
                         <Typography
                             component="span"
                             sx={{
-                                display: 'block',
+                                ...clampedTaskNameSx,
                                 fontSize: '1.05rem',
                                 lineHeight: 1.5,
                                 whiteSpace: 'pre-wrap',
@@ -210,7 +208,7 @@ export const TaskPageListRow = React.memo(function TaskPageListRow({
                                 textAlign: 'left',
                             }}
                         >
-                            <StrikeThroughText completed={task.completed}>{localName}</StrikeThroughText>
+                            <StrikeThroughText completed={task.completed}>{editing ? textWithLastLine(localName) : localName}</StrikeThroughText>
                         </Typography>
                     </Box>
                     {editing && (
@@ -236,20 +234,21 @@ export const TaskPageListRow = React.memo(function TaskPageListRow({
                             fullWidth
                             multiline
                             minRows={1}
-                            maxRows={4}
+                            maxRows={MAX_TASK_NAME_LINES}
                             InputProps={{ disableUnderline: true }}
                             inputProps={{ draggable: false, 'data-task-name-input': 'true' }}
                             sx={{
                                 position: 'absolute',
                                 inset: '0 32px 0 0',
                                 width: 'auto',
-                                '& .MuiInputBase-root': { height: '100%', padding: 0 },
+                                '& .MuiInputBase-root': { height: '100%', padding: 0, alignItems: 'flex-start' },
                                 '& .MuiInputBase-input': {
                                     color: task.completed ? 'text.disabled' : 'text.primary',
                                     textDecoration: task.completed ? 'line-through' : 'none',
                                     fontSize: '1.05rem',
                                     lineHeight: 1.5,
                                     padding: 0,
+                                    ...taskNameEditorSx,
                                     textAlign: 'left',
                                 },
                             }}

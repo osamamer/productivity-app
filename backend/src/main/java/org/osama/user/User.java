@@ -71,6 +71,11 @@ public class User {
     @Column(name = "auto_delete_leftover_daily_tasks", nullable = false)
     private Boolean autoDeleteLeftoverDailyTasks = false;
 
+    /** Removing a missed occurrence records No on its linked stats; otherwise the day stays empty. */
+    @Builder.Default
+    @Column(name = "record_no_for_missed_tasks", nullable = false)
+    private Boolean recordNoForMissedTasks = false;
+
     @Builder.Default
     @Column(name = "home_day_end_hour", nullable = false)
     private Integer homeDayEndHour = 0;

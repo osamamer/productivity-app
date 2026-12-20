@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, Box, Button, Stack, Switch, Typography } from '@mui/material';
+import { Alert, Box, Button, Stack, Checkbox, Typography } from '@mui/material';
 import {
     backupRevision, backupsEnabled, openBackup, readBackup, refreshBackup,
     setBackupsEnabled, subscribeBackups,
@@ -63,7 +63,7 @@ export default function LocalBackupSection() {
     return <Box sx={{ mt: 3, pt: 3, borderTop: 1, borderColor: 'divider', textAlign: 'left' }}>
         <Stack direction="row" alignItems="center" justifyContent="space-between">
             <Typography component="label" htmlFor="local-backup-toggle" variant="subtitle2">Local backups on this device</Typography>
-            <Switch id="local-backup-toggle" checked={enabled} onChange={(_, value) => { void toggle(value); }} />
+            <Checkbox id="local-backup-toggle" checked={enabled} onChange={(_, value) => { void toggle(value); }} />
         </Stack>
         <Typography variant="body2" color="text.secondary">
             Keep a view-only fallback of your saved records and preferences. Refreshes daily while the app is open,

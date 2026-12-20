@@ -5,6 +5,7 @@ import { format, parseISO } from 'date-fns';
 import { StatDefinition } from '../../types/Stats';
 import { formatTimeValue, timeValueToDisplayScale } from '../../services/utils/statValues';
 import { StatChartPoint, StatChartPointClickEvent } from './statChartTypes';
+import { statDayColor } from './statDayColor';
 import { axisPosition, formatClockTick, timeAxis } from './statChartAxisUtils';
 import { statChartTooltipSlotProps, statValueChangeTransition } from './statChartStyles';
 
@@ -110,6 +111,7 @@ export function TimeStatChart({ definition, points, theme, onPointClick, onDateC
                                         tabIndex={onPointClick ? 0 : undefined}
                                         aria-label={`${day}: ${formatTimeValue(point.value)}`}
                                         data-testid={`time-dot-${point.date}`}
+                                        data-stat-day={point.date}
                                         onClick={onPointClick ? event => onPointClick(point, event) : undefined}
                                         onKeyDown={onPointClick ? event => {
                                             if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -129,7 +131,7 @@ export function TimeStatChart({ definition, points, theme, onPointClick, onDateC
                                             width: DOT_SIZE,
                                             height: DOT_SIZE,
                                             borderRadius: '50%',
-                                            bgcolor: theme.palette.primary.main,
+                                            bgcolor: statDayColor(definition, point.value, theme),
                                             boxShadow: `0 0 0 2px ${theme.palette.background.paper}`,
                                             transform: 'translate(-50%, -50%)',
                                             cursor: onPointClick ? 'pointer' : 'default',

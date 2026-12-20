@@ -1,3 +1,4 @@
+import { CONFIRMS_POPUP } from '../services/enterConfirm';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
     Alert,
@@ -1669,6 +1670,7 @@ export function TaskPage() {
                                 }}
                             >
                                 <Button
+                                    {...CONFIRMS_POPUP}
                                     size="small"
                                     onClick={() => void confirmDelete('occurrence')}
                                     disabled={deleteSubmitting}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Box, Stack, Switch, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Alert, Box, Stack, Checkbox, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
 import { useEvening } from '../../hooks/useEvening';
 import { useNudges } from '../../hooks/useNudges';
@@ -26,7 +26,7 @@ function SwitchRow({ label, text, checked, disabled, onChange }: {
                 <Typography sx={{ fontWeight: 500 }}>{label}</Typography>
                 <Typography variant="body2" color="text.secondary">{text}</Typography>
             </Box>
-            <Switch checked={checked} disabled={disabled} onChange={event => onChange(event.target.checked)}
+            <Checkbox checked={checked} disabled={disabled} onChange={event => onChange(event.target.checked)}
                     slotProps={{ input: { 'aria-label': label } }} />
         </Box>
     );

@@ -30,6 +30,9 @@ import { SubtaskNameField } from '../task/SubtaskNameField';
 import { SubtaskBulkActions } from '../task/SubtaskSelection';
 import { useSubtaskSelection } from '../task/useSubtaskSelection';
 import { getTextOffsetAtPoint } from '../task/taskTextCaret';
+import { clampedTaskNameSx, MAX_TASK_NAME_LINES, taskNameEditorSx } from '../task/taskNameLines';
+import { readTaskPagePlace, saveTaskPagePlace } from '../../services/utils/taskPagePlace';
+import { restoreScroll } from '../../services/utils/restoreScroll';
 import { playAudioFeedback } from '../../services/audioFeedback';
 import {
     getStaleTaskPomodoroStats,
@@ -734,6 +737,22 @@ export const TaskDetailsPanel = React.memo(function TaskDetailsPanel({
     const [scheduledDraft, setScheduledDraft] = useState<Date | null>(validScheduledDate);
     const subtaskComposerRef = useRef<HTMLFormElement | null>(null);
     const revealSubtaskComposerRef = useRef(false);
+    const subtaskListRef = useRef<HTMLDivElement | null>(null);
+    // Coming back to the Tasks page with the same task highlighted carries on where its subtasks were left.
+    useLayoutEffect(() => {
+        const list = subtaskListRef.current;
+        if (!list) return undefined;
+        const place = readTaskPagePlace();
+        const target = place.subtasksTaskId === task.taskId ? place.subtasksScrollTop ?? 0 : 0;
+        list.scrollTop = target;
+        const stop = target ? restoreScroll(list, target) : undefined;
+        const remember = () => saveTaskPagePlace({ subtasksScrollTop: list.scrollTop, subtasksTaskId: task.taskId });
+        list.addEventListener('scroll', remember, { passive: true });
+        return () => {
+            stop?.();
+            list.removeEventListener('scroll', remember);
+        };
+    }, [task.taskId]);
     useEffect(() => {
         const nextDate = task.scheduledPerformDateTime
             ? new Date(task.scheduledPerformDateTime)
@@ -1149,10 +1168,6 @@ export const TaskDetailsPanel = React.memo(function TaskDetailsPanel({
                         flex: 1,
                         minWidth: 0,
                         maxWidth: '100%',
-                        maxHeight: '8rem',
-                        overflowY: editingTaskName ? 'hidden' : 'auto',
-                        overflowX: 'hidden',
-                        scrollbarGutter: 'stable',
                     }}
                 >
                     {editingTaskName ? (
@@ -1164,7 +1179,7 @@ export const TaskDetailsPanel = React.memo(function TaskDetailsPanel({
                             fullWidth
                             multiline
                             minRows={1}
-                            maxRows={5}
+                            maxRows={MAX_TASK_NAME_LINES}
                             variant="standard"
                             onClick={event => event.stopPropagation()}
                             onChange={event => setLocalTaskName(event.target.value)}
@@ -1194,6 +1209,7 @@ export const TaskDetailsPanel = React.memo(function TaskDetailsPanel({
                                     lineHeight: 1.25,
                                     overflowWrap: 'anywhere',
                                     wordBreak: 'break-word',
+                                    ...taskNameEditorSx,
                                     padding: 0,
                                 },
                             }}
@@ -1211,6 +1227,7 @@ export const TaskDetailsPanel = React.memo(function TaskDetailsPanel({
                                 startTaskNameEditing();
                             }}
                             sx={{
+                                ...clampedTaskNameSx,
                                 maxWidth: '100%',
                                 fontSize: getTaskNameFontSize(localTaskName),
                                 textAlign: 'left',
@@ -1304,7 +1321,6 @@ export const TaskDetailsPanel = React.memo(function TaskDetailsPanel({
                         onBlur={handleDescriptionBlur}
                         multiline
                         minRows={2}
-                        maxRows={5}
                         size="small"
                         fullWidth
                         placeholder="Add a note"
@@ -1326,6 +1342,7 @@ export const TaskDetailsPanel = React.memo(function TaskDetailsPanel({
                             Subtasks {displayedSubtasks.length > 0 ? `· ${displayedSubtasks.filter(subtask => subtask.completed).length}/${displayedSubtasks.length}` : ''}
                         </Typography>
                         <Box
+                            ref={subtaskListRef}
                             data-subtask-list="true"
                             sx={{
                                 maxHeight: { xs: 240, sm: 280 },

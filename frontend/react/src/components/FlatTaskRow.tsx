@@ -63,7 +63,8 @@ import { nextSubtaskDisplayOrder } from '../../../shared/subtaskOrdering';
 import { SubtaskNameField } from './task/SubtaskNameField';
 import { SubtaskBulkActions } from './task/SubtaskSelection';
 import { useSubtaskSelection } from './task/useSubtaskSelection';
-import { getTextOffsetAtPoint } from './task/taskTextCaret';
+import { getTextOffsetAtPoint, textWithLastLine } from './task/taskTextCaret';
+import { clampedTaskNameSx, MAX_TASK_NAME_LINES, taskNameEditorSx } from './task/taskNameLines';
 import { TaskWhenField } from './task/when/TaskWhenField';
 import { TaskWindowBadge } from './task-row/TaskWindowBadge';
 import { endDateOf, scheduleOf, whenDraftFromSchedule, type WhenChange } from './task/when/whenModel';
@@ -1505,10 +1506,6 @@ export const FlatTaskRow = React.memo(function FlatTaskRow({
                         flex: 1,
                         minWidth: 0,
                         position: 'relative',
-                        maxHeight: '6.3em',
-                        overflowY: 'auto',
-                        overflowX: 'hidden',
-                        scrollbarGutter: 'stable',
                         overflowWrap: 'anywhere',
                         wordBreak: 'break-word',
                         hyphens: 'auto',
@@ -1545,7 +1542,7 @@ export const FlatTaskRow = React.memo(function FlatTaskRow({
                         <Typography
                             component="span"
                             sx={{
-                                display: 'block',
+                                ...clampedTaskNameSx,
                                 fontSize: '1.05rem',
                                 lineHeight: 1.5,
                                 whiteSpace: 'pre-wrap',
@@ -1554,7 +1551,7 @@ export const FlatTaskRow = React.memo(function FlatTaskRow({
                                 visibility: isEditingName ? 'hidden' : 'visible',
                             }}
                         >
-                            <StrikeThroughText completed={task.completed}>{localName}</StrikeThroughText>
+                            <StrikeThroughText completed={task.completed}>{isEditingName ? textWithLastLine(localName) : localName}</StrikeThroughText>
                             <TaskOriginAdornment kind={originKind} />
                         </Typography>
                     </Box>
@@ -1580,7 +1577,7 @@ export const FlatTaskRow = React.memo(function FlatTaskRow({
                             autoFocus
                             multiline
                             minRows={1}
-                            maxRows={4}
+                            maxRows={MAX_TASK_NAME_LINES}
                             InputProps={{ disableUnderline: true }}
                             inputProps={{
                                 draggable: false,
@@ -1612,9 +1609,7 @@ export const FlatTaskRow = React.memo(function FlatTaskRow({
                                     fontSize: '1.05rem',
                                     lineHeight: 1.5,
                                     whiteSpace: 'pre-wrap',
-                                    maxHeight: '100%',
-                                    overflowY: 'auto',
-                                    overflowX: 'hidden',
+                                    ...taskNameEditorSx,
                                     overflowWrap: 'anywhere',
                                     wordBreak: 'break-word',
                                     hyphens: 'auto',

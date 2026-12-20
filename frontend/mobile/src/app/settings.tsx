@@ -2,8 +2,9 @@ import { AlarmAccess } from '@/components/settings/AlarmAccess';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { AppCheckbox } from '@/components/ui/AppCheckbox';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppInput } from '@/components/ui/AppInput';
 import { AppPopup } from '@/components/ui/AppPopup';
@@ -105,7 +106,7 @@ export default function SettingsScreen() {
 
   async function updatePreference(
     key: 'includeUnloggedNumericDaysAsZero' | 'checkupNotificationsEnabled' | 'repeatCheckupNotificationsEnabled'
-      | 'autoDeleteLeftoverDailyTasks',
+      | 'autoDeleteLeftoverDailyTasks' | 'recordNoForMissedTasks',
     value: boolean,
   ) {
     if (!resource.data) return;
@@ -228,7 +229,8 @@ export default function SettingsScreen() {
           </>
         )}
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
-        <SettingRow label="Delete missed daily tasks" detail="Once a day is over, remove its unfinished daily repeating tasks, older leftovers included. A linked stat records No for a day with nothing logged." value={resource.data?.autoDeleteLeftoverDailyTasks ?? false} disabled={!resource.data} onChange={value => void updatePreference('autoDeleteLeftoverDailyTasks', value)} />
+        <SettingRow label="Delete missed daily tasks" detail="Once a day is over, remove its unfinished daily repeating tasks, older leftovers included." value={resource.data?.autoDeleteLeftoverDailyTasks ?? false} disabled={!resource.data} onChange={value => void updatePreference('autoDeleteLeftoverDailyTasks', value)} />
+        {resource.data?.autoDeleteLeftoverDailyTasks && <SettingRow label="Record No for missed daily tasks" detail="When a missed daily task is removed, its linked stats get a No for that day if nothing was logged. Off leaves the day empty." value={resource.data.recordNoForMissedTasks ?? false} onChange={value => void updatePreference('recordNoForMissedTasks', value)} />}
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <SettingRow label="Show closed threads" detail="Keep closed threads visible in the mental threads list." value={showClosedMentalThreads} onChange={setShowClosedMentalThreads} />
       </Card>
@@ -373,22 +375,17 @@ function appVersion(): string {
 }
 
 function SettingRow({ label, detail, value, disabled, onChange }: { label: string; detail: string; value: boolean; disabled?: boolean; onChange: (value: boolean) => void }) {
-  const { colors, dark } = useAppTheme();
-  const inactiveTrack = dark ? 'rgba(255,255,255,0.2)' : '#C9CBD1';
-  const inactiveThumb = dark ? '#E2E3E7' : '#FFFFFF';
   return (
     <View style={styles.setting}>
       <View style={styles.grow}>
         <AppText variant="label">{label}</AppText>
         <AppText color="muted">{detail}</AppText>
       </View>
-      <Switch
+      <AppCheckbox
+        accessibilityLabel={label}
         value={value}
         disabled={disabled}
         onValueChange={onChange}
-        trackColor={{ false: inactiveTrack, true: colors.accentSoft }}
-        thumbColor={value ? colors.accent : inactiveThumb}
-        ios_backgroundColor={inactiveTrack}
       />
     </View>
   );

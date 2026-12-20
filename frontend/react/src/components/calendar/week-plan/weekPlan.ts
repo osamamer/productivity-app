@@ -202,7 +202,6 @@ export function fillFreeTime(statId: string, duration: number, draft: DraftStat[
     return [...draft, ...added];
 }
 
-/** Timed events and tasks of the week as busy time; all-day items and stat tasks are left out. */
 export interface CalendarItem {
     id?: string;
     title?: string;
@@ -213,6 +212,9 @@ export interface CalendarItem {
     editable?: boolean;
     extendedProps?: {
         eventType?: string;
+        taskId?: string;
+        /** Set on a task that may be done on any of several days. */
+        windowLength?: number;
         calendarEventId?: string;
         calendarEventOccurrenceKey?: string;
         plannedKind?: string | null;
@@ -249,10 +251,11 @@ function toDate(value: unknown): Date | null {
     return null;
 }
 
+/** Timed events and tasks of the week as busy time; all-day items, ranged tasks and stat tasks are left out. */
 export function busyBlocks(items: CalendarItem[], weekStart: Date, skipIds: Set<string>): BusyBlock[] {
     const weekEnd = addDays(weekStart, 7);
     return items.flatMap(item => {
-        if (item.allDay || (item.id && skipIds.has(item.id))) return [];
+        if (item.allDay || item.extendedProps?.windowLength || (item.id && skipIds.has(item.id))) return [];
         const start = toDate(item.start);
         if (!start || start < weekStart || start >= weekEnd) return [];
         const end = toDate(item.end) ?? addMinutes(start, POINT_TASK_MINUTES);

@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { AppCheckbox } from '@/components/ui/AppCheckbox';
 import { repeatSummary } from '../../../../../shared/repeatRule';
 import {
   describeChange,
@@ -195,7 +196,7 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
               {showRepeatSubtasks && (
                 <View style={styles.switchRow}>
                   <AppText variant="label" style={styles.shrink}>Repeat subtasks with each occurrence</AppText>
-                  <Switch value={draft.repeatSubtasks} onValueChange={repeatSubtasks => update({ repeatSubtasks })} />
+                  <AppCheckbox accessibilityLabel="Repeat subtasks with each occurrence" value={draft.repeatSubtasks} onValueChange={repeatSubtasks => update({ repeatSubtasks })} />
                 </View>
               )}
             </RepeatEditor>
