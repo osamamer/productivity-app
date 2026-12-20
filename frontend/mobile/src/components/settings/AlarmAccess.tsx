@@ -30,7 +30,7 @@ export function AlarmAccess() {
   }
   return <Card>
     <AppText variant="heading">Alarms</AppText>
-    <AppText color="muted">Set alarms on the web. Open this app to sync the next seven days for offline ringing.</AppText>
+    <AppText color="muted">Set alarms on the web or desktop. They ring here even while this app is closed, and offline once they arrived.</AppText>
     {access === 'ready' ? <AppText>Alarm access enabled</AppText> :
       <AppButton label={access === 'exact' ? 'Allow alarms and reminders' :
         access === 'screen' ? 'Allow full-screen alerts' : 'Allow notifications'} onPress={() => void settings()} />}

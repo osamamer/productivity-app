@@ -15,7 +15,10 @@ it('uses the account delay only when escalation is enabled and keeps the scope l
     }, {
         handlers: [
             http.get(API + '/api/v1/tasks/main', () => HttpResponse.json([])),
-            http.get(base + '/preferences', () => HttpResponse.json({ escalateAfterMinutes: 12 })),
+            http.get(base + '/preferences', () => HttpResponse.json({
+                escalateAfterMinutes: 12,
+                defaults: { sound: 'CHIME', volume: 80, riseSeconds: 30, vibrate: true, snoozeMinutes: 9, maxSnoozes: 3, challenge: 'NONE' },
+            })),
             http.get(base + '/tasks/t1', () => HttpResponse.json({
                 kind: 'NOTIFICATION', escalateAfterMinutes: null, options: null,
             })),

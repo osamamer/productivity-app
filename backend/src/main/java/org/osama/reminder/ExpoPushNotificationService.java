@@ -17,6 +17,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 @Service
 @Slf4j
@@ -54,8 +55,23 @@ public class ExpoPushNotificationService {
         List<MobilePushToken> tokens = tokenRepository.findAllByUserId(reminder.getUserId());
         if (tokens.isEmpty()) return true;
 
+        return sendAll(tokens, token -> messageFor(reminder, token));
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    /** Hands `data` to every registered device of the user without showing a notification. */
+    public boolean sendSilently(String userId, Map<String, Object> data) {
+        if (!enabled) return true;
+        return sendAll(tokenRepository.findAllByUserId(userId),
+                token -> Map.of("to", token, "data", data, "priority", "high"));
+    }
+
+    private boolean sendAll(List<MobilePushToken> tokens, Function<String, Map<String, Object>> messageFor) {
         List<Map<String, Object>> messages = tokens.stream()
-                .map(token -> messageFor(reminder, token.getToken()))
+                .map(token -> messageFor.apply(token.getToken()))
                 .toList();
         boolean successful = true;
         for (int start = 0; start < messages.size(); start += MAX_MESSAGES_PER_REQUEST) {

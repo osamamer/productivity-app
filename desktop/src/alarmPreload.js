@@ -2,18 +2,26 @@ const { ipcRenderer } = require('electron');
 
 ipcRenderer.once('alarm:ring', (_, alarm) => {
     const options = alarm.options;
-    const field = document.querySelector('input');
-    const snooze = document.querySelector('#snooze');
-    const dismiss = document.querySelector('#dismiss');
-    document.querySelector('h1').textContent = alarm.title;
-    document.querySelector('p').textContent = alarm.body;
+    const find = id => document.getElementById(id);
+    const field = find('phrase');
+    const snooze = find('snooze');
+    const dismiss = find('dismiss');
+    const showTime = () => {
+        find('clock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    };
+    showTime();
+    setInterval(showTime, 1000);
+    find('title').textContent = alarm.title;
+    find('kind').textContent = alarm.body || 'Alarm';
     field.hidden = options.challenge !== 'PHRASE';
     dismiss.disabled = !field.hidden;
     field.oninput = () => { dismiss.disabled = field.value.trim() !== 'I am awake'; };
+    field.onkeydown = event => { if (event.key === 'Enter') dismiss.click(); };
     snooze.hidden = alarm.count >= options.maxSnoozes;
     snooze.textContent = 'Snooze ' + options.snoozeMinutes + ' min';
     snooze.onclick = () => ipcRenderer.send('alarm:action', 'snooze');
     dismiss.onclick = () => ipcRenderer.send('alarm:action', 'dismiss');
+    if (!field.hidden) field.focus();
 
     const audio = new AudioContext();
     const master = audio.createGain();

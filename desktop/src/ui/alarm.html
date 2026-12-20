@@ -1,16 +1,26 @@
 <!doctype html>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>Claritard alarm</title>
-<style>
-body { background:#16202b; color:#f5f8fa; font:16px system-ui; text-align:center; margin:32px 16px }
-p { color:#9ddfc7; font-weight:600 }
-h1 { font-size:24px; max-height:76px; overflow:auto; overflow-wrap:anywhere }
-button,input { font:inherit; border:none; border-radius:10px; padding:12px; margin:6px; background:#344453; color:white }
-input { width:80% }
-#dismiss { background:#9ddfc7; color:#132d2a }
-button:disabled { opacity:.4 }
-</style>
-<p>Alarm</p><h1></h1>
-<input hidden placeholder="Type “I am awake” to dismiss" aria-label="Type I am awake to dismiss">
-<div><button id="snooze">Snooze</button><button id="dismiss">Dismiss</button></div>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+    <title>Claritard alarm</title>
+    <link rel="stylesheet" href="timeout.css">
+    <link rel="stylesheet" href="alarm.css">
+    <script src="timeoutTheme.js"></script>
+</head>
+<body>
+<main class="countdown alarm">
+    <div class="bell" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M22 5.72l-4.6-3.86-1.29 1.53 4.6 3.86L22 5.72zM7.88 3.39L6.6 1.86 2 5.71l1.29 1.53 4.59-3.85zM12.5 8H11v6l4.75 2.85.75-1.23-4-2.37V8zM12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9a9 9 0 0 0 0-18zm0 16c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg>
+    </div>
+    <p class="eyebrow" id="kind"></p>
+    <time class="clock" id="clock"></time>
+    <h1 class="message" id="title"></h1>
+    <input id="phrase" hidden autocomplete="off" placeholder="Type “I am awake” to dismiss" aria-label="Type I am awake to dismiss">
+    <div class="actions">
+        <button class="quiet" id="snooze" type="button"></button>
+        <button class="primary" id="dismiss" type="button">Dismiss</button>
+    </div>
+</main>
+</body>
+</html>

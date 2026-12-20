@@ -188,7 +188,7 @@ let stopAlarms;
 async function launch(config) {
     stopAlarms ??= require('./alarms').startAlarms(userDataDir, config.mode, isMainAppPage, () => {
         appWindow?.content.webContents.send('alarm:changed');
-    });
+    }, () => timeouts?.appearance() ?? null);
     if (config.mode === 'local') await launchLocal();
     else launchCloud();
 }

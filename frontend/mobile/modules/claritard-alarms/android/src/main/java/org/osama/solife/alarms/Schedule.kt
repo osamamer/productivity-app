@@ -3,7 +3,9 @@ package org.osama.solife.alarms
 import android.app.*
 import android.content.*
 import android.os.Build
+import android.util.Log
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -28,20 +30,46 @@ object Schedule {
         }
         val pending = store.getStringSet("pending", emptySet()).orEmpty() - confirmed.toSet()
         if (data == null || owner.isEmpty()) return pending.toList()
-        val now = System.currentTimeMillis()
-        val next = items(c).filter { it.optInt("count") > 0 || it.getLong("due") <= now }.associateBy { it.getString("key") }.toMutableMap()
         val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US)
-        for (index in 0 until data.length()) {
-            val alarm = data.getJSONObject(index)
-            val key = alarm.getString("key")
-            if (key in pending || key in confirmed || key in next) continue
+        val alarms = List(data.length()) { data.getJSONObject(it) }.mapNotNull { alarm ->
             val at = alarm.getString("at").replace(Regex("[.][0-9]+"), "")
-            val time = parser.parse(at)?.time ?: continue
-            next[key] = alarm.put("due", time)
+            parser.parse(at)?.let { alarm.put("due", it.time) }
         }
-        store.edit().putStringSet("pending", pending).putString("items", JSONArray(next.values.sortedBy { it.getLong("due") }).toString()).commit()
-        schedule(c)
+        store.edit().putStringSet("pending", pending).commit()
+        replace(c, alarms, Long.MAX_VALUE, pending + confirmed)
         return pending.toList()
+    }
+
+    /**
+     * The schedule the server pushes whenever what will ring changes (AlarmPushPayload), so alarms set on another
+     * device ring here without the app being opened. Ignored when it is for another account, or older than the last.
+     */
+    @Synchronized
+    fun receive(c: Context, push: JSONObject) {
+        val store = prefs(c)
+        val owner = store.getString("owner", "").orEmpty()
+        val sentAt = push.getLong("sentAt")
+        if (owner.isEmpty() || push.getString("owner") != owner || sentAt < store.getLong("pushedAt", 0)) return
+        val options = push.getJSONArray("options")
+        val data = push.getJSONArray("alarms")
+        val alarms = List(data.length()) { data.getJSONObject(it) }
+            .map { it.put("options", options.getJSONObject(it.getInt("options"))) }
+        store.edit().putLong("pushedAt", sentAt).commit()
+        replace(c, alarms, push.getLong("until"), store.getStringSet("pending", emptySet()).orEmpty())
+    }
+
+    /** Swaps in `alarms` up to `until`. What rings or is snoozed stays: a refresh must never silence it. */
+    private fun replace(c: Context, alarms: List<JSONObject>, until: Long, handled: Collection<String>) {
+        val now = System.currentTimeMillis()
+        val next = items(c)
+            .filter { it.optInt("count") > 0 || it.getLong("due") <= now || it.getLong("due") > until }
+            .associateBy { it.getString("key") }.toMutableMap()
+        for (alarm in alarms) {
+            val key = alarm.getString("key")
+            if (key !in handled && key !in next) next[key] = alarm
+        }
+        prefs(c).edit().putString("items", JSONArray(next.values.sortedBy { it.getLong("due") }).toString()).commit()
+        schedule(c)
     }
 
     @Synchronized
@@ -83,5 +111,18 @@ class AlarmReceiver : BroadcastReceiver() {
         if (Schedule.current(context) == null) return Schedule.schedule(context)
         val service = Intent(context, RingService::class.java)
         if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(service) else context.startService(service)
+    }
+}
+
+/** Expo wraps a push's data as JSON text in the `body` extra. Every push of the app passes through here. */
+class SchedulePushReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val body = intent.getStringExtra("body") ?: return
+        try {
+            val push = JSONObject(body)
+            if (push.optString("type") == "ALARM_SCHEDULE") Schedule.receive(context, push)
+        } catch (e: JSONException) {
+            Log.e("ClaritardAlarms", "Could not read a pushed alarm schedule", e)
+        }
     }
 }

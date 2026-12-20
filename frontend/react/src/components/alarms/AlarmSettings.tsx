@@ -1,8 +1,9 @@
+import { AlarmSettingFields } from './AlarmSettingFields';
 import { Options } from './Options';
 import { EveningAlarms, UpcomingAlarms } from './EveningAlarms';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel,
-    MenuItem, Stack, TextField, Typography } from '@mui/material';
+    Stack, TextField, Typography } from '@mui/material';
 import { alarms, AlarmPreferences, AlarmSetting } from '../../services/api/alarms';
 
 interface Props { target?: string; repeating?: boolean; occurrenceKey?: string }
@@ -66,21 +67,7 @@ function Editor({ target, repeating, occurrenceKey, close }: Props & { close: ()
                             onChange={e => setPrefs({ ...prefs, escalateAfterMinutes: Number(e.target.value) })} />
                     </>}
                     {prefs && setting && <>
-                        <TextField select label="Deliver as" value={setting.kind}
-                            onChange={e => setSetting({ kind: e.target.value as AlarmSetting['kind'], options: null, escalateAfterMinutes: null })}>
-                            <MenuItem value="NOTIFICATION">Notification</MenuItem>
-                            <MenuItem value="ALARM">Alarm</MenuItem>
-                        </TextField>
-                        {setting.kind === 'NOTIFICATION' && <FormControlLabel label="Ring if unopened"
-                            control={<Checkbox checked={setting.escalateAfterMinutes !== null}
-                                onChange={(_, on) => setSetting({ ...setting, escalateAfterMinutes: on ? prefs.escalateAfterMinutes : null, options: null })} />} />}
-                        {setting.escalateAfterMinutes !== null && <TextField type="number" required label="Ring after (minutes)"
-                            slotProps={{ htmlInput: { min: 1, max: 240 } }} value={setting.escalateAfterMinutes || ''}
-                            onChange={e => setSetting({ ...setting, escalateAfterMinutes: Number(e.target.value) })} />}
-                        {(setting.kind === 'ALARM' || setting.escalateAfterMinutes !== null) &&
-                            <FormControlLabel label="Customize this alarm" control={<Checkbox checked={!!setting.options}
-                                onChange={(_, on) => setSetting({ ...setting, options: on ? prefs.defaults : null })} />} />}
-                        {setting.options && <Options value={setting.options} change={options => setSetting({ ...setting, options })} />}
+                        <AlarmSettingFields value={setting} prefs={prefs} onChange={setSetting} />
                         {repeating && <FormControlLabel label="Apply to the entire series" control={<Checkbox
                             checked={series} onChange={(_, checked) => setSeries(checked)} />} />}
                     </>}

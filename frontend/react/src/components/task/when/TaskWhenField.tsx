@@ -8,6 +8,7 @@ import { alpha } from '@mui/material/styles';
 import { repeatSummary } from '../../../../../shared/repeatRule.ts';
 import { WhenPopup } from './WhenPopup';
 import { useWhenRowFit } from './useWhenRowFit';
+import { alarms, type AlarmSetting } from '../../../services/api/alarms';
 import { backgroundWork } from '../../../services/backgroundWork';
 import {
     reminderLabel,
@@ -25,6 +26,8 @@ type Props = {
     /** Offer "Repeat subtasks" (only when the task has subtasks). */
     showRepeatSubtasks: boolean;
     disabled?: boolean;
+    /** The task whose reminder can be made an alarm in the popup. */
+    alarmTaskId?: string;
     onSave: (change: WhenChange) => void | Promise<void>;
 };
 
@@ -58,7 +61,7 @@ const SEPARATED_SX = {
  * One row that always stays the same height, showing the date and time, how it repeats and the reminder.
  * Clicking it opens a popup with a Date and time tab and a Repeat tab; nothing is saved until Done.
  */
-export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks, disabled = false, onSave }: Props) {
+export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks, disabled = false, alarmTaskId, onSave }: Props) {
     const anchorRef = useRef<HTMLButtonElement | null>(null);
     const [open, setOpen] = useState(false);
     const schedule = scheduleLabel(value);
@@ -66,9 +69,15 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
     const reminder = reminderLabel(value.reminderMinutesBefore, canRepeat && value.repeat.kind !== 'NONE');
     useWhenRowFit(anchorRef, `${schedule}|${canRepeat ? repeat : ''}|${reminder}`);
 
-    const save = (change: WhenChange) => {
+    const alarmTarget = alarmTaskId ? `tasks/${alarmTaskId}` : undefined;
+
+    const save = (change: WhenChange, alarm?: AlarmSetting) => {
+        const wholeSeries = repeating ? change.reminderScope === 'all' : change.next.repeat.kind !== 'NONE';
         // Repeating tasks can take a while to save, so the popup closes at once.
-        backgroundWork.run('Saving the schedule…', "Couldn't save the schedule", async () => onSave(change));
+        backgroundWork.run('Saving the schedule…', "Couldn't save the schedule", async () => {
+            if (change.scheduleChanged || change.reminderChanged || change.repeatChanged) await onSave(change);
+            if (alarm && alarmTarget) await alarms(alarmTarget, { ...alarm, scope: wholeSeries ? 'SERIES' : 'OCCURRENCE' });
+        });
     };
 
     return (
@@ -156,6 +165,7 @@ export function TaskWhenField({ value, repeating, canRepeat, showRepeatSubtasks,
                 repeating={repeating}
                 canRepeat={canRepeat}
                 showRepeatSubtasks={showRepeatSubtasks}
+                alarmTarget={alarmTarget}
                 onClose={() => setOpen(false)}
                 onApply={save}
             />

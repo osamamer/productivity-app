@@ -90,7 +90,7 @@ The mobile client uses Expo remote push for application notifications, including
 
 ### Alarms
 
-Task and event delivery settings live in `backend/src/main/java/org/osama/alarm/` (migrations 112–113). Web settings edit alarms and skip individual rings. Only Electron and Android schedule the next seven days from the authenticated upcoming endpoint. Keep presentation acknowledgement distinct from opening a notification. Opening cancels its optional escalation. Wake-up follows the selected local weekdays and bedtime follows Evening, including the previous evening after midnight. The tray queue and Android module retain rings and snoozes offline, so schedule changes on another device require a sync. Android needs notification, exact alarm and full-screen access.
+Task and event delivery settings live in `backend/src/main/java/org/osama/alarm/` (migrations 112–113). Web settings edit alarms and skip individual rings. Only Electron and Android schedule the next seven days, from the authenticated upcoming endpoint and, on Android, from the silent push `AlarmSchedulePusher` sends to every registered phone whenever the schedule changes (received natively, without the app running). Keep presentation acknowledgement distinct from opening a notification. Opening cancels its optional escalation. Wake-up follows the selected local weekdays and bedtime follows Evening, including the previous evening after midnight. The tray queue and Android module retain rings and snoozes offline, so a refreshed schedule never silences them. Android needs notification, exact alarm and full-screen access.
 
 ### Desktop app
 

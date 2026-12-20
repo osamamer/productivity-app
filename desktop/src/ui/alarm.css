@@ -1,0 +1,28 @@
+/* Ringing alarm window; shares timeout.css and the web app's theme with the countdown window. */
+.alarm { gap: 0; padding: 30px 28px 24px; font-variant-numeric: lining-nums; }
+.bell {
+    position: relative; width: 60px; height: 60px; flex-shrink: 0; margin: 10px 0 20px;
+    display: grid; place-items: center; border-radius: 50%; background: var(--accent);
+}
+.bell svg { width: 30px; height: 30px; fill: var(--on-accent); }
+.bell::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%;
+    background: var(--accent); animation: spread 1.8s ease-out infinite;
+}
+@keyframes spread { from { transform: scale(1); opacity: 0.35; } to { transform: scale(1.75); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bell::before { animation: none; opacity: 0; } }
+.alarm { position: relative; z-index: 0; }
+.clock { margin-top: 4px; font-size: 54px; line-height: 1.15; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: lining-nums tabular-nums; }
+.alarm .message {
+    margin-top: 6px; line-height: 1.35;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+#phrase {
+    -webkit-app-region: no-drag; width: 100%; margin-top: auto; padding: 11px 14px; text-align: center;
+    font: inherit; color: var(--text); background: var(--paper); border: 1px solid var(--border); border-radius: 10px; outline: none;
+}
+#phrase::placeholder { color: var(--muted); }
+#phrase:focus { border-color: var(--accent); }
+.alarm .actions { padding-top: 14px; }
+.alarm .actions button { flex: 1; font-variant-numeric: inherit; }
+[hidden] { display: none !important; }

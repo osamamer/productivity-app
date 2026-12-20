@@ -12,6 +12,7 @@ import { PreferencesProvider } from '@/providers/PreferencesProvider';
 import { PopupProvider } from '@/providers/PopupProvider';
 import { TaskWorkspaceProvider } from '@/providers/TaskWorkspaceProvider';
 import { AppThemeProvider, useAppTheme } from '@/providers/ThemeProvider';
+import { Boundaries } from '@/services/boundaries';
 // Defines the background task at module scope, as expo-task-manager requires.
 import '@/services/expiredNotifications';
 
@@ -40,6 +41,14 @@ function Navigation() {
   useEffect(() => {
     if (!loading && fontsLoaded) void SplashScreen.hideAsync();
   }, [fontsLoaded, loading]);
+
+  useEffect(() => {
+    // The ringing alarm and the messages of Boundaries are drawn natively, without this JavaScript; give them the theme.
+    void Boundaries?.setAppearance(JSON.stringify({
+      surface: colors.surfaceRaised, text: colors.text, accent: colors.accent, background: colors.background, onAccent: colors.onAccent,
+    }))
+      .catch(cause => console.error('Could not share the theme with native screens:', cause));
+  }, [colors]);
 
   if (loading || !fontsLoaded) return null;
 
